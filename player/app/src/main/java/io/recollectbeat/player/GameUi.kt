@@ -44,6 +44,9 @@ object GameTheme {
  val PanelDark = Color
  val PanelDarkSolid = Color
  val LineGold = Color
+
+    /** Ink for text painted on the light parchment textures (cards, detail panel). */
+ val ArcadeInk = Color
 }
 
 /** Serif display face for the whole UI: a bundled subset of LXGW Neo ZhiSong (霞鹜新致宋,
