@@ -13,7 +13,9 @@
 use std::mem::size_of;
 
 use bytemuck::{Pod, Zeroable};
-use rbviewer_core::layout::{field_effect_rect_fit, playfield_rect_fit, view_transform_fit, Fit};
+use rbviewer_core::layout::{
+    field_effect_rect_between_fit, playfield_rect_fit, view_transform_fit, Fit,
+};
 use rbviewer_core::Scene;
 
 use crate::RenderInitError;
@@ -961,8 +963,14 @@ impl Renderer {
                     if id == crate::animation::Role::Damage as u32 {
                         // The cabinet frame covers the portion of a border flash outside
                         // gameplay. Clip in screen space, for either anchor.
-                        let (x, y, w, h) =
-                            field_effect_rect_fit(self.config.width, self.config.height, self.fit);
+                        // The semantic border used by follows HI-SPEED.
+                        let (x, y, w, h) = field_effect_rect_between_fit(
+                            self.config.width,
+                            self.config.height,
+                            self.fit,
+                            scene.geo.border_opponent as f32,
+                            scene.geo.border_local as f32,
+                        );
                         if h > 0 {
                             pass.set_scissor_rect(x, y, w, h);
                             layer.draw(&mut pass, pipelines, tick, self.half_red, scene.difficulty);
