@@ -106,6 +106,8 @@ pub enum Role {
     Danger,
     /// `gmparts/danger_eff`: the pulsing DANGER overlay (60 frames).
     DangerEff,
+    /// `gmparts/shutter`: the wooden failed-play shutter (120 frames, ).
+    FailedShutter,
 }
 
 use Role::*;
@@ -269,6 +271,7 @@ pub const BINDINGS: &[(Role, &str, &str)] = &[
     (LifeGaugeRival, "gmparts", "reflesia_life_gauge_rival"),
     (Danger, "gmparts", "danger"),
     (DangerEff, "gmparts", "danger_eff"),
+    (FailedShutter, "gmparts", "shutter"),
 ];
 
 #[derive(Default)]
