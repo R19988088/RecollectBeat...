@@ -3,7 +3,7 @@
 All notable changes to RecollectBeat are documented in this file. The Android release CI reads
 the entry matching the pushed tag and publishes it as the GitHub release body.
 
-格式约定：每个版本一节 `## [vX.Y] - YYYY-MM-DD`，CI 按 tag 名精确匹配提取。
+格式约定：每个版本一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号里写与 tag 同名的版本号，CI 按 tag 名精确匹配提取。
 
 ## [v1.1.0] - 2026-12-12
 
