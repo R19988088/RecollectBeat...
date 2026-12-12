@@ -29,9 +29,9 @@ def draw():
                 light = sum(s * exp(-((x - a)**2 + (y - b)**2) / 1.6)
                             for a, b, s in points if abs(x - a) < 4 and abs(y - b) < 4)
                 cool = 0.5 + 0.5 * cos(tau * 2 * t)
-                channels = (cloud * 26 + light * 83 + arc * 9,
-                            cloud * (44 + cool * 14) + light * 103 + arc * 17,
-                            cloud * 74 + light * 132 + arc * 38)
+                channels = (cloud * (58 + cool * 12) + light * 142 + arc * 38,
+                            cloud * (46 + cool * 10) + light * 128 + arc * 46,
+                            cloud * 22 + light * 88 + arc * 64)
                 pixels.append(tuple(min(255, round(v * rim)) for v in channels))
         tile = Image.new("RGB", (46, 46))
         tile.putdata(pixels)

@@ -9,15 +9,16 @@
 
 | 类别 | 位置 | 来源 |
 |---|---|---|
-| 游玩区皮肤图集 | `assets/skin/`（`sprites/*.svg` + `pack.py` 生成 `atlas.png`/`atlas.json`/`preview.png`） | 程序化手绘精灵，`pack.py` 确定性打包 |
-| 界面皮肤 SVG | `viewer/www/ui/*.svg` | 手绘 SVG；`viewer/www/ui/atlas.svg` 是游玩区图集的 SVG 版 |
-| 界面皮肤 PNG | `player/app/src/main/assets/ui/*.png` | 由 `player/scripts/rasterize-ui.py` 从上方 SVG 栅格化（清单见 `assets/ui-select/MANIFEST.json`） |
-| 判定字素材 | `crates/rbrender/assets/lettering.{svg,png}`、`ready.{svg,png}` | 手绘路径字形 |
+| 游玩区皮肤图集 | `assets/skin/`（`scripts/art/gen_skin_sprites.py` 生成 `sprites/*.svg`，`pack.py` 生成 `atlas.png`/`atlas.json`/`preview.png` 并同步 `viewer/www/ui/atlas.{svg,json}`） | 原创 MD3E × Reflesia 矢量与程序化粒子，确定性打包 |
+| 界面皮肤 SVG | `viewer/www/ui/*.svg`（由 `scripts/art/gen_ui_skin.py` 依据 `DESIGN.md` 生成） | 原创 SVG；`viewer/www/ui/atlas.svg` 是游玩区图集的 SVG 版 |
+| 界面皮肤 PNG | `player/app/src/main/assets/ui/*.png` | 由 `player/scripts/rasterize-ui.py` 从上方 SVG 栅格化（清单见 `assets/ui-select/MANIFEST.json`），`difficulty_light.png` 由 `player/scripts/difficulty-light.py` 合成 |
+| 判定字素材 | `crates/rbrender/assets/lettering.{svg,png}`、`ready.{svg,png}` | 由 `scripts/art/gen_lettering.py` 按 `DESIGN.md` 生成与栅格化 |
+| 游戏图标 | `player/app/src/main/res/drawable/ic_launcher_*.xml`、`viewer/www/favicon.svg` | 原创星穹夜幕自适应图标与 Web 图标 |
 | 游戏内合成音效 | `assets/sfx/game/*.wav` | `assets/sfx/synth.py` 确定性合成，配方与哈希见 `MANIFEST.json` |
 | 界面音效 | `assets/sfx/ui/*.ogg` | Kenney 素材包（CC0-1.0），见 `assets/sfx/CREDITS.md` 与 `MANIFEST.json` |
 | 界面衬线字体 | `player/app/src/main/res/font/game_serif*.ttf` | 霞鹜新致宋（LXGW Neo ZhiSong）子集，IPA Font License 1.0；完整许可文本见 `player/app/src/main/assets/fonts/IPA-LXGWNeoZhiSong.txt`，子集化脚本 `player/scripts/subset-font.py` |
 
-皮肤精灵的独立绘制说明见 `assets/skin/CREDITS.md`。
+全局视觉设计准则与色板/形状规范见 [DESIGN.md](../DESIGN.md)；皮肤精灵的独立绘制说明见 `assets/skin/CREDITS.md`。
 
 ## 2. 玩家导入素材（运行时由用户提供，仓库不分发）
 

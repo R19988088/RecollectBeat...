@@ -8,6 +8,7 @@ The renderer consumes the same atlas.json shape as the reference exporter:
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -17,7 +18,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 
 ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[1]
 SPRITE_DIR = ROOT / "sprites"
+WEB_UI_DIR = REPO / "viewer/www/ui"
 ATLAS_WIDTH = 1024
 PAD = 1
 
@@ -331,6 +334,82 @@ def build_preview(images: dict[str, Image.Image]) -> Image.Image:
     return preview
 
 
+def build_web_atlas_svg(
+    rectangles: dict[str, dict[str, int]],
+    atlas_height: int,
+) -> str:
+    """Assemble all 83 sprite SVGs into one namespace-isolated web atlas.svg."""
+    SVG_NS = "http://www.w3.org/2000/svg"
+    XLINK_NS = "http://www.w3.org/1999/xlink"
+    ET.register_namespace("", SVG_NS)
+    ET.register_namespace("xlink", XLINK_NS)
+
+    root_defs: list[str] = []
+    layers: list[str] = []
+    url_re = re.compile(r"url\(#([^)]+)\)")
+
+    for name in sorted(rectangles):
+        rect = rectangles[name]
+        svg_path = SPRITE_DIR / f"{name}.svg"
+        tree = ET.parse(svg_path)
+        sp_root = tree.getroot()
+        prefix = f"sp_{name}__"
+
+        # Collect every id defined in this sprite so only local ids get prefixed.
+        local_ids: set[str] = set()
+        for el in sp_root.iter():
+            el_id = el.attrib.get("id")
+            if el_id:
+                local_ids.add(el_id)
+
+        def rewrite_elem(el: ET.Element) -> None:
+            for k, v in list(el.attrib.items()):
+                if k == "id" and v in local_ids:
+                    el.attrib[k] = prefix + v
+                elif k in ("href", f"{{{XLINK_NS}}}href") and v.startswith("#"):
+                    ref = v[1:]
+                    if ref in local_ids:
+                        el.attrib[k] = "#" + prefix + ref
+                else:
+                    if "url(#" in v:
+                        el.attrib[k] = url_re.sub(
+                            lambda m: f"url(#{prefix}{m.group(1)})" if m.group(1) in local_ids else m.group(0),
+                            v,
+                        )
+            for child in el:
+                rewrite_elem(child)
+
+        rewrite_elem(sp_root)
+
+        def strip_ns(xml_str: str) -> str:
+            xml_str = re.sub(r'\s+xmlns(?::ns\d+)?="[^"]+"', "", xml_str)
+            xml_str = re.sub(r"<(/?)ns\d+:", r"<\1", xml_str)
+            return xml_str
+
+        sprite_body: list[str] = []
+        for child in list(sp_root):
+            tag = child.tag.split("}", 1)[-1]
+            if tag == "defs":
+                for def_child in list(child):
+                    root_defs.append(strip_ns(ET.tostring(def_child, encoding="unicode")))
+            else:
+                sprite_body.append(strip_ns(ET.tostring(child, encoding="unicode")))
+
+        layers.append(
+            f'<g id="sprite_{name}" transform="translate({rect["x"]} {rect["y"]})">\n'
+            + "\n".join(sprite_body)
+            + "\n</g>"
+        )
+
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+        f'width="{ATLAS_WIDTH}" height="{atlas_height}" viewBox="0 0 {ATLAS_WIDTH} {atlas_height}">\n'
+        f"<defs>\n" + "\n".join(root_defs) + "\n</defs>\n"
+        + "\n".join(layers)
+        + "\n</svg>\n"
+    )
+
+
 def main() -> int:
     actual = sorted(path.name for path in SPRITE_DIR.glob("*.svg"))
     expected = sorted(f"{name}.svg" for name in SPRITES)
@@ -375,6 +454,16 @@ def main() -> int:
     with (ROOT / "atlas.json").open("w", encoding="utf-8", newline="\n") as output:
         json.dump(manifest, output, ensure_ascii=False, indent=2)
         output.write("\n")
+
+    if WEB_UI_DIR.is_dir():
+        (WEB_UI_DIR / "atlas.svg").write_text(
+            build_web_atlas_svg(rectangles, atlas_height),
+            encoding="utf-8",
+            newline="\n",
+        )
+        with (WEB_UI_DIR / "atlas.json").open("w", encoding="utf-8", newline="\n") as output:
+            json.dump(manifest, output, ensure_ascii=False, indent=2)
+            output.write("\n")
 
     preview = build_preview(images)
     preview.save(ROOT / "preview.png", format="PNG", compress_level=9)
