@@ -210,9 +210,9 @@ player/
 
 ## 游玩画面布局与视觉契约（2026-12-03，台账 ）
 
-- **渲染填充**：Android 用 `Fit::WidthFirst`（宽度精确铺满、逻辑底行与屏幕底对齐），宽屏只裁顶部
-  死区；web 保持 `Fit::Letterbox` 默认。触摸映射（session.rs）与渲染（shell.rs）必须保持同一 fit，
-  改动时两侧同步。
+- **渲染填充**：Android 用 `Fit::WidthFirst`（宽度精确铺满；高度富余时上下居中，高度不足时逻辑底行
+  与屏幕底对齐、只裁顶部死区）；web 保持 `Fit::Letterbox` 默认。触摸映射（session.rs）与渲染
+  （shell.rs）必须保持同一 fit，改动时两侧同步。
 - **note 颜色**：按原版头部材质表选择谱面侧配色（side 0 为红/粉，side 1 为蓝，），渲染键
   `SceneNote.red`。role 名 `local`=红侧外观、`opponent`=蓝侧外观是历史命名，语义已重映射。
 - **游玩侧（カラーセレクト）**：`PlayColor` 按玩家选定的颜色读写历史偏好，载入歌曲时转换为谱面侧。随机在每次载入时抽取。双人使用独立的请求值 2。
