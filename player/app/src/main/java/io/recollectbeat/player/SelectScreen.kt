@@ -447,6 +447,7 @@ fun SelectScreen(
     var newFolderTarget by remember { mutableStateOf<SongEntry?>(null) }
     var scoresSong by remember { mutableStateOf<SongEntry?>(null) }
     var confirmClearSong by remember { mutableStateOf<SongEntry?>(null) }
+    var recordsVersion by remember { mutableIntStateOf(0) }
 
     fun rescan() {
         scope.launch {
@@ -843,6 +844,7 @@ fun SelectScreen(
                                 cardOrigin = cardOrigin,
                                 browseDiff = activeDiff,
                                 skillMode = skillRateMode,
+                                recordsVersion = recordsVersion,
                                 folderName = if (state.allLibrary) folderOf[song.dir.absolutePath] else null,
                                 onClick = {
                                     if (selected) {
@@ -1075,6 +1077,7 @@ fun SelectScreen(
             confirmButton = {
                 TextButton(onClick = {
                     Records.clearSong(context, song.id)
+                    recordsVersion++
                     confirmClearSong = null
                     sfx?.play("confirm")
                     rescan()
@@ -2393,6 +2396,8 @@ private fun SongCard(
     cardOrigin: Long,
     browseDiff: String?,
     skillMode: Boolean = false,
+    /** Bumped when records are cleared so cached rank badges recompose. */
+    recordsVersion: Int = 0,
     /** Folder the song lives in, shown as a badge when the grid spans folders. */
     folderName: String? = null,
     onClick: () -> Unit,
@@ -2402,7 +2407,7 @@ private fun SongCard(
     val family = difficultyFamily(browseDiff ?: song.preferredDiff() ?: "b")
     val orbDiff = browseDiff ?: song.preferredDiff() ?: "b"
     val context = LocalContext.current
-    val rank = remember(song.id, orbDiff) {
+    val rank = remember(song.id, orbDiff, recordsVersion) {
         Records.bestRate(context, song.id, orbDiff)?.let(RbPlayer::nativeRankIndex)
     }
     // / : unlike the panel orbs the card digits do not roll — the toggle
