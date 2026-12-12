@@ -152,9 +152,9 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
   判定上半对象）。HI-SPEED 锁定 1x。分数与量表合并进 player 0。
 - **调试模式**：设置里开「调试模式」后，游玩屏右上显示 `t/f/phase`、暂停键与 DUMP 键。DUMP 把
   会话场景快照（逐物件 index/位置/entry/target/final_slot/route_side、配置回声、渲染器诊断）写到
-  外部存储应用目录 `debug-dumps/`。拉取：`adb shell "cat /storage/emulated/0/Android/data/
-  io.recollectbeat.player/files/debug-dumps/dump-*.json"`。**run-as 在 Waydroid 上不可用**
-  （`setegid` 拒绝），应用私有目录对 shell 用户不可读，所以快照必须写外部应用目录。
+  应用私有目录 `files/debug-dumps/`。拉取（调试构建）：`adb shell run-as io.recollectbeat.player cat
+  files/debug-dumps/dump-*.json`。**run-as 在 Waydroid 上不可用**（`setegid` 拒绝），应用私有目录对
+  shell 用户不可读，Waydroid 上怎么取出快照尚未验证。
 - **宿主对比**：`rbviewer-scenediff <dump.json> --chart <谱面.json>`（`cargo build -p rbviewer-core
   --bin rbviewer-scenediff`）按快照里的 seed/player_side/hi_speed/mode 在宿主重放到同一谱面时间，
   逐物件比对位置与路由。核心定步长确定：同输入必然同场景，`scene-match` 表示双端一致、剩余差异
