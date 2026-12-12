@@ -6,36 +6,34 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Deep Nocturne radial sky -->
+    <!-- Deep Nocturne indigo gradient -->
     <path android:pathData="M0,0 h108 v108 h-108 z">
         <aapt:attr name="android:fillColor">
             <gradient
                 android:type="radial"
                 android:centerX="54"
-                android:centerY="50"
-                android:gradientRadius="68">
-                <item android:offset="0.0" android:color="#232D5E" />
-                <item android:offset="0.55" android:color="#151B38" />
-                <item android:offset="1.0" android:color="#0D1124" />
+                android:centerY="48"
+                android:gradientRadius="66">
+                <item android:offset="0.0" android:color="#1E2748" />
+                <item android:offset="0.6" android:color="#12172D" />
+                <item android:offset="1.0" android:color="#0B0F1E" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Subtle astrolabe celestial rings -->
+    <!-- Smartisan watchmaker precision dial rings & cardinal ticks inside 66dp safe zone -->
     <path
-        android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z"
-        android:strokeWidth="0.7"
-        android:strokeColor="#38C99B3B" />
-    <path
-        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z"
+        android:pathData="M54,24 A30,30 0 1,1 53.99,24 Z"
         android:strokeWidth="0.6"
-        android:strokeColor="#28F5D98E" />
-
-    <!-- Soft starry glints inside safe zone -->
+        android:strokeColor="#2EE8D29B" />
     <path
-        android:fillColor="#99FFF9E6"
-        android:pathData="M29,34 L30.2,37.8 L34,39 L30.2,40.2 L29,44 L27.8,40.2 L24,39 L27.8,37.8 Z" />
+        android:pathData="M54,22.2 L54,24.5 M54,83.5 L54,85.8 M22.2,54 L24.5,54 M83.5,54 L85.8,54"
+        android:strokeWidth="0.9"
+        android:strokeLineCap="round"
+        android:strokeColor="#55E8D29B" />
     <path
-        android:fillColor="#88DCF7FF"
-        android:pathData="M79,65 L79.9,68.1 L83,69 L79.9,69.9 L79,73 L78.1,69.9 L75,69 L78.1,68.1 Z" />
+        android:pathData="M31.5,31.5 L33.0,33.0 M75.0,75.0 L76.5,76.5 M76.5,31.5 L75.0,33.0 M33.0,75.0 L31.5,76.5"
+        android:strokeWidth="0.7"
+        android:strokeLineCap="round"
+        android:strokeColor="#38E8D29B" />
 </vector>
