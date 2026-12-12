@@ -66,6 +66,13 @@ impl SongManifest {
                 problems.push(format!("bpm {bpm} must be a positive finite number"));
             }
         }
+        if let Some(preview_start) = self.preview_start {
+            if !preview_start.is_finite() || preview_start < 0.0 {
+                problems.push(format!(
+                    "preview_start {preview_start} must be a non-negative finite number"
+                ));
+            }
+        }
         for (label, value) in [("cover", &self.cover), ("audio", &self.audio)] {
             if let Some(name) = value {
                 if !safe_file_name(name) {
@@ -74,6 +81,16 @@ impl SongManifest {
                     ));
                 }
             }
+        }
+        // Tags are free-form browsing metadata, but entries must still be usable:
+        // non-empty after trimming, and no duplicates.
+        if self.tags.iter().any(|tag| tag.trim().is_empty()) {
+            problems.push("tags must not contain empty entries".to_owned());
+        }
+        let unique: std::collections::HashSet<&str> =
+            self.tags.iter().map(String::as_str).collect();
+        if unique.len() != self.tags.len() {
+            problems.push("tags must not contain duplicates".to_owned());
         }
         problems
     }

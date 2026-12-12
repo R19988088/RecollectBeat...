@@ -120,6 +120,17 @@ pub struct SongManifest {
     /// reread, so this is metadata for browsing, never gameplay input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bpm: Option<f64>,
+    /// Selection-screen audition start, in seconds into `audio` (the arcade plays a
+    /// fixed-length 10 s cut from here; the exporter derives it by aligning the arcade's
+    /// separate `_pre` clip against the main audio). `None` means no audition point is
+    /// recorded and the client plays from the head of `audio`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview_start: Option<f64>,
+    /// Free-form tags for browsing and filtering (invented by the package author, e.g.
+    /// `动画导入`, `高难度`). The client surfaces whatever tags the library actually
+    /// contains — there is no fixed vocabulary.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 impl SongManifest {
@@ -177,7 +188,9 @@ mod tests {
         "audio": "audio.ogg",
         "genre_id": 3,
         "genre": "原创",
-        "bpm": 148.28
+        "bpm": 148.28,
+        "preview_start": 55.258,
+        "tags": ["原创", "动画导入"]
     }"#;
 
     #[test]
@@ -196,6 +209,8 @@ mod tests {
         assert_eq!(manifest.genre_id, Some(3));
         assert_eq!(manifest.genre.as_deref(), Some("原创"));
         assert_eq!(manifest.bpm, Some(148.28));
+        assert_eq!(manifest.preview_start, Some(55.258));
+        assert_eq!(manifest.tags, ["原创", "动画导入"]);
         assert_eq!(Difficulty::Special.file_name(), "notes_special.json");
     }
 
@@ -235,6 +250,8 @@ mod tests {
         manifest.audio = Some("/tmp/audio.ogg".to_owned());
         manifest.genre_id = Some(7);
         manifest.bpm = Some(f64::NAN);
+        manifest.preview_start = Some(-1.0);
+        manifest.tags = vec!["".to_owned(), "x".to_owned(), "x".to_owned()];
         let problems = manifest.validate();
         assert!(problems
             .iter()
@@ -244,9 +261,30 @@ mod tests {
             .any(|problem| problem.contains("at least one")));
         assert!(problems.iter().any(|problem| problem.contains("cover")));
         assert!(problems.iter().any(|problem| problem.contains("audio")));
+        assert!(problems.iter().any(|problem| problem.contains("preview")));
+        assert!(problems
+            .iter()
+            .any(|problem| problem.contains("tags must not contain empty")));
+        assert!(problems
+            .iter()
+            .any(|problem| problem.contains("tags must not contain duplicates")));
         assert!(problems
             .iter()
             .any(|problem| problem.contains("genre_id 7")));
         assert!(problems.iter().any(|problem| problem.contains("bpm")));
+    }
+
+    #[test]
+    fn older_packages_without_preview_or_tags_still_parse() {
+        let stripped = SAMPLE.replace(
+            ",\n        \"preview_start\": 55.258,\n        \"tags\": [\"原创\", \"动画导入\"]",
+            "",
+        );
+        let manifest = SongManifest::from_json(&stripped).unwrap();
+        assert_eq!(manifest.preview_start, None);
+        assert!(manifest.tags.is_empty());
+        let serialized = manifest.to_json();
+        assert!(!serialized.contains("\"preview_start\""));
+        assert!(!serialized.contains("\"tags\""));
     }
 }
