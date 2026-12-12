@@ -1,47 +1,125 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="768" height="1360" viewBox="0 0 768 1360">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#16295e"/><stop offset=".38" stop-color="#2e5a9e"/>
-      <stop offset=".62" stop-color="#7fa8d8"/><stop offset=".78" stop-color="#b8d4c8"/>
-      <stop offset="1" stop-color="#93b86a"/></linearGradient>
-    <linearGradient id="far" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#6a7f9e"/><stop offset="1" stop-color="#93a888"/></linearGradient>
-    <linearGradient id="mid" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#55704f"/><stop offset="1" stop-color="#6f9257"/></linearGradient>
-    <linearGradient id="near" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#476b3c"/><stop offset="1" stop-color="#33502c"/></linearGradient>
-    <linearGradient id="path" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#b39b6a"/><stop offset="1" stop-color="#7c6440"/></linearGradient>
-  </defs>
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#172E6E"/>
+    <stop offset="0.22" stop-color="#2B5AA8"/>
+    <stop offset="0.44" stop-color="#699EE0"/>
+    <stop offset="0.58" stop-color="#CBE3FA"/>
+    <stop offset="0.72" stop-color="#EFE9D2"/>
+    <stop offset="1" stop-color="#C2D9A8"/>
+  </linearGradient>
+  <radialGradient id="sun_glow" cx="0.74" cy="0.34" r="0.45">
+    <stop offset="0" stop-color="#FFFBE6" stop-opacity="0.88"/>
+    <stop offset="0.35" stop-color="#FFE9AA" stop-opacity="0.36"/>
+    <stop offset="1" stop-color="#699EE0" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="cloud_lit" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.96"/>
+    <stop offset="0.65" stop-color="#EDF4FD" stop-opacity="0.88"/>
+    <stop offset="1" stop-color="#B8CEE8" stop-opacity="0.72"/>
+  </linearGradient>
+  <linearGradient id="cloud_soft" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.68"/>
+    <stop offset="1" stop-color="#9BBBE0" stop-opacity="0.22"/>
+  </linearGradient>
+  <linearGradient id="peak_far" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#B8C9DE"/>
+    <stop offset="0.55" stop-color="#8FA6C2"/>
+    <stop offset="1" stop-color="#7690AD"/>
+  </linearGradient>
+  <linearGradient id="peak_sun" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E7EEF6"/>
+    <stop offset="0.45" stop-color="#B0C0D4"/>
+    <stop offset="1" stop-color="#7C8FA6"/>
+  </linearGradient>
+  <linearGradient id="peak_shade" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#687C99"/>
+    <stop offset="1" stop-color="#455670"/>
+  </linearGradient>
+  <linearGradient id="hill_far" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#7EA658"/>
+    <stop offset="1" stop-color="#4F793A"/>
+  </linearGradient>
+  <linearGradient id="hill_mid" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#6E9946"/>
+    <stop offset="0.6" stop-color="#487330"/>
+    <stop offset="1" stop-color="#2E4D1F"/>
+  </linearGradient>
+  <linearGradient id="cliff_l" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8C7452"/>
+    <stop offset="0.6" stop-color="#5E4D36"/>
+    <stop offset="1" stop-color="#3B3122"/>
+  </linearGradient>
+  <linearGradient id="cliff_r" x1="1" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#9E8460"/>
+    <stop offset="0.6" stop-color="#66533A"/>
+    <stop offset="1" stop-color="#3F3424"/>
+  </linearGradient>
+  <linearGradient id="meadow" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#749E48"/>
+    <stop offset="0.5" stop-color="#4A722E"/>
+    <stop offset="1" stop-color="#243C18"/>
+  </linearGradient>
+  <linearGradient id="trail" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#EAD8A8"/>
+    <stop offset="0.45" stop-color="#C9AF76"/>
+    <stop offset="0.85" stop-color="#8F7549"/>
+    <stop offset="1" stop-color="#56472B"/>
+  </linearGradient>
+  <linearGradient id="bottom_vignette" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#121A14" stop-opacity="0"/>
+    <stop offset="1" stop-color="#0D140F" stop-opacity="0.58"/>
+  </linearGradient>
+</defs>
   <rect width="768" height="1360" fill="url(#sky)"/>
-  <g fill="#ffffff">
-    <ellipse cx="150" cy="150" rx="90" ry="22" opacity=".55"/>
-    <ellipse cx="230" cy="130" rx="70" ry="18" opacity=".4"/>
-    <ellipse cx="560" cy="230" rx="110" ry="26" opacity=".5"/>
-    <ellipse cx="640" cy="205" rx="70" ry="16" opacity=".38"/>
-    <ellipse cx="370" cy="90" rx="60" ry="12" opacity=".35"/>
-    <ellipse cx="80" cy="330" rx="80" ry="18" opacity=".32"/>
-  </g>
-  <circle cx="620" cy="120" r="46" fill="#fff8e0" opacity=".28"/>
-  <circle cx="620" cy="120" r="30" fill="#fff8e0" opacity=".3"/>
-  <path d="M0 640 L 130 470 L 210 560 L 330 400 L 470 590 L 560 470 L 700 640 L 768 585 L 768 800 L 0 800 Z"
-        fill="url(#far)" opacity=".85"/>
-  <path d="M330 400 L 385 520 L 350 500 L 318 545 L 296 500 Z" fill="#e8f0f4" opacity=".75"/>
-  <path d="M130 470 L 170 545 L 140 528 L 118 560 Z" fill="#e8f0f4" opacity=".55"/>
-  <path d="M0 780 C 120 700, 220 690, 340 750 C 460 810, 600 700, 768 760 L 768 1000 L 0 1000 Z"
-        fill="url(#mid)" opacity=".92"/>
-  <path d="M0 920 C 160 850, 320 880, 470 940 C 590 985, 700 930, 768 950 L 768 1360 L 0 1360 Z"
-        fill="url(#near)"/>
-  <g opacity=".55" fill="#2c4626">
-    <ellipse cx="90" cy="960" rx="70" ry="40"/>
-    <ellipse cx="640" cy="1010" rx="90" ry="55"/>
-    <ellipse cx="410" cy="1080" rx="110" ry="60"/>
-    <ellipse cx="180" cy="1160" rx="90" ry="55"/>
-  </g>
-  <path d="M330 1360 C 350 1180, 320 1050, 380 950 C 410 902, 420 850, 400 800 L 440 800 C 470 870, 450 940, 430 1000 C 400 1090, 430 1230, 470 1360 Z"
-        fill="url(#path)" opacity=".8"/>
-  <g stroke="#20401e" stroke-width="3" fill="none" opacity=".5">
-    <path d="M60 1030 q 10 -18 20 0 M 90 1050 q 10 -18 20 0 M 600 1100 q 10 -18 20 0 M 660 1130 q 10 -18 20 0"/>
-  </g>
-  <rect width="768" height="1360" fill="#16295e" opacity=".08"/>
+  <rect width="768" height="820" fill="url(#sun_glow)"/>
+
+  <!-- High altitude drifting cirrus & sunlit cumulus -->
+  <path d="M -20 190 Q 60 165, 130 185 Q 185 162, 240 195 Q 190 218, 120 212 Q 40 220, -20 190 Z" fill="url(#cloud_soft)"/>
+  <path d="M 480 155 Q 550 130, 625 148 Q 695 125, 785 160 L 785 205 Q 680 195, 595 190 Q 525 188, 480 155 Z" fill="url(#cloud_soft)"/>
+
+  <!-- Sculpted cumulus bank behind mountain ridge (single unified path, no overlap seam) -->
+  <path d="M -30 560 C 10 475, 95 450, 148 492 C 185 430, 275 432, 315 495 C 350 470, 415 480, 442 528 C 472 478, 520 472, 548 505 C 585 405, 710 385, 788 458 L 788 670 L -30 670 Z" fill="url(#cloud_lit)" opacity="0.93"/>
+
+  <!-- Distant hazy range -->
+  <path d="M 0 650 L 125 565 L 228 608 L 325 552 L 420 598 L 538 545 L 655 588 L 768 532 L 768 780 L 0 780 Z" fill="url(#peak_far)" opacity="0.72"/>
+
+  <!-- Signature right alpine peak (sculpted sunlit & shadowed faces) -->
+  <path d="M 415 745 L 555 538 L 624 446 L 674 495 L 718 470 L 768 525 L 768 780 L 415 780 Z" fill="url(#peak_sun)"/>
+  <path d="M 624 446 L 642 540 L 675 580 L 718 470 L 674 495 Z" fill="url(#peak_shade)" opacity="0.65"/>
+  <path d="M 624 446 L 605 512 L 568 552 L 598 565 L 548 640 L 635 615 L 655 680 L 415 745 L 555 538 Z" fill="#FFFFFF" opacity="0.32"/>
+
+  <!-- Left alpine shoulder -->
+  <path d="M -10 740 L 72 560 L 152 605 L 238 555 L 348 685 L 348 800 L -10 800 Z" fill="url(#peak_sun)"/>
+  <path d="M 72 560 L 118 655 L 152 605 Z" fill="url(#peak_shade)" opacity="0.58"/>
+
+  <!-- Lush green valley slopes -->
+  <path d="M 0 660 C 120 620, 240 675, 365 705 C 495 735, 625 655, 768 625 L 768 920 L 0 920 Z" fill="url(#hill_far)"/>
+  <path d="M 0 735 C 145 705, 265 760, 395 776 C 530 794, 650 726, 768 708 L 768 1020 L 0 1020 Z" fill="url(#hill_mid)"/>
+
+  <!-- Flanking sculpted rocky terraces tucked into valley slopes -->
+  <path d="M -10 760 L 92 802 L 154 872 L 178 965 L -10 990 Z" fill="url(#cliff_l)"/>
+  <path d="M -10 760 L 92 802 L 122 844 L 46 844 L -10 822 Z" fill="#B69C74" opacity="0.58"/>
+  <path d="M 778 728 L 672 784 L 610 868 L 588 968 L 778 990 Z" fill="url(#cliff_r)"/>
+  <path d="M 778 728 L 672 784 L 640 828 L 718 824 L 778 796 Z" fill="#BEA47C" opacity="0.58"/>
+  <path d="M -10 735 C 40 738, 86 768, 114 812 C 62 802, 18 792, -10 778 Z" fill="#5D8C3B"/>
+  <path d="M 778 708 C 722 714, 676 748, 652 794 C 702 784, 744 776, 778 760 Z" fill="#5D8C3B"/>
+
+  <!-- Foreground highland meadow (opaque down to bottom edge so no seam appears) -->
+  <path d="M -10 936 C 140 890, 285 918, 415 940 C 555 964, 670 920, 778 938 L 778 1365 L -10 1365 Z" fill="url(#meadow)"/>
+
+  <!-- Soft undulating foreground hillside shadows -->
+  <path d="M -10 1105 C 125 1072, 235 1125, 340 1190 L 310 1365 L -10 1365 Z" fill="#32521D" opacity="0.45"/>
+  <path d="M 778 1095 C 650 1068, 540 1120, 445 1195 L 470 1365 L 778 1365 Z" fill="#2D4A1A" opacity="0.45"/>
+
+  <!-- Single continuous non-self-intersecting highland footpath from saddle (y=774) to foreground (y=1360) -->
+  <path d="M 392 774 C 446 822, 494 888, 496 968 C 498 1042, 424 1110, 360 1185 C 318 1235, 296 1295, 288 1362 L 456 1362 C 464 1288, 486 1218, 526 1152 C 574 1072, 578 982, 536 904 C 498 836, 444 794, 398 774 Z" fill="url(#trail)"/>
+  <path d="M 395 776 C 454 828, 526 912, 528 996 C 530 1070, 456 1142, 396 1222 C 362 1268, 344 1314, 338 1362" fill="none" stroke="#FFF6DA" stroke-width="5" stroke-linecap="round" opacity="0.28"/>
+
+  <!-- Atmospheric ground vignette & distant sky glints -->
+  <rect y="1020" width="768" height="340" fill="url(#bottom_vignette)"/>
+  <path d="M 128.00 122.50 L 129.50 126.50 L 133.50 128.00 L 129.50 129.50 L 128.00 133.50 L 126.50 129.50 L 122.50 128.00 L 126.50 126.50 Z" fill="#FFF9E6" opacity="0.550" />
+  <path d="M 642.00 225.50 L 643.60 230.40 L 648.50 232.00 L 643.60 233.60 L 642.00 238.50 L 640.40 233.60 L 635.50 232.00 L 640.40 230.40 Z" fill="#FFFFFF" opacity="0.650" />
+  <path d="M 342.00 340.50 L 343.20 343.80 L 346.50 345.00 L 343.20 346.20 L 342.00 349.50 L 340.80 346.20 L 337.50 345.00 L 340.80 343.80 Z" fill="#FFF9E6" opacity="0.500" />
+  <path d="M 556.00 388.00 L 557.10 390.90 L 560.00 392.00 L 557.10 393.10 L 556.00 396.00 L 554.90 393.10 L 552.00 392.00 L 554.90 390.90 Z" fill="#FFFFFF" opacity="0.550" />
 </svg>

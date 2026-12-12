@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="58" height="58" viewBox="0 0 58 58">
-  <defs>
-    <radialGradient id="og" cx=".5" cy=".42" r=".62">
-      <stop offset="0" stop-color="#7ce46a"/><stop offset=".42" stop-color="#2ea332"/>
-      <stop offset=".78" stop-color="#0d5c12"/><stop offset="1" stop-color="#200404" stop-opacity=".92"/>
-    </radialGradient>
-  </defs>
-  <circle cx="29.0" cy="29.0" r="28.0" fill="#f5e9c8" stroke="#7a5c1e" stroke-width="1"/>
-  <circle cx="29.0" cy="29.0" r="26.4" fill="none" stroke="#c9a84c" stroke-width="3"/>
-  <circle cx="29.0" cy="29.0" r="22.4" fill="url(#og)"/>
-  <ellipse cx="22.62" cy="17.98" rx="11.02" ry="6.96" fill="#fff" opacity=".55"/>
-  <ellipse cx="20.299999999999997" cy="15.950000000000001" rx="5.22" ry="2.9000000000000004" fill="#fff" opacity=".8"/>
+<defs>
+<radialGradient id="main_dif_base_b_gem" cx="0.36" cy="0.28" r="0.72"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#98F0A4"/><stop offset="0.58" stop-color="#2EA346"/><stop offset="0.92" stop-color="#0E541E"/><stop offset="1" stop-color="#0A3D15"/></radialGradient><linearGradient id="main_dif_base_b_bezel" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.35" stop-color="#C99B3B"/><stop offset="0.7" stop-color="#8C651D"/><stop offset="1" stop-color="#C99B3B"/></linearGradient><linearGradient id="main_dif_base_b_gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.88"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+</defs>
+<circle cx="29.00" cy="29.00" r="26.10" fill="url(#main_dif_base_b_bezel)" stroke="#47300A" stroke-width="1.04"/>
+<circle cx="29.00" cy="29.00" r="21.92" fill="url(#main_dif_base_b_gem)" stroke="#0A3D15" stroke-width="0.91"/>
+<circle cx="29.00" cy="29.00" r="18.85" fill="none" stroke="#98F0A4" stroke-width="0.78" opacity="0.48"/>
+<ellipse cx="29.00" cy="19.35" rx="13.15" ry="6.58" fill="url(#main_dif_base_b_gloss)"/>
+<ellipse cx="21.98" cy="20.67" rx="3.51" ry="2.19" transform="rotate(-28 21.98 20.67)" fill="#FFFFFF" opacity="0.92"/>
+<path d="M 16.72 40.40 A 15.79 15.79 0 0 0 41.28 40.40" fill="none" stroke="#98F0A4" stroke-width="1.57" stroke-linecap="round" opacity="0.55"/>
 </svg>

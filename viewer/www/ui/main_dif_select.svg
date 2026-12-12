@@ -1,14 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="78" height="62" viewBox="0 0 78 62">
-  <path d="M14 10 C 8 24, 8 38, 14 52" fill="none" stroke="#7a5c1e" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M64 10 C 70 24, 70 38, 64 52" fill="none" stroke="#7a5c1e" stroke-width="2.6" stroke-linecap="round"/>
-  <path d="M17 12 C 12.5 24, 12.5 38, 17 50" fill="none" stroke="#e8ce85" stroke-width=".9"/>
-  <path d="M61 12 C 65.5 24, 65.5 38, 61 50" fill="none" stroke="#e8ce85" stroke-width=".9"/>
-  <path d="M18 8 C 28 3.5, 50 3.5, 60 8" fill="none" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M18 54 C 28 58.5, 50 58.5, 60 54" fill="none" stroke="#c9a84c" stroke-width="1.4" stroke-linecap="round"/>
-  <g fill="#c9a84c">
-    <path d="M39 1.5 l 3.6 4.6 -3.6 4.6 -3.6 -4.6 Z"/>
-    <path d="M39 51.3 l 3.6 4.6 -3.6 4.6 -3.6 -4.6 Z"/>
-    <circle cx="10" cy="31" r="2.4"/>
-    <circle cx="68" cy="31" r="2.4"/>
-  </g>
+<defs>
+  <linearGradient id="mds_parchment" x1="0" y1="0" x2="0.15" y2="1">
+    <stop offset="0" stop-color="#FDF9EE"/>
+    <stop offset="0.38" stop-color="#F6EED8"/>
+    <stop offset="1" stop-color="#EFE2BE"/>
+  </linearGradient>
+  <linearGradient id="mds_parchment_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FDF9EE"/>
+    <stop offset="0.55" stop-color="#F6EED8"/>
+    <stop offset="1" stop-color="#E3D1A0"/>
+  </linearGradient>
+  <linearGradient id="mds_gold_rim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFF9E6"/>
+    <stop offset="0.28" stop-color="#F5D98E"/>
+    <stop offset="0.56" stop-color="#8C651D"/>
+    <stop offset="0.82" stop-color="#F5D98E"/>
+    <stop offset="1" stop-color="#8C651D"/>
+  </linearGradient>
+  <linearGradient id="mds_gold_metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFF9E6"/>
+    <stop offset="0.24" stop-color="#F5D98E"/>
+    <stop offset="0.49" stop-color="#C99B3B"/>
+    <stop offset="0.52" stop-color="#8C651D"/>
+    <stop offset="0.84" stop-color="#F5D98E"/>
+    <stop offset="1" stop-color="#8C651D"/>
+  </linearGradient>
+</defs>
+<g><path d="M 22 9 C 12 10, 6 19, 6 31 C 6 43, 12 52, 22 53" fill="none" stroke="#47300A" stroke-width="4.2" stroke-linecap="round"/><path d="M 22 9 C 12 10, 6 19, 6 31 C 6 43, 12 52, 22 53" fill="none" stroke="url(#mds_gold_rim)" stroke-width="2.4" stroke-linecap="round"/><path d="M 15 16 C 10 12, 11 5, 17 5 C 21 5, 21 10, 18 11" fill="none" stroke="#F5D98E" stroke-width="1.6" stroke-linecap="round"/><path d="M 15 46 C 10 50, 11 57, 17 57 C 21 57, 21 52, 18 51" fill="none" stroke="#F5D98E" stroke-width="1.6" stroke-linecap="round"/><path d="M 6.00 26.50 L 7.20 29.80 L 10.50 31.00 L 7.20 32.20 L 6.00 35.50 L 4.80 32.20 L 1.50 31.00 L 4.80 29.80 Z" fill="#FFF9E6" opacity="0.950" /></g>
+  <g transform="translate(78 0) scale(-1 1)"><path d="M 22 9 C 12 10, 6 19, 6 31 C 6 43, 12 52, 22 53" fill="none" stroke="#47300A" stroke-width="4.2" stroke-linecap="round"/><path d="M 22 9 C 12 10, 6 19, 6 31 C 6 43, 12 52, 22 53" fill="none" stroke="url(#mds_gold_rim)" stroke-width="2.4" stroke-linecap="round"/><path d="M 15 16 C 10 12, 11 5, 17 5 C 21 5, 21 10, 18 11" fill="none" stroke="#F5D98E" stroke-width="1.6" stroke-linecap="round"/><path d="M 15 46 C 10 50, 11 57, 17 57 C 21 57, 21 52, 18 51" fill="none" stroke="#F5D98E" stroke-width="1.6" stroke-linecap="round"/><path d="M 6.00 26.50 L 7.20 29.80 L 10.50 31.00 L 7.20 32.20 L 6.00 35.50 L 4.80 32.20 L 1.50 31.00 L 4.80 29.80 Z" fill="#FFF9E6" opacity="0.950" /></g>
 </svg>

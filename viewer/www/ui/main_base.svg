@@ -1,39 +1,76 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="752" height="270" viewBox="0 0 752 270">
-  <defs>
-    <linearGradient id="pp" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f7f0d2"/><stop offset=".55" stop-color="#efe2b8"/>
-      <stop offset="1" stop-color="#e6d6a4"/></linearGradient>
-    <radialGradient id="gem" cx=".38" cy=".3" r=".9">
-      <stop offset="0" stop-color="#e8b0ff"/><stop offset=".5" stop-color="#a03cc8"/>
-      <stop offset="1" stop-color="#4e1068"/></radialGradient>
-  </defs>
-  <rect x="4" y="4" width="744" height="262" rx="8" fill="url(#pp)" stroke="#7a5c1e" stroke-width="2"/>
-  <rect x="8" y="8" width="736" height="254" rx="5" fill="none" stroke="#c9a84c" stroke-width=".9" opacity=".75"/>
-  <rect x="15" y="12" width="250" height="248" rx="2" fill="rgba(90,70,30,.1)" stroke="#9c7c46" stroke-width="1.3"/>
-  <g font-family="Georgia,serif">
-    <text x="278" y="31" font-family="Georgia,serif" font-size="9" font-style="italic" fill="#8a6a30">BPM</text>
-    <rect x="278" y="25" width="217" height="21" rx="1.5" fill="rgba(255,252,236,.55)" stroke="#9c7c46" stroke-width="1.2"/>
-    <text x="278" y="62" font-family="Georgia,serif" font-size="9" font-style="italic" fill="#8a6a30">MUSIC</text>
-    <rect x="278" y="65" width="217" height="29" rx="1.5" fill="rgba(255,252,236,.55)" stroke="#9c7c46" stroke-width="1.2"/>
-    <text x="278" y="110" font-family="Georgia,serif" font-size="9" font-style="italic" fill="#8a6a30">ARTIST</text>
-    <rect x="278" y="113" width="217" height="29" rx="1.5" fill="rgba(255,252,236,.55)" stroke="#9c7c46" stroke-width="1.2"/>
-    <text x="278" y="158" font-family="Georgia,serif" font-size="9" font-style="italic" fill="#8a6a30">DIFFICULTY</text>
-  </g>
-  <rect x="265" y="161" width="230" height="83" rx="3" fill="rgba(255,250,230,.3)" stroke="#9c7c46" stroke-width="1" stroke-dasharray="5 3"/>
-  <line x1="265" y1="184" x2="495" y2="184" stroke="#9c7c46" stroke-width="1" stroke-dasharray="4 3" opacity=".7"/>
-  <line x1="495" y1="28" x2="495" y2="240" stroke="#7a5c1e" stroke-width="1.3"/>
-  <line x1="497.5" y1="28" x2="497.5" y2="240" stroke="#e8ce85" stroke-width=".7"/>
-  <path d="M510 60 C 560 30, 640 30, 690 62" fill="none" stroke="#c9a84c" stroke-width="1.2" opacity=".8"/>
-  <path d="M510 64 C 560 38, 640 38, 690 66" fill="none" stroke="#c9a84c" stroke-width=".7" opacity=".5"/>
-  <text x="516" y="56" font-family="Georgia,serif" font-size="12" font-style="italic" fill="#8a6a30" letter-spacing="2">SKILL RATE</text>
-  <circle cx="600" cy="86" r="14" fill="url(#gem)" stroke="#7a5c1e" stroke-width="1.6"/>
-  <ellipse cx="595" cy="81" rx="4.5" ry="3" fill="#fff" opacity=".75"/>
-  <g transform="translate(6 6) scale(1.7 1.7)" fill="none" stroke="#7a5c1e" stroke-width="1.4" stroke-linecap="round" opacity="1.0"><path d="M1 1 C 8 0.5, 14.5 3.5, 16.5 9.5 C 17.8 13.5, 15 16.8, 11.8 15.8 C 9.5 15, 8.9 12, 10.8 10.6 C 12.3 9.6, 14.2 10.3, 14.4 11.8"/><path d="M18.5 8 C 23 9, 26.5 7.6, 28.8 4.6" stroke-width="1"/><path d="M3.5 2.5 C 6.5 1.6, 9.6 1.9, 12.2 3.4" stroke-width="1" opacity=".7"/><circle cx="1.6" cy="1.6" r="1.8" fill="#c9a84c" stroke="#7a5c1e" stroke-width=".6"/></g>
-  <g transform="translate(746 6) scale(-1.7 1.7)" fill="none" stroke="#7a5c1e" stroke-width="1.4" stroke-linecap="round" opacity="1.0"><path d="M1 1 C 8 0.5, 14.5 3.5, 16.5 9.5 C 17.8 13.5, 15 16.8, 11.8 15.8 C 9.5 15, 8.9 12, 10.8 10.6 C 12.3 9.6, 14.2 10.3, 14.4 11.8"/><path d="M18.5 8 C 23 9, 26.5 7.6, 28.8 4.6" stroke-width="1"/><path d="M3.5 2.5 C 6.5 1.6, 9.6 1.9, 12.2 3.4" stroke-width="1" opacity=".7"/><circle cx="1.6" cy="1.6" r="1.8" fill="#c9a84c" stroke="#7a5c1e" stroke-width=".6"/></g>
-  <g transform="translate(6 264) scale(1.7 -1.7)" fill="none" stroke="#7a5c1e" stroke-width="1.4" stroke-linecap="round" opacity="1.0"><path d="M1 1 C 8 0.5, 14.5 3.5, 16.5 9.5 C 17.8 13.5, 15 16.8, 11.8 15.8 C 9.5 15, 8.9 12, 10.8 10.6 C 12.3 9.6, 14.2 10.3, 14.4 11.8"/><path d="M18.5 8 C 23 9, 26.5 7.6, 28.8 4.6" stroke-width="1"/><path d="M3.5 2.5 C 6.5 1.6, 9.6 1.9, 12.2 3.4" stroke-width="1" opacity=".7"/><circle cx="1.6" cy="1.6" r="1.8" fill="#c9a84c" stroke="#7a5c1e" stroke-width=".6"/></g>
-  <g transform="translate(746 264) scale(-1.7 -1.7)" fill="none" stroke="#7a5c1e" stroke-width="1.4" stroke-linecap="round" opacity="1.0"><path d="M1 1 C 8 0.5, 14.5 3.5, 16.5 9.5 C 17.8 13.5, 15 16.8, 11.8 15.8 C 9.5 15, 8.9 12, 10.8 10.6 C 12.3 9.6, 14.2 10.3, 14.4 11.8"/><path d="M18.5 8 C 23 9, 26.5 7.6, 28.8 4.6" stroke-width="1"/><path d="M3.5 2.5 C 6.5 1.6, 9.6 1.9, 12.2 3.4" stroke-width="1" opacity=".7"/><circle cx="1.6" cy="1.6" r="1.8" fill="#c9a84c" stroke="#7a5c1e" stroke-width=".6"/></g>
-  <g opacity=".5" stroke="#c9a84c" fill="none">
-    <path d="M520 250 C 570 236, 640 236, 700 248" stroke-width="1"/>
-    <path d="M530 14 C 580 4, 650 4, 712 16" stroke-width=".8"/>
-  </g>
+<defs>
+  <linearGradient id="mb_parchment" x1="0" y1="0" x2="0.15" y2="1">
+    <stop offset="0" stop-color="#FDF9EE"/>
+    <stop offset="0.38" stop-color="#F6EED8"/>
+    <stop offset="1" stop-color="#EFE2BE"/>
+  </linearGradient>
+  <linearGradient id="mb_parchment_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FDF9EE"/>
+    <stop offset="0.55" stop-color="#F6EED8"/>
+    <stop offset="1" stop-color="#E3D1A0"/>
+  </linearGradient>
+  <linearGradient id="mb_gold_rim" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFF9E6"/>
+    <stop offset="0.28" stop-color="#F5D98E"/>
+    <stop offset="0.56" stop-color="#8C651D"/>
+    <stop offset="0.82" stop-color="#F5D98E"/>
+    <stop offset="1" stop-color="#8C651D"/>
+  </linearGradient>
+  <linearGradient id="mb_gold_metal" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFF9E6"/>
+    <stop offset="0.24" stop-color="#F5D98E"/>
+    <stop offset="0.49" stop-color="#C99B3B"/>
+    <stop offset="0.52" stop-color="#8C651D"/>
+    <stop offset="0.84" stop-color="#F5D98E"/>
+    <stop offset="1" stop-color="#8C651D"/>
+  </linearGradient>
+  <linearGradient id="mb_slot" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF7"/>
+    <stop offset="1" stop-color="#FDF9EE"/>
+  </linearGradient>
+</defs>
+  <!-- Outer parchment reliquary frame -->
+  <rect x="3" y="3" width="746" height="264" rx="14" fill="url(#mb_parchment)" stroke="#8C651D" stroke-width="2.4"/>
+  <rect x="7.5" y="7.5" width="737" height="255" rx="10.5" fill="none" stroke="url(#mb_gold_rim)" stroke-width="1.3"/>
+  <rect x="10.5" y="10.5" width="731" height="249" rx="8.5" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.55"/>
+
+  <!-- Left cover recess (aligns with SelectScreen main_mj_base at x=31..249, y=27..245) -->
+  <rect x="16" y="13" width="244" height="244" rx="10" fill="#E3D1A0" fill-opacity="0.55" stroke="#C99B3B" stroke-width="1.4"/>
+  <rect x="20" y="17" width="236" height="236" rx="8" fill="#FDF9EE" fill-opacity="0.65" stroke="#F5D98E" stroke-width="0.8"/>
+
+  <!-- Middle info column: tonal nested slots (no dashed borders) -->
+  <!-- BPM slot: x=265..484, y=25..46; includes internal "BPM |" on left -->
+  <rect x="265" y="25" width="219" height="21" rx="5" fill="url(#mb_slot)" stroke="#C99B3B" stroke-width="1.1"/>
+  <text x="272" y="39" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="10.5" font-weight="bold" font-style="italic" fill="#6B5335">BPM</text>
+  <line x1="306" y1="28.5" x2="306" y2="42.5" stroke="#C99B3B" stroke-width="1"/>
+
+  <!-- MUSIC slot: y=65..94 -->
+  <text x="268" y="61" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="9.5" font-weight="bold" font-style="italic" letter-spacing="0.6" fill="#6B5335">MUSIC</text>
+  <rect x="265" y="65" width="219" height="29" rx="6" fill="url(#mb_slot)" stroke="#C99B3B" stroke-width="1.1"/>
+
+  <!-- ARTIST slot: y=113..142 -->
+  <text x="268" y="109" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="9.5" font-weight="bold" font-style="italic" letter-spacing="0.6" fill="#6B5335">ARTIST</text>
+  <rect x="265" y="113" width="219" height="29" rx="6" fill="url(#mb_slot)" stroke="#C99B3B" stroke-width="1.1"/>
+
+  <!-- DIFFICULTY tonal tray: y=161..244 -->
+  <text x="268" y="157" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="9.5" font-weight="bold" font-style="italic" letter-spacing="0.6" fill="#6B5335">DIFFICULTY</text>
+  <rect x="265" y="161" width="219" height="83" rx="8" fill="#FDF9EE" fill-opacity="0.72" stroke="#C99B3B" stroke-width="1.1"/>
+  <line x1="273" y1="194" x2="476" y2="194" stroke="#D2BC84" stroke-width="1"/>
+
+  <!-- Vertical filigree divider between info & action panel -->
+  <line x1="496" y1="26" x2="496" y2="244" stroke="#C99B3B" stroke-width="1.1" opacity="0.8"/>
+  <circle cx="496" cy="22" r="2.2" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/>
+  <circle cx="496" cy="248" r="2.2" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/>
+
+  <!-- Subtle right-panel golden celestial arcs -->
+  <path d="M 518 42 Q 618 18 718 42" fill="none" stroke="#C99B3B" stroke-width="1.1" opacity="0.55"/>
+  <path d="M 526 228 Q 618 248 710 228" fill="none" stroke="#C99B3B" stroke-width="1.0" opacity="0.45"/>
+  <path d="M 618.00 23.50 L 619.20 26.80 L 622.50 28.00 L 619.20 29.20 L 618.00 32.50 L 616.80 29.20 L 613.50 28.00 L 616.80 26.80 Z" fill="#C99B3B" opacity="0.550" />
+
+  <!-- Four corner flourishes -->
+  <g transform="translate(5.00 5.00) scale(1.050 1.050)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
+  <g transform="translate(747.00 5.00) scale(-1.050 1.050)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
+  <g transform="translate(5.00 265.00) scale(1.050 -1.050)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
+  <g transform="translate(747.00 265.00) scale(-1.050 -1.050)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
 </svg>

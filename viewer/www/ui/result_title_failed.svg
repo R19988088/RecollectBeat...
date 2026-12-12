@@ -1,19 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="230" height="94" viewBox="0 0 230 94">
-  <defs>
-    <linearGradient id="enamel" gradientUnits="userSpaceOnUse" x1="25" y1="16" x2="178" y2="92">
-      <stop offset="0" stop-color="#a88af5"/>
-      <stop offset=".32" stop-color="#6a58cc"/>
-      <stop offset=".48" stop-color="#c9deff"/>
-      <stop offset=".58" stop-color="#427bac"/>
-      <stop offset="1" stop-color="#45c4ce"/>
-    </linearGradient>
-  </defs>
-  <g font-family="DejaVu Serif, serif" font-weight="normal" transform="translate(2 2) scale(.98 1)" fill="#211e29" stroke="#211e29" stroke-width="2.1" stroke-linejoin="round">
-    <text x="5" y="78" font-size="89" font-style="italic">F</text>
-    <text x="61" y="78" font-size="52" letter-spacing="-2.5">AILED</text>
-  </g>
-  <g font-family="DejaVu Serif, serif" font-weight="normal" transform="scale(.98 1)" fill="url(#enamel)" stroke="#fff1d2" stroke-width=".85" stroke-linejoin="round">
-    <text x="5" y="78" font-size="89" font-style="italic">F</text>
-    <text x="61" y="78" font-size="52" letter-spacing="-2.5">AILED</text>
+<defs>
+  <linearGradient id="en" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#EEF4FF"/><stop offset="0.35" stop-color="#9EB8FA"/>
+    <stop offset="0.52" stop-color="#FFFFFF"/><stop offset="0.62" stop-color="#65199A"/>
+    <stop offset="1" stop-color="#9EB8FA"/>
+  </linearGradient>
+</defs>
+  <g font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold">
+    <text x="10" y="78" font-size="84" font-style="italic" fill="url(#en)" stroke="#1A1940" stroke-width="4.5" stroke-linejoin="round" paint-order="stroke">F</text>
+    <text x="68" y="76" font-size="48" letter-spacing="-1.5" fill="url(#en)" stroke="#1A1940" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">AILED</text>
   </g>
 </svg>
