@@ -655,7 +655,7 @@ mod tests {
         let file = std::path::Path::new(&dir).join("2l01_zankokunatenshi_h.json");
         let chart = Chart::from_json(&std::fs::read_to_string(file).unwrap()).unwrap();
         let runtime = Runtime::build(&chart, 0x6b04_3ba5, 1);
-        //. Replay this actor's measured spawn frame. The opponent policy in a
+        // Replay this actor's measured spawn frame. The opponent policy in a
         // fresh game can judge its parent on a different step, changing its route.
         let note = runtime.note(33);
         let mut actor = Actor::spawn(note, 682);

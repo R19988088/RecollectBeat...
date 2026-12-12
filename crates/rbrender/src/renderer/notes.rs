@@ -335,7 +335,7 @@ pub(super) fn push_collection_marks(
 }
 
 fn head_scale(note: &SceneNote, object_scale: f32) -> f32 {
-    //.. caps the requested size of local slide
+    // Caps the requested size of local slide
     // artwork variants 5/6 before multiplying by the actor's entry scale.
     let object_scale =
         if note.is_slide() && note.local && !note.top && matches!(note.slide_variant, 0 | 1) {

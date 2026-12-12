@@ -352,7 +352,7 @@ fn switch_simultaneous_rings_follow_the_flags_of_each_action_point() {
         .into();
     chart.numsopoints = 3;
     let mut playback = Playback::new(chart, game(0)).unwrap();
-    //. The original coordinate routine, evaluated with this flight's
+    // The original coordinate routine, evaluated with this flight's
     // rebuilt velocity (822 / 90), gives these three integer endpoints.
     for (frame, ends, visible, rings) in [
         (91, [276, 276, 276], [true, false, false], 2),
