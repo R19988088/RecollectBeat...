@@ -75,13 +75,16 @@ minSdk 31 下 AGP 只打 v2 签名（没有 v1、v3、v4），`jarsigner` 看到
 
 改名必须两侧同步。渲染线程自带 `ALooper`，`AChoreographer_postFrameCallback64` 节拍；命令走 mpsc，
 唤醒走管道。所有进入 Rust 的时间戳统一为 `CLOCK_MONOTONIC` 纳秒。游玩会话（`session.rs`）在渲染线程上：
-`rbaudio` 的 DAC 锚点经 `rbtime::ClockModel` 映射为谱面时间（前导静音 2 s，谱面时间从 -2 起），触摸按
+`rbaudio` 的 DAC 锚点经 `rbtime::ClockModel` 映射为谱面时间（谱面时间从 `-lead` 起，即开场前有一段
+静音前导：入场 74 帧 + READY 131 帧 + 谱面预留 150 帧，默认约 5.9 s；导入 READY 动画或谱面起点更早时
+`lead` 随之变化），触摸按
 "首个开始时刻 ≥ 事件时刻的逻辑步"注入 `rbviewer_core::PointerTracker`。触摸→步的滞后每 64 个事件以
 `rbtelemetry` tag 汇总一次，供 A3 校准。
 
-皮肤：`assets/skin/` 入库（32 张手写 SVG + `pack.py` 确定性打包出 `atlas.png`/`atlas.json`，38 个 role）；
+皮肤：`assets/skin/` 入库（`sprites/` 下手写 SVG + `pack.py` 确定性打包出 `atlas.png`/`atlas.json`，sprite 与 role 清单以 `pack.py` 为准）；
 Gradle 把仓库根 `assets/` 整体打进 APK assets（aapt ignore 掉皮肤构建源），`RbApp.onCreate` 在
-`nativeInit` 后装皮肤。web 端用的是原版纹理导出（仓库外，仅 A/B 对照），两者互不共用文件。
+`nativeInit` 后装皮肤。web 端自带内置图集 `viewer/www/ui/atlas.svg`，本机有原版纹理导出（仓库外）时
+可在两者间切换，仅作 A/B 对照；它和 `assets/skin/` 的图集不共用文件。
 
 主机侧测试：`cargo test -p rbandroid`（`tests/session.rs`，用合成谱面与 `SilentSink`）。`crates/rbaudio`
 在 Linux 主机链接 ALSA：本机 alsa-lib 不在 Guix profile 里，`.agents/workfile/toolchain/env.sh` 把
