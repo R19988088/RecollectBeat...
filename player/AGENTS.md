@@ -58,14 +58,16 @@ minSdk 31 下 AGP 只打 v2 签名（没有 v1、v3、v4），`jarsigner` 看到
 
 ## JNI 契约（`RbPlayer.kt` ↔ `crates/rbandroid/src/jni_bridge.rs`）
 
+下表只列装载、会话与几个显示开关相关的方法，不是全部；完整清单以 `RbPlayer.kt` 的 `external fun` 为准。
+
 | Kotlin | 说明 |
 |---|---|
 | `nativeVersion(): String` | 构建标识 |
 | `nativeInit(context)` | 装 `android_logger`、初始化 ndk-context（cpal 需要）、启动渲染线程；`RbApp.onCreate` 调一次 |
 | `nativeSetSurface(Surface?)` | `SurfaceView` 创建/销毁时传窗口或 `null` |
-| `nativeLoadSong(dir, difficulty, playerSide, hiSpeed, recordsDir, justCollection, gaugeMode, showOpponent, autoplay, judgeAreaPercent): String` | 读 `song.json` 与谱面、解码音频（调用线程，放 `Dispatchers.IO`）；`gaugeMode` 是 `standard`/`hard`，默认 `standard`；`showOpponent` 是单人游玩的对手半场显示开关（双人忽略，强制显示）；`autoplay` 装载成 AutoPlay 模式：机器全 JUST、忽略输入、不写成绩与 Just Collection 记录，对手半场强制显示；`judgeAreaPercent` 是判定矩形倍率（50–150，100 为原版，产品扩展），越界由原生钳制；返回 `{"ok":true,session,title,artist,difficulty,level,notes,duration_s}` 或 `{"ok":false,error}`；`session` 是这次装载的流水号
+| `nativeLoadSong(dir, difficulty, playerSide, hiSpeed, recordsDir, justCollection, gaugeMode, showOpponent, autoplay, judgeAreaPercent): String` | 读 `song.json` 与谱面、解码音频（调用线程，放 `Dispatchers.IO`）；`gaugeMode` 是 `standard`/`hard`，默认 `standard`；`showOpponent` 是单人游玩的对手半场显示开关（双人忽略，强制显示）；`autoplay` 装载成 AutoPlay 模式：机器全 JUST、忽略输入、不写成绩与 Just Collection 记录，对手半场强制显示；`judgeAreaPercent` 是判定矩形倍率（50–150，100 为原版，产品扩展），越界由原生钳制；返回 `{"ok":true,session,min_bpm,max_bpm,title,artist,difficulty,level,notes,duration_s}` 或 `{"ok":false,error}`；`session` 是这次装载的流水号
 | `nativePlay(): Boolean` / `nativePause()` / `nativeResume()` / `nativeStop()` | 传输控制；`Play` 从 Ready/Ended 从头开始、从 Paused 继续 |
-| `nativeState(): String` | 最近一帧的 HUD 快照：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
+| `nativeState(): String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
 | `nativeTouch(event: MotionEvent)` | 整个事件传入；Rust 用 `AMotionEvent_fromJava` 读 action/指针/坐标/`eventTimeNanos` |
 | `nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String` | 装皮肤 atlas；PNG 必须 8bit RGBA（否则拒绝，保留几何回退）。应用到当前与未来所有 presenter（surface 重建不丢）。返回 `{"ok":true,width,height}` 或错误 |
 | `nativeSetPlayfieldDecor(enabled)` | 程序化场地装饰开关（车道分隔线、外框、入场线）；纯色底板不是装饰，恒在。本客户端同一时刻还打开判定区域显示（`Scene::judge_zones`）：本地半场每条车道在判定线上、TOP 音符在每个判定环上（BASIC/MEDIUM 两个外环，其余难度三环）各一块，取普通音符到达判定点时的判定矩形，按判定倍率缩放。同一开关还用细虚线画出长条（每条车道、每个判定环）与滑动横条（装载器重映射出的五种形态）的判定矩形（`Scene::judge_outlines`，同一判定函数） |
