@@ -1,18 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="102" height="102" viewBox="0 0 102 102">
-  <defs>
-    <linearGradient id="goldband" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFDE05"/>
-      <stop offset=".55" stop-color="#FFB800"/>
-      <stop offset="1" stop-color="#B87F02"/>
-    </linearGradient>
-    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#DADBDE"/>
-      <stop offset="1" stop-color="#5E6065"/>
-    </linearGradient>
-  </defs>
-  <!-- measured: bright gold band at radius ~38-47, silver-dark outer edge, hollow centre -->
-  <circle cx="51" cy="51" r="49" fill="none" stroke="url(#silver)" stroke-width="3"/>
-  <circle cx="51" cy="51" r="42.5" fill="none" stroke="url(#goldband)" stroke-width="9"/>
-  <circle cx="51" cy="51" r="37.6" fill="none" stroke="#FFF3B0" stroke-opacity=".75" stroke-width="1.4"/>
-  <circle cx="51" cy="51" r="47.4" fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="1"/>
+<defs>
+<linearGradient id="gold_band" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.18" stop-color="#F5D98E"/><stop offset="0.46" stop-color="#C99B3B"/><stop offset="0.52" stop-color="#8C651D"/><stop offset="0.82" stop-color="#F5D98E"/><stop offset="1" stop-color="#8C651D"/></linearGradient>
+<radialGradient id="halo" cx="0.5" cy="0.5" r="0.5"><stop offset="0.72" stop-color="#FFE066" stop-opacity="0"/><stop offset="0.86" stop-color="#FFF8CF" stop-opacity="0.9"/><stop offset="1" stop-color="#F2AE1C" stop-opacity="0"/></radialGradient>
+</defs>
+  <circle cx="51" cy="51" r="49" fill="url(#halo)"/>
+  <circle cx="51" cy="51" r="43.5" fill="none" stroke="#47300A" stroke-width="11" opacity="0.5"/>
+  <circle cx="51" cy="51" r="43.5" fill="none" stroke="url(#gold_band)" stroke-width="8.5"/>
+  <circle cx="51" cy="51" r="43.5" fill="none" stroke="#FFFFFF" stroke-width="1.8" opacity="0.85"/>
 </svg>

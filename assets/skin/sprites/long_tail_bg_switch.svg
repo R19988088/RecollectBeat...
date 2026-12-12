@@ -1,15 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
-  <defs>
-  <linearGradient id="fill" x2="100%" y2="0">
-    <stop offset="0" stop-color="#88620a"/>
-    <stop offset=".16" stop-color="#fbe865"/>
-    <stop offset=".38" stop-color="#c3a52a"/>
-    <stop offset=".62" stop-color="#c3a52a"/>
-    <stop offset=".84" stop-color="#fbe865"/>
-    <stop offset="1" stop-color="#88620a"/>
-  </linearGradient>
-  <clipPath id="cap"><path d="M4 36a32 32 0 0 1 64 0Z" fill="white"/></clipPath>
-  </defs>
-  <path d="M4 36a32 32 0 0 1 64 0Z" fill="url(#fill)"/>
-  <path d="M15 4v32m10-32v32m12-32v32m13-32v32m10-32v32" fill="none" stroke="#fff078" stroke-width="2.5" clip-path="url(#cap)"/>
+<defs>
+<linearGradient id="fill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF8CF"/><stop offset="0.18" stop-color="#FFE066"/><stop offset="0.48" stop-color="#F2AE1C"/><stop offset="0.72" stop-color="#9E6308"/><stop offset="1" stop-color="#FFE066"/></linearGradient>
+</defs>
+<path d="M 4 36 A 32 32 0 0 1 68 36 Z" fill="url(#fill)" opacity="0.88"/><path d="M 12 36 A 24 24 0 0 1 60 36 Z" fill="#FFF8CF" opacity="0.22"/>
 </svg>

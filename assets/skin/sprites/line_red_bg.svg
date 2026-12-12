@@ -1,18 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="798" height="72" viewBox="0 0 798 72">
-  <defs>
-    <linearGradient id="light" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#81203e"/>
-      <stop offset=".07" stop-color="#421025"/>
-      <stop offset=".17" stop-color="#020103"/>
-      <stop offset=".21" stop-color="#020103"/>
-      <stop offset=".37" stop-color="#601332"/>
-      <stop offset=".48" stop-color="#601332"/>
-      <stop offset=".57" stop-color="#601332"/>
-      <stop offset=".77" stop-color="#020103"/>
-      <stop offset=".83" stop-color="#020103"/>
-      <stop offset=".93" stop-color="#421025"/>
-      <stop offset="1" stop-color="#81203e"/>
-    </linearGradient>
-  </defs>
-  <rect width="798" height="72" fill="url(#light)"/>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F22B8E" stop-opacity="0.62"/><stop offset="0.16" stop-color="#A60D5A" stop-opacity="0.12"/><stop offset="0.42" stop-color="#F22B8E" stop-opacity="0.40"/><stop offset="0.50" stop-color="#FF78BA" stop-opacity="0.55"/><stop offset="0.58" stop-color="#F22B8E" stop-opacity="0.40"/><stop offset="0.84" stop-color="#A60D5A" stop-opacity="0.12"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0.62"/></linearGradient>
+</defs>
+<rect width="798" height="72" fill="url(#bg)"/>
 </svg>

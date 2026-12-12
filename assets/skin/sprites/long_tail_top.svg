@@ -1,24 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
-  <defs>
-  <linearGradient id="metal" x2="0" y2="100%">
-    <stop offset="0" stop-color="#fcffff"/>
-    <stop offset=".10" stop-color="#d8e1e9"/>
-    <stop offset=".29" stop-color="#79808a"/>
-    <stop offset=".48" stop-color="#292938"/>
-    <stop offset=".57" stop-color="#57616d"/>
-    <stop offset=".83" stop-color="#e3edf4"/>
-    <stop offset="1" stop-color="#697079"/>
-  </linearGradient>
-  <linearGradient id="enamel" x2="0" y2="100%">
-    <stop offset="0" stop-color="#f3ffcf"/>
-    <stop offset=".17" stop-color="#bcff57"/>
-    <stop offset=".38" stop-color="#84e928"/>
-    <stop offset=".57" stop-color="#30710d"/>
-    <stop offset=".75" stop-color="#84e928"/>
-    <stop offset=".92" stop-color="#bcff57"/>
-    <stop offset="1" stop-color="#f3ffcf"/>
-  </linearGradient>
-  </defs>
-  <path d="M0 36a36 36 0 0 1 72 0h-8a28 28 0 0 0 -56 0Z" fill="url(#metal)"/>
-  <path d="M3.700000000000003 36a32.3 32.3 0 0 1 64.6 0h-2.9999999999999964a29.3 29.3 0 0 0 -58.6 0Z" fill="url(#enamel)"/>
+<defs>
+<linearGradient id="outer_metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.14" stop-color="#DCE4EE"/><stop offset="0.34" stop-color="#8A93A3"/><stop offset="0.50" stop-color="#363B48"/><stop offset="0.68" stop-color="#B9C4D4"/><stop offset="0.88" stop-color="#F2F6FC"/><stop offset="1" stop-color="#6B7382"/></linearGradient>
+<linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E0FFD9"/><stop offset="0.18" stop-color="#82F26B"/><stop offset="0.48" stop-color="#34C749"/><stop offset="0.72" stop-color="#147824"/><stop offset="1" stop-color="#82F26B"/></linearGradient>
+</defs>
+<path d="M 0 36 A 36 36 0 0 1 72 36 L 64 36 A 28 28 0 0 0 8 36 Z" fill="url(#outer_metal)" stroke="#083A12" stroke-width="1"/><path d="M 3.6 36 A 32.4 32.4 0 0 1 68.4 36 L 65.2 36 A 29.2 29.2 0 0 0 6.8 36 Z" fill="url(#enamel)"/>
 </svg>

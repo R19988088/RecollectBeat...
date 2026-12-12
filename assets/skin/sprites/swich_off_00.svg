@@ -1,29 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
-  <defs>
-  <linearGradient id="metal" x2="0" y2="100%">
-    <stop offset="0" stop-color="#fcffff"/>
-    <stop offset=".10" stop-color="#d8e1e9"/>
-    <stop offset=".29" stop-color="#79808a"/>
-    <stop offset=".48" stop-color="#292938"/>
-    <stop offset=".57" stop-color="#57616d"/>
-    <stop offset=".83" stop-color="#e3edf4"/>
-    <stop offset="1" stop-color="#697079"/>
-  </linearGradient>
-  <linearGradient id="enamel" x2="0" y2="100%">
-    <stop offset="0" stop-color="#fdf0ff"/>
-    <stop offset=".17" stop-color="#ec9bff"/>
-    <stop offset=".38" stop-color="#ac37d5"/>
-    <stop offset=".57" stop-color="#59246b"/>
-    <stop offset=".75" stop-color="#ac37d5"/>
-    <stop offset=".92" stop-color="#ec9bff"/>
-    <stop offset="1" stop-color="#fdf0ff"/>
-  </linearGradient>
-  </defs>
-  <circle cx="36" cy="36" r="34" fill="url(#metal)"/>
-  <circle cx="36" cy="36" r="31" fill="#593e20"/>
-  <circle cx="36" cy="36" r="29.5" fill="url(#enamel)"/>
-  <circle cx="36" cy="36" r="22" fill="url(#metal)"/>
-  <circle cx="36" cy="36" r="19.4" fill="url(#enamel)"/>
-  <g fill="none" stroke="#493044" stroke-width="4.3" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(23 36)" d="M-5 0c0-6 1.5-10 5-10s5 4 5 10-1.5 10-5 10-5-4-5-10Z"/><path transform="translate(37 36)" d="M-4 10v-20H5M-4-1h7"/><path transform="translate(49 36)" d="M-4 10v-20H5M-4-1h7"/></g>
-  <g fill="none" stroke="#fffbe6" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path transform="translate(23 36)" d="M-5 0c0-6 1.5-10 5-10s5 4 5 10-1.5 10-5 10-5-4-5-10Z"/><path transform="translate(37 36)" d="M-4 10v-20H5M-4-1h7"/><path transform="translate(49 36)" d="M-4 10v-20H5M-4-1h7"/></g>
+<defs>
+<linearGradient id="outer_metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.14" stop-color="#DCE4EE"/><stop offset="0.34" stop-color="#8A93A3"/><stop offset="0.50" stop-color="#363B48"/><stop offset="0.68" stop-color="#B9C4D4"/><stop offset="0.88" stop-color="#F2F6FC"/><stop offset="1" stop-color="#6B7382"/></linearGradient>
+<linearGradient id="ring_enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5DCFF"/><stop offset="0.18" stop-color="#CE7AFF"/><stop offset="0.48" stop-color="#8E34D6"/><stop offset="0.72" stop-color="#4D1480"/><stop offset="1" stop-color="#CE7AFF"/></linearGradient>
+<radialGradient id="core_gem" cx="0.36" cy="0.30" r="0.68"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#F5DCFF"/><stop offset="0.42" stop-color="#CE7AFF"/><stop offset="0.72" stop-color="#8E34D6"/><stop offset="0.93" stop-color="#4D1480"/><stop offset="1" stop-color="#260745"/></radialGradient>
+<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.82"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+</defs>
+  <circle cx="36" cy="36" r="34.5" fill="url(#outer_metal)" stroke="#330952" stroke-width="1.2"/>
+  <circle cx="36" cy="36" r="30.5" fill="url(#ring_enamel)"/>
+  <circle cx="36" cy="36" r="25.5" fill="url(#outer_metal)"/>
+  <circle cx="36" cy="36" r="23.2" fill="url(#core_gem)"/>
+  <ellipse cx="36" cy="23" rx="14" ry="6" fill="url(#gloss)"/>
+  <text x="36" y="42" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="16"
+    fill="#FFFFFF" stroke="#330952" stroke-width="3.2" paint-order="stroke" letter-spacing="0.3">OFF</text>
 </svg>

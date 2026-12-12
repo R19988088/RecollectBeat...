@@ -1,9 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180">
 <defs>
-  <linearGradient id="contact_arc"><stop stop-color="#65baff" stop-opacity="0"/><stop offset=".45" stop-color="#99e2ff"/><stop offset=".72" stop-color="#6ac7ff"/><stop offset="1" stop-color="#438ded" stop-opacity="0"/></linearGradient>
+<linearGradient id="hr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF8CF" stop-opacity="0.95"/><stop offset="0.45" stop-color="#6BD2FF" stop-opacity="0.7"/><stop offset="1" stop-color="#F2AE1C" stop-opacity="0.1"/></linearGradient>
 </defs>
-<g fill="none" stroke="url(#contact_arc)">
-  <path d="M13 105A79 79 0 0 1 158 49M168 86a79 79 0 0 1-87 82" stroke-width="8" opacity=".18"/>
-  <path d="M13 105A79 79 0 0 1 158 49M168 86a79 79 0 0 1-87 82" stroke-width="2.1"/>
-</g>
+<circle cx="90" cy="90" r="78" fill="none" stroke="url(#hr)" stroke-width="5"/>
 </svg>

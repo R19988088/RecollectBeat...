@@ -1,15 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="798" height="12" viewBox="0 0 798 12">
-  <defs>
-    <linearGradient id="light" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#bc063f"/>
-      <stop offset=".21" stop-color="#fb4789"/>
-      <stop offset=".39" stop-color="#fb91bd"/>
-      <stop offset=".46" stop-color="#fff1f6"/>
-      <stop offset=".54" stop-color="#fff1f6"/>
-      <stop offset=".61" stop-color="#fb91bd"/>
-      <stop offset=".79" stop-color="#fb4789"/>
-      <stop offset="1" stop-color="#bc063f"/>
-    </linearGradient>
-  </defs>
-  <rect width="798" height="12" fill="url(#light)"/>
+<defs>
+<linearGradient id="ln" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F22B8E" stop-opacity="0"/><stop offset="0.22" stop-color="#FF78BA" stop-opacity="0.9"/><stop offset="0.45" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#FFFFFF"/><stop offset="0.78" stop-color="#FF78BA" stop-opacity="0.9"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="798" height="12" fill="url(#ln)"/>
 </svg>

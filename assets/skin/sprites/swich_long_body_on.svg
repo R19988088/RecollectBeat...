@@ -1,16 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="92" height="312" viewBox="0 0 92 312">
-  <defs>
-  <linearGradient id="ribbon" x2="100%" y2="0">
-    <stop offset="0" stop-color="#060408"/>
-    <stop offset=".10" stop-color="#88620a"/>
-    <stop offset=".19" stop-color="#fbe865"/>
-    <stop offset=".37" stop-color="#c3a52a"/>
-    <stop offset=".63" stop-color="#c3a52a"/>
-    <stop offset=".81" stop-color="#fbe865"/>
-    <stop offset=".90" stop-color="#88620a"/>
-    <stop offset="1" stop-color="#060408"/>
-  </linearGradient>
-  </defs>
-  <rect x="8" width="76" height="312" fill="url(#ribbon)"/>
-  <path d="M24 0v312m10-312v312m15-312v312m13-312v312" fill="none" stroke="#ffed74" stroke-width="2.7" opacity=".8"/>
+<defs>
+<linearGradient id="beam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F2AE1C" stop-opacity="0"/><stop offset="0.13" stop-color="#9E6308" stop-opacity="0.45"/><stop offset="0.22" stop-color="#FFE066" stop-opacity="0.92"/><stop offset="0.33" stop-color="#F2AE1C" stop-opacity="0.72"/><stop offset="0.50" stop-color="#FFF8CF" stop-opacity="0.90"/><stop offset="0.67" stop-color="#F2AE1C" stop-opacity="0.72"/><stop offset="0.78" stop-color="#FFE066" stop-opacity="0.92"/><stop offset="0.87" stop-color="#9E6308" stop-opacity="0.45"/><stop offset="1" stop-color="#F2AE1C" stop-opacity="0"/></linearGradient><linearGradient id="rail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.0"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.85"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+</defs>
+<rect x="0" y="0" width="92" height="312" fill="url(#beam)"/>
+  <rect x="19" y="0" width="4" height="312" fill="url(#rail)" opacity="0.75"/>
+  <rect x="69" y="0" width="4" height="312" fill="url(#rail)" opacity="0.75"/>
+  <rect x="44" y="0" width="4" height="312" fill="#FFFFFF" opacity="0.55"/>
+  <rect x="29" y="0" width="2.5" height="312" fill="#FFF8CF" opacity="0.35"/>
+  <rect x="36" y="0" width="2.5" height="312" fill="#FFF8CF" opacity="0.35"/>
+  <rect x="52" y="0" width="2.5" height="312" fill="#FFF8CF" opacity="0.35"/>
+  <rect x="59" y="0" width="2.5" height="312" fill="#FFF8CF" opacity="0.35"/>
 </svg>

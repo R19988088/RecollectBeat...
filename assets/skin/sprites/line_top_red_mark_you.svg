@@ -1,4 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="74" height="74" viewBox="0 0 74 74">
-  <circle cx="37" cy="37" r="31" fill="none" stroke="#7ee83b" stroke-width="9" opacity=".46"/>
-  <path d="M19 24 H55 L37 58 Z" fill="none" stroke="#ee327c" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="37" cy="37" r="30.5" fill="none" stroke="#34C749" stroke-width="7.5" opacity="0.42"/><path d="M 20 25 H 54 L 37 56 Z" fill="#F22B8E" fill-opacity="0.18" stroke="#FF78BA" stroke-width="2.8" stroke-linejoin="round"/><path d="M 20 25 H 54 L 37 56 Z" fill="none" stroke="#FFFFFF" stroke-width="1.0" stroke-linejoin="round" opacity="0.7"/>
 </svg>
