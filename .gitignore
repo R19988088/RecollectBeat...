@@ -31,3 +31,4 @@ __pycache__/
 *.jks
 *.keystore
 keystore.properties
+.video_agent/
