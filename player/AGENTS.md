@@ -115,9 +115,9 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
 导入页的目标归类——自动分类依据可选作品世代/乐曲种类/曲师/不分类，或指定已有文件夹、
 新建文件夹、未分类（根）。「整理曲库」把根目录曲包按同一依据移进分类文件夹（已分类的不动，
 不覆盖同名目标）；详情面板下可把当前曲包移动到任一文件夹或新建。文件夹名与世代/种类名称
-的单一来源是 `assets/taxonomy.json`（与导出器共用）。卡片网格 322:152、详情面板
+的单一来源是 `player/app/src/main/assets/taxonomy.json`（APK 内为 `assets/taxonomy.json`，与导出器共用）。卡片网格 322:152、详情面板
 752:270，槽位百分比布局不变；等级数字字形 `main_difas_*_NN` 以 0 起算，Lv.1 取 `_00`，Lv.13 取 `_12`。曲卡和详情面板共用 `levelGlyph`。
-`PlayScreen(songDir, difficulty)` 参数化；Back 键停止播放并返回。`PlayScreen` 只接受 `session` 与当前
+`PlayScreen` 按 `SongEntry` 与 `difficulty` 参数化；Back 键在游玩中打开暂停菜单，暂停中继续，其余状态停止播放并返回选歌。`PlayScreen` 只接受 `session` 与当前
 装载一致的 HUD 快照，并在收到第一份之前用不透明遮罩盖住 `SurfaceView`：渲染线程采用新会话之前，表面
 上仍是上一局的最后一帧（场地、暂停或结算）。
 
@@ -195,7 +195,7 @@ player/
     RbPlayer.kt        JNI 契约
     RbSurfaceView.kt   承载 Rust 渲染的 SurfaceView（不处理手势）
     RbApp.kt           Application：nativeInit
-    MainActivity.kt    A0 占位屏（A2 换成选歌）
+    MainActivity.kt    Screen 状态机宿主（Select ↔ Play），RecollectBeatApp 在这里
     ui/Theme.kt        M3E 主题占位（羊皮纸/金色，MotionScheme.expressive()）
   scripts/build-rust.sh  Rust 交叉编译 → jniLibs
   tools/aapt2/aapt2      Guix/Nix aapt2 wrapper
