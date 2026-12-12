@@ -53,7 +53,7 @@ Release 用 `CARGO_PROFILE_RELEASE_PANIC=abort`（脚本内设置）：panic 不
 有密钥时产出 `app/build/outputs/apk/release/app-release.apk`，没有时退回
 `app-release-unsigned.apk`，本地开发不受影响；CI 在 `RB_KEYSTORE_BASE64` 等 secrets
 缺失时直接失败，不允许发布未签名包。
-minSdk 31 下 AGP 只打 v2/v3 签名，`jarsigner` 看到的“未签名”是误判，验签用 `apksigner`。
+minSdk 31 下 AGP 只打 v2 签名（没有 v1、v3、v4），`jarsigner` 看到的“未签名”是误判，验签用 `apksigner`。
 
 ## JNI 契约（`RbPlayer.kt` ↔ `crates/rbandroid/src/jni_bridge.rs`）
 
