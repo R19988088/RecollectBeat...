@@ -16,6 +16,7 @@ class SongFilterTest {
         bpm: Double? = 150.0,
         level: Int? = 10,
         diffs: Set<String> = setOf("h"),
+        tags: List<String> = emptyList(),
     ): SongEntry = SongEntry(
         dir = File(title),
         id = title.lowercase(),
@@ -30,6 +31,7 @@ class SongFilterTest {
         hasAudio = false,
         genreId = genreId,
         bpm = bpm,
+        tags = tags,
     )
 
     private fun rankOf(rate: Int): Int = listOf(5500, 6500, 8000, 9000, 9500, 9800).count { rate >= it }
@@ -56,10 +58,12 @@ class SongFilterTest {
     }
 
     @Test
-    fun playable_only_requires_the_browse_difficulty() {
-        val filter = SongFilter(playableOnly = true)
-        assertTrue(filter.matches(song(diffs = setOf("h")), "h", null, ::rankOf))
-        assertFalse(filter.matches(song(diffs = setOf("b")), "h", null, ::rankOf))
+    fun tag_filter_matches_any_selected_tag() {
+        val song = song(tags = listOf("动画导入", "高难度"))
+        assertTrue(SongFilter(tags = setOf("动画导入")).matches(song, "h", null, ::rankOf))
+        assertTrue(SongFilter(tags = setOf("中文曲", "高难度")).matches(song, "h", null, ::rankOf))
+        assertFalse(SongFilter(tags = setOf("中文曲")).matches(song, "h", null, ::rankOf))
+        assertFalse(SongFilter(tags = setOf("动画导入")).matches(song(tags = emptyList()), "h", null, ::rankOf))
     }
 
     @Test
@@ -100,9 +104,9 @@ class SongFilterTest {
         assertEquals(
             4,
             SongFilter(
-                playableOnly = true,
                 levelMin = 10,
                 genres = setOf(2),
+                tags = setOf("动画导入"),
                 recordKind = RecordKind.Played,
             ).activeCount(),
         )

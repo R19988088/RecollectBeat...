@@ -46,6 +46,10 @@ data class SongEntry(
     val genre: String = "",
     /** Song BPM: the package value, else read from a chart head during the scan; null = unknown. */
     val bpm: Double? = null,
+    /** Audition start in seconds into the audio (`preview_start`); null = play from the head. */
+    val previewStart: Double? = null,
+    /** Author-defined free-form tags (`tags`); empty when the package carries none. */
+    val tags: List<String> = emptyList(),
 ) {
     /** Difficulties present on this song, in DIFFS order (viewer `availableDiffs`). */
     val availableDiffs: List<String>
@@ -255,6 +259,12 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
     } else {
         json.optDouble("bpm", Double.NaN).takeIf { it.isFinite() && it > 0.0 }
     }
+    val previewStart = if (json.isNull("preview_start")) null
+        else json.optDouble("preview_start", Double.NaN).takeIf { it.isFinite() && it >= 0.0 }
+    val tags = json.optJSONArray("tags")?.let { array ->
+        (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf { tag -> tag.isNotEmpty() } }
+            .distinct()
+    } ?: emptyList()
     return SongEntry(
         dir = dir,
         id = json.optString("id", ""),
@@ -271,6 +281,8 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
         genreId = genreId,
         genre = genre,
         bpm = bpm,
+        previewStart = previewStart,
+        tags = tags,
     )
 }
 

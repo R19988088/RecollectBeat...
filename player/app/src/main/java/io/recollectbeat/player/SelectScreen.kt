@@ -291,13 +291,13 @@ private val RANK_LABELS = listOf("C", "B", "A", "AA", "AAA", "AAA+", "S")
  * Unknown values (level, BPM, record) never satisfy a bound that is set.
  */
 data class SongFilter(
-    val playableOnly: Boolean = false,
     val levelMin: Int? = null,
     val levelMax: Int? = null,
     val bpmMin: Double? = null,
     val bpmMax: Double? = null,
     val generations: Set<Int> = emptySet(),
     val genres: Set<Int> = emptySet(),
+    val tags: Set<String> = emptySet(),
     val artistQuery: String = "",
     val recordKind: RecordKind = RecordKind.Any,
     val recordRank: Int = 4,
@@ -305,18 +305,17 @@ data class SongFilter(
     /** How many conditions differ from the default; drives the 筛选 button badge. */
     fun activeCount(): Int =
         listOf(
-            playableOnly,
             levelMin != null || levelMax != null,
             bpmMin != null || bpmMax != null,
             generations.isNotEmpty(),
             genres.isNotEmpty(),
+            tags.isNotEmpty(),
             artistQuery.isNotBlank(),
             recordKind != RecordKind.Any,
         ).count { it }
 
     /** [rate] is the best achievement basis points at [diff], null when never played. */
     fun matches(song: SongEntry, diff: String, rate: Int?, rankIndex: (Int) -> Int): Boolean {
-        if (playableOnly && diff !in song.charts) return false
         if (levelMin != null || levelMax != null) {
             val level = song.levelAt(diff) ?: return false
             val lo = levelMin ?: levelMax!!
@@ -331,6 +330,7 @@ data class SongFilter(
         }
         if (generations.isNotEmpty() && song.version !in generations) return false
         if (genres.isNotEmpty() && song.genreId !in genres) return false
+        if (tags.isNotEmpty() && song.tags.none { it in tags }) return false
         if (artistQuery.isNotBlank() &&
             !song.artist.contains(artistQuery.trim(), ignoreCase = true)
         ) {
@@ -491,6 +491,8 @@ fun SelectScreen(
         }?.toMap().orEmpty()
     }
     val list = searched
+        // Only songs carrying a chart at the browse difficulty are listed at all.
+        .filter { activeDiff in it.charts }
         .filter { state.filter.matches(it, activeDiff, rates[it.dir.absolutePath]) { rate -> RbPlayer.nativeRankIndex(rate) } }
         .sortedWith(songComparator(state.sortMode, activeDiff, rates))
     // Folder cards matching a root-view search (the songs themselves come from `list`).
@@ -871,6 +873,7 @@ fun SelectScreen(
         FilterDialog(
             initial = state.filter,
             taxonomy = taxonomy,
+            songs = all,
             onConfirm = { filter ->
                 state.filter = filter
                 showFilter = false
@@ -1700,16 +1703,17 @@ private fun SettingChoice(
 private fun FilterDialog(
     initial: SongFilter,
     taxonomy: Taxonomy,
+    songs: List<SongEntry>,
     onConfirm: (SongFilter) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var playableOnly by remember { mutableStateOf(initial.playableOnly) }
     var levelMin by remember { mutableStateOf(initial.levelMin?.toString() ?: "") }
     var levelMax by remember { mutableStateOf(initial.levelMax?.toString() ?: "") }
     var bpmMin by remember { mutableStateOf(initial.bpmMin?.toString() ?: "") }
     var bpmMax by remember { mutableStateOf(initial.bpmMax?.toString() ?: "") }
     var generations by remember { mutableStateOf(initial.generations) }
     var genres by remember { mutableStateOf(initial.genres) }
+    var tags by remember { mutableStateOf(initial.tags) }
     var artistQuery by remember { mutableStateOf(initial.artistQuery) }
     var recordKind by remember { mutableStateOf(initial.recordKind) }
     var recordRank by remember { mutableIntStateOf(initial.recordRank) }
@@ -1719,13 +1723,13 @@ private fun FilterDialog(
         fun doubleOf(text: String): Double? = text.trim().toDoubleOrNull()?.takeIf { it.isFinite() }
         onConfirm(
             SongFilter(
-                playableOnly = playableOnly,
                 levelMin = intOf(levelMin),
                 levelMax = intOf(levelMax),
                 bpmMin = doubleOf(bpmMin),
                 bpmMax = doubleOf(bpmMax),
                 generations = generations,
                 genres = genres,
+                tags = tags,
                 artistQuery = artistQuery,
                 recordKind = recordKind,
                 recordRank = recordRank,
@@ -1763,13 +1767,6 @@ private fun FilterDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsLabel("仅当前难度可玩", Modifier.weight(1f))
-                    Switch(checked = playableOnly, onCheckedChange = { playableOnly = it })
-                }
                 SettingsLabel("谱面等级（当前难度）")
                 SettingsHint("填一个数即该等级；都空为不限")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1832,19 +1829,50 @@ private fun FilterDialog(
                         }
                     }
                 }
+                // Options come from the library itself: a community library may carry
+                // generations/genres/tags the old hardcoded lists never had, and must
+                // not offer ones it does not.
+                val versions = remember(songs) {
+                    songs.map { it.version }.filter { it > 0 }.distinct().sorted()
+                }
                 SettingsLabel("作品世代")
                 chipRow(
-                    labels = (1..6).map { version ->
+                    labels = versions.map { version ->
                         (taxonomy.generationName(version) ?: "世代 $version") to (version in generations)
                     },
                 ) { index ->
-                    val version = index + 1
+                    val version = versions[index]
                     generations = if (version in generations) generations - version else generations + version
+                }
+                val genreIds = remember(songs) {
+                    songs.map { it.genreId }.filter { it >= 0 }.distinct().sorted()
                 }
                 SettingsLabel("乐曲种类")
                 chipRow(
-                    labels = taxonomy.genres.mapIndexed { id, name -> name to (id in genres) },
-                ) { index -> genres = if (index in genres) genres - index else genres + index }
+                    labels = genreIds.map { id ->
+                        val name = songs.firstOrNull { it.genreId == id }?.genre?.takeIf { it.isNotBlank() }
+                            ?: taxonomy.genreName(id) ?: "种类 $id"
+                        name to (id in genres)
+                    },
+                ) { index ->
+                    val id = genreIds[index]
+                    genres = if (id in genres) genres - id else genres + id
+                }
+                val tagCounts = remember(songs) {
+                    songs.flatMap { it.tags }.groupingBy { it }.eachCount()
+                        .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                }
+                if (tagCounts.isNotEmpty()) {
+                    SettingsLabel("标签")
+                    SettingsHint("选中的标签命中任意一个即可")
+                    val tagNames = tagCounts.map { it.key }
+                    chipRow(
+                        labels = tagCounts.map { (tag, count) -> "$tag ($count)" to (tag in tags) },
+                    ) { index ->
+                        val tag = tagNames[index]
+                        tags = if (tag in tags) tags - tag else tags + tag
+                    }
+                }
                 SettingsLabel("曲师包含")
                 OutlinedTextField(
                     value = artistQuery,
@@ -1863,13 +1891,13 @@ private fun FilterDialog(
         dismissButton = {
             Row {
                 TextButton(onClick = {
-                    playableOnly = false
                     levelMin = ""
                     levelMax = ""
                     bpmMin = ""
                     bpmMax = ""
                     generations = emptySet()
                     genres = emptySet()
+                    tags = emptySet()
                     artistQuery = ""
                     recordKind = RecordKind.Any
                 }) {
@@ -2170,11 +2198,8 @@ private fun SongCard(
         skillGlyph(orbDiff, 'b', coefficient % 10)
     } else null
     var touches by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // No chart at the browse difficulty: the card dims and carries no digits.
-    val playable = orbDiff in song.charts
     BoxWithConstraints(
         modifier
-            .alpha(if (playable) 1f else 0.45f)
             .clickable(interactionSource = null, indication = null) {
                 touches++
                 onClick()
