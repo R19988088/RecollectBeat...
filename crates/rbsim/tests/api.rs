@@ -751,7 +751,7 @@ fn hit_but_released_long_note_silently_drops_ticks_and_misses_the_tail() {
 
 #[test]
 fn long_note_pins_at_the_target_after_arrival() {
-    // Ledger K62⑤ + the run1 sampler: a long note's head stops at the target point on the step
+    // Sampler evidence: a long note's head stops at the target point on the step
     // its c0 reaches 0 and stays there — hit or not — until the body ends. The reference
     // implementation (its long-note rendering holds the head at the slot) reads the same rule.
     let c = chart(vec![note(0, 0, 1000, 1000, 1, 0, 0x10, 1000)]);

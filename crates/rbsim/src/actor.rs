@@ -11,10 +11,10 @@
 //! * taps and slides integrate twice on their first moving update and once thereafter;
 //!   long and switch-long objects integrate once. Pixel positions use the rounded float sum.
 //!
-//! The game's own runner occasionally did two route steps inside one counter frame (measured:
-//! 1.000 object steps per counter frame on 99.84 % of the frames of the verified run). The
-//! simulation has a single step clock, so those six frames are the only source of one-step
-//! position differences against that run (see the crate tests).
+//!   The game's own runner occasionally did two route steps inside one counter frame (measured:
+//!   1.000 object steps per counter frame on 99.84 % of the frames of the verified run). The
+//!   simulation has a single step clock, so those six frames are the only source of one-step
+//!   position differences against that run (see the crate tests).
 
 use crate::route::{build_route, segments, sway_slot, ReflecRoute, Route, RoutePoints, Segment};
 use crate::runtime::RuntimeNote;
@@ -85,7 +85,7 @@ pub struct Actor {
     reflec_slots: [Option<i32>; 2],
     /// Pinned at the target point: the head of a long / switch-long object stops moving on the
     /// step its `c0` reaches 0 and stays there for the rest of its life, hit or missed
-    /// (ledger K62⑤ and the run1 sampler: the untouched long note 253 stays at y = 1098 for the
+    /// (sampler evidence: an untouched long note stays pinned at its target for the
     /// whole hold). The route integration stops, `c0` keeps decrementing.
     pub pinned: bool,
     /// This object uses the pin rule: long and switch-long kinds.
@@ -176,7 +176,7 @@ impl Actor {
         }
         if self.pins_at_target && self.c0 <= 0 {
             // Long and switch-long objects arrive on the step c0 reaches 0 (taps arrive at
-            // c0 = 1; ledger K62⑥) and stop there for the rest of their life. The position
+            // c0 = 1) and stop there for the rest of their life. The position
             // snaps to the exact target point instead of the integrated float position,
             // which may sit a fraction of a step past it.
             let target = self.target_point();
@@ -269,7 +269,7 @@ impl Actor {
     }
 
     /// True while the first moving update still owes its double integration
-    ///Render interpolation needs it to predict that step's jump.
+    ///. Render interpolation needs it to predict that step's jump.
     pub fn double_step_pending(&self) -> bool {
         self.extra_step_pending
     }

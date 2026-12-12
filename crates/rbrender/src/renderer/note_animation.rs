@@ -306,7 +306,7 @@ impl<'a> NoteClips<'a> {
             return;
         }
         let pos = (e.x as f32, e.y as f32);
-        // the upper and lower pool layers only translate to their anchors.
+        // : the upper and lower pool layers only translate to their anchors.
         if self.sprite(out, role, pos, e.age, 1.0, 0.0, 1.0) {
             return;
         }
@@ -320,7 +320,7 @@ impl<'a> NoteClips<'a> {
             return;
         }
         if matches!(e.kind, ImpactKind::Hit | ImpactKind::Keep) {
-            // both pools share 30 one-step spark poses, then ten blank steps.
+            // : both pools share 30 one-step spark poses, then ten blank steps.
             if e.age >= 30 {
                 return;
             }

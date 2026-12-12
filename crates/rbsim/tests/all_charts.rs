@@ -35,7 +35,7 @@ fn original_tempo_change_matches_the_sampled_ring_pulse() {
     }
     let chart = Chart::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
     let runtime = Runtime::build(&chart, 7, 0);
-    //Each frame and value were read from the same clock structure.
+    //. Each frame and value were read from the same clock structure.
     for (frame, expected) in [
         (2825, 0.9772186),
         (-60, 1.0),

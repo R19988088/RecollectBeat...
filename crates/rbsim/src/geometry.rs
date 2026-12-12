@@ -246,7 +246,7 @@ impl Geo {
             let coeff = Y_COEF
                 .get(idx as usize)
                 .unwrap_or_else(|| panic!("slot {slot} has no vertical position"));
-            // d is converted to f32, multiplied by a double coefficient, stored
+            // : d is converted to f32, multiplied by a double coefficient, stored
             // back as f32, then truncated; the midpoint is an integer average of the two
             // judgement lines.
             let low = self.judge_line(1);

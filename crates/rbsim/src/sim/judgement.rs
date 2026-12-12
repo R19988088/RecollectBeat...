@@ -74,7 +74,7 @@ impl Sim {
                 }
             }
         }
-        // dual play merges score and gauge into player 0 (a documented
+        // : dual play merges score and gauge into player 0 (a documented
         // approximation), but the HARD HUD shows each player's own life, so the HP
         // follows the note's chart half instead.
         let life_player = if self.runtime.player_side() == 2 {
@@ -267,7 +267,7 @@ impl Sim {
                         *line_y, area,
                     )
                 });
-                // switch actions share the per-step press claims with note heads.
+                // : switch actions share the per-step press claims with note heads.
                 // An ordinary hold also starts its contact effect on its own head press.
                 let claims = if note.is_switch_long() {
                     &used[..]
@@ -420,7 +420,7 @@ impl Sim {
             }
         }
 
-        // Segment-relative KEEP ticks at segment frame 15, 25, 35, ... (the arcade type-4
+        // Segment-relative KEEP ticks at segment frame 15, 25, 35,... (the arcade type-4
         // branch of : `(elapsed - 15) % 10 == 0` once the segment passed 14
         // frames). The segment must also have at least 15 frames left.
         // keeps a tick in the active phase, including the step that
@@ -515,7 +515,7 @@ fn just_contact(grade: Grade, touch: &Touch) -> Option<u64> {
         .map(|(id, _, _)| id)
 }
 
-// requires a claimed contact for a release. Away from the
+// : requires a claimed contact for a release. Away from the
 // window, / check the current phase; kinds 7 and 8
 // relight or extinguish the entire switch without spending a point.
 fn switch_input(

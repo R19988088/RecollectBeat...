@@ -128,14 +128,14 @@ pub(super) fn draw(
     art.marker(out, head, note.switch_on, head_tick, opacity);
 }
 
-// a label change reaches every segment and the tail background together.
+// : a label change reaches every segment and the tail background together.
 // The original fill has two additive copies of the same bitmap.
 fn switch_fill(age: Option<i32>) -> [f32; 2] {
     let Some(age) = age else {
         return [128.0 / 255.0, 0.0];
     };
     // The exported ON label updates the highlight on the first frame after
-    // the ON command: 5, 11, ..., 89 at age 15, then back down to 0 at age
+    // the ON command: 5, 11,..., 89 at age 15, then back down to 0 at age
     // 32. Starting at age - 1 would put the whole envelope one step late.
     let phase = age.max(0) % 32;
     let envelope = if phase <= 15 {
@@ -262,7 +262,7 @@ impl SwitchArt<'_> {
             };
             self.disc(out, pos, tint);
         }
-        // both head movies keep the base at full object opacity. The
+        // : both head movies keep the base at full object opacity. The
         // ten-step pulse and forty-step rotating glint are separate children.
         if tick >= 0 {
             let (alpha, rotation) = switch_head_pulse(tick);

@@ -1,5 +1,5 @@
-//! IR schema (serde). Mirrors `viewer/scripts/export_anim.py` output and doubles as the open
-//! authoring format; unknown fields are rejected (contract F12).
+//! IR schema (serde) for imported animation archives; doubles as the open authoring
+//! format. Unknown fields are rejected.
 
 use serde::Deserialize;
 use std::collections::BTreeMap;

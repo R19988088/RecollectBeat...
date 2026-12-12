@@ -244,7 +244,7 @@ fn judge_line_fades_before_ready_then_displays_the_completed_clock_step() {
 
 #[test]
 fn stage_clock_reaches_205_updates_when_the_chart_starts_at_minus_150() {
-    // the ordinary stage runs 74 entry updates and the 131-frame READY
+    // : the ordinary stage runs 74 entry updates and the 131-frame READY
     // movie before the song clock leaves -150. The TOP-ring movie advances on
     // this same stage clock, so its phase at chart frame -150 is 205 mod 60.
     let mut p = Playback::new(chart(), options(Mode::Game, false)).unwrap();

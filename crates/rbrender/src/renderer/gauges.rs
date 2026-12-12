@@ -470,7 +470,7 @@ impl NoteClips<'_> {
     }
 
     /// Combo digits and label, white when the player has no miss yet, else yellow
-    ///The digits hide at combo 0; the label stays.
+    ///. The digits hide at combo 0; the label stays.
     #[allow(clippy::too_many_arguments)]
     fn combo_row(
         self,
@@ -696,7 +696,7 @@ impl NoteClips<'_> {
         }
     }
 
-    /// five independently frame-selected segments, each with a 100-point target.
+    /// : five independently frame-selected segments, each with a 100-point target.
     #[allow(clippy::too_many_arguments)]
     fn jr_gauge(
         self,

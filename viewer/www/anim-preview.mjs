@@ -1,6 +1,6 @@
 // Browser inspector for exported AFP scenes.
 //
-// The page intentionally has no gameplay bindings: one exported .anim.json can
+// The page intentionally has no gameplay bindings: one exported.anim.json can
 // be inspected scene by scene, and two independently compiled scenes can be
 // stepped together for pixel-level comparison. All parsing, timeline stepping
 // and GPU drawing still happen in the shared Rust/wasm renderer.

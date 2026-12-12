@@ -2,7 +2,7 @@
 //! cosmetic stream.
 //!
 //! `Rng::new(seed)` is the chart-seeded load-time source (ledger, `scout/random-lanes`);
-//! the objects only read the stored lanes during play. `Rng::canonical()` is the separate
+//! the objects only read the stored lanes during play. `Rng::canonical` is the separate
 //! process-global stream used by Just Reflec particles and other cosmetics, which is never
 //! reseeded.
 
@@ -44,7 +44,7 @@ impl Rng {
         out
     }
 
-    /// `CRandom::operator & ` modulo `n`: what `std::random_shuffle` uses.
+    /// `CRandom::operator& ` modulo `n`: what `std::random_shuffle` uses.
     pub fn below(&mut self, n: u32) -> u32 {
         assert!(n > 0);
         (self.next_u32() & 0x7FFF_FFFF) % n

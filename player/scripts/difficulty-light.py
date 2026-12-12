@@ -1,4 +1,4 @@
-"""Draw the bundled 56-frame, 46px additive difficulty-orb light (K189)."""
+"""Draw the bundled 56-frame, 46px additive difficulty-orb light."""
 from math import cos, exp, hypot, pi, sin, tau
 from pathlib import Path
 from random import Random

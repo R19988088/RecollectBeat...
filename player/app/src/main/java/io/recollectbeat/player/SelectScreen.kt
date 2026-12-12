@@ -98,8 +98,8 @@ private object UiBitmaps {
     }
 
     /** Two-tier chrome lookup, same rule as the playfield atlas: the arcade export at
-     * `files/skin/ui/<name>.png` (device-local, never bundled) wins over the committed
-     * self-drawn `assets/ui/<name>.png`; a missing file falls through to the next tier. */
+ * `files/skin/ui/<name>.png` (device-local, never bundled) wins over the committed
+ * self-drawn `assets/ui/<name>.png`; a missing file falls through to the next tier. */
     fun load(context: Context, name: String, archive: String?): ImageBitmap? =
         cache.getOrPut("${archive.orEmpty()}/$name") {
             val skin = skinDir(context)
@@ -128,8 +128,8 @@ internal fun uiBitmap(name: String, archive: String? = null): ImageBitmap? {
 }
 
 /** Import pipeline state shared by the settings import page. Kept outside composition so a
- *  running import survives closing and reopening the dialog; `version` bumps on every
- *  completion and keys the inventory recount. */
+ * running import survives closing and reopening the dialog; `version` bumps on every
+ * completion and keys the inventory recount. */
 private object ImportCenter {
     val running = mutableStateMapOf<String, Boolean>()
     val results = mutableStateMapOf<String, String>()
@@ -352,7 +352,7 @@ private fun SongEntry.levelAt(diff: String): Int? =
 
 /**
  * Title and artist sort ascending; level and record sort descending (matching the web viewer's
- * level sort, `library.mjs` `filtered()`), with unknown values last; BPM ascends.
+ * level sort, `library.mjs` `filtered`), with unknown values last; BPM ascends.
  * [rates] maps package path to best-rate basis points at [diff] (absent = unplayed).
  */
 private fun songComparator(
@@ -562,7 +562,7 @@ fun SelectScreen(
         emptyList()
     }
 
-    //The detail panel's coefficient/level toggle is a browse-time display mode.
+    //. The detail panel's coefficient/level toggle is a browse-time display mode.
     var skillRateMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     // The main_base bitmap prints its own "BPM" label, so the slot carries the value only.
     // The scan already resolved each package's BPM (package field or chart head).
@@ -1303,7 +1303,7 @@ private fun SettingsDialog(
                     enabled = !settings.dualPlay,
                     onValueChange = { raw ->
                         // Round in integer tenths: /step*step float math drifts below the
-                        // intended value and toInt() then truncates it a notch too low.
+                        // intended value and toInt then truncates it a notch too low.
                         val stepped = (raw * 10).roundToInt() / 10f
                         onChange(
                             settings.copy(
@@ -1645,278 +1645,278 @@ private fun SettingsDialog(
                 SettingsGroup("导入")
 
                 val zipMime = arrayOf("application/zip", "application/octet-stream", "*/*")
-                fun errSuffix(errors: List<String>) =
-                    if (errors.isEmpty()) "" else " — 错误：${errors.take(2).joinToString()}"
+ fun errSuffix(errors: List<String>) =
+ if (errors.isEmpty) "" else " — 错误：${errors.take(2).joinToString}"
 
-                val taxonomy = remember { Taxonomy.load(context) }
-                var classifyKey by remember { mutableStateOf(ClassifyKey.Generation) }
-                // Import destination, encoded as auto | root | folder:<name> | new.
-                var targetChoice by remember { mutableStateOf("auto") }
-                var newFolderName by remember { mutableStateOf("") }
-                val existingFolders = androidx.compose.runtime.produceState(
-                    initialValue = emptyList<String>(),
-                    ImportCenter.version,
-                ) {
-                    value = withContext(Dispatchers.IO) {
-                        scanLibrary(songsDir(context), taxonomy).folders.map { it.name }
-                    }
-                }.value
-                val importTarget: ImportTarget = when {
-                    targetChoice == "root" -> ImportTarget.Root
-                    targetChoice == "new" -> ImportTarget.Folder(newFolderName.trim())
-                    targetChoice.startsWith("folder:") ->
-                        ImportTarget.Folder(targetChoice.removePrefix("folder:"))
-                    else -> ImportTarget.Auto(classifyKey)
-                }
-                val newFolderInvalid = targetChoice == "new" && !isValidFolderName(newFolderName.trim())
+ val taxonomy = remember { Taxonomy.load(context) }
+ var classifyKey by remember { mutableStateOf(ClassifyKey.Generation) }
+ // Import destination, encoded as auto | root | folder:<name> | new.
+ var targetChoice by remember { mutableStateOf("auto") }
+ var newFolderName by remember { mutableStateOf("") }
+ val existingFolders = androidx.compose.runtime.produceState(
+ initialValue = emptyList<String>,
+ ImportCenter.version,
+ ) {
+ value = withContext(Dispatchers.IO) {
+ scanLibrary(songsDir(context), taxonomy).folders.map { it.name }
+ }
+ }.value
+ val importTarget: ImportTarget = when {
+ targetChoice == "root" -> ImportTarget.Root
+ targetChoice == "new" -> ImportTarget.Folder(newFolderName.trim)
+ targetChoice.startsWith("folder:") ->
+ ImportTarget.Folder(targetChoice.removePrefix("folder:"))
+ else -> ImportTarget.Auto(classifyKey)
+ }
+ val newFolderInvalid = targetChoice == "new" && !isValidFolderName(newFolderName.trim)
 
-                fun classifyLabel(key: ClassifyKey): String = when (key) {
-                    ClassifyKey.Generation -> "作品世代"
-                    ClassifyKey.Genre -> "乐曲种类"
-                    ClassifyKey.Artist -> "曲师"
-                    ClassifyKey.None -> "不分类"
-                }
+ fun classifyLabel(key: ClassifyKey): String = when (key) {
+ ClassifyKey.Generation -> "作品世代"
+ ClassifyKey.Genre -> "乐曲种类"
+ ClassifyKey.Artist -> "曲师"
+ ClassifyKey.None -> "不分类"
+ }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsLabel("自动分类依据", Modifier.weight(1f))
-                    SelectMenuButton(
-                        label = "依据",
-                        value = classifyLabel(classifyKey),
-                        options = ClassifyKey.entries.map { it to classifyLabel(it) },
-                        selected = classifyKey,
-                        onSelect = { classifyKey = it },
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SettingsLabel("导入到", Modifier.weight(1f))
-                    val options = buildList<Pair<String, String>> {
-                        add("auto" to "按依据自动分类")
-                        add("root" to UNCLASSIFIED_FOLDER)
-                        existingFolders.forEach { add("folder:$it" to it) }
-                        add("new" to "新建文件夹…")
-                    }
-                    SelectMenuButton(
-                        label = "目标",
-                        value = options.firstOrNull { it.first == targetChoice }?.second ?: "按依据自动分类",
-                        options = options,
-                        selected = targetChoice,
-                        onSelect = { targetChoice = it },
-                    )
-                }
-                if (targetChoice == "new") {
-                    OutlinedTextField(
-                        value = newFolderName,
-                        onValueChange = { newFolderName = it },
-                        singleLine = true,
-                        label = { Text("新文件夹名") },
-                        isError = newFolderInvalid,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (newFolderInvalid) {
-                        SettingsHint("文件夹名不能为空、不能含 / \\，也不能叫「$UNCLASSIFIED_FOLDER」")
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("整理曲库", Modifier.weight(1f))
-                    if (ImportCenter.running["organize"] == true) {
-                        CircularProgressIndicator(
-                            Modifier.height(18.dp).width(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        TextButton(
-                            enabled = !newFolderInvalid,
-                            onClick = {
-                                ImportCenter.start(
-                                    "organize",
-                                    work = {
-                                        val r = organizeLibrary(songsDir(context), classifyKey, taxonomy)
-                                        "按${classifyLabel(classifyKey)}整理：移动 ${r.moved} 首，保留 ${r.stayed} 首" +
-                                            errSuffix(r.errors)
-                                    },
-                                    onDone = { onLibraryChanged() },
-                                )
-                            },
-                        ) {
-                            Text("整理", color = GameTheme.Gold, fontFamily = GameSerif)
-                        }
-                    }
-                }
-                SettingsHint(ImportCenter.results["organize"] ?: "把根目录的曲包按上面的依据移进对应文件夹；已分类的不动")
+ Row(
+ Modifier.fillMaxWidth,
+ verticalAlignment = Alignment.CenterVertically,
+ ) {
+ SettingsLabel("自动分类依据", Modifier.weight(1f))
+ SelectMenuButton(
+ label = "依据",
+ value = classifyLabel(classifyKey),
+ options = ClassifyKey.entries.map { it to classifyLabel(it) },
+ selected = classifyKey,
+ onSelect = { classifyKey = it },
+ )
+ }
+ Row(
+ Modifier.fillMaxWidth,
+ verticalAlignment = Alignment.CenterVertically,
+ ) {
+ SettingsLabel("导入到", Modifier.weight(1f))
+ val options = buildList<Pair<String, String>> {
+ add("auto" to "按依据自动分类")
+ add("root" to UNCLASSIFIED_FOLDER)
+ existingFolders.forEach { add("folder:$it" to it) }
+ add("new" to "新建文件夹…")
+ }
+ SelectMenuButton(
+ label = "目标",
+ value = options.firstOrNull { it.first == targetChoice }?.second ?: "按依据自动分类",
+ options = options,
+ selected = targetChoice,
+ onSelect = { targetChoice = it },
+ )
+ }
+ if (targetChoice == "new") {
+ OutlinedTextField(
+ value = newFolderName,
+ onValueChange = { newFolderName = it },
+ singleLine = true,
+ label = { Text("新文件夹名") },
+ isError = newFolderInvalid,
+ modifier = Modifier.fillMaxWidth,
+ )
+ if (newFolderInvalid) {
+ SettingsHint("文件夹名不能为空、不能含 / \\，也不能叫「$UNCLASSIFIED_FOLDER」")
+ }
+ }
+ Row(Modifier.fillMaxWidth, verticalAlignment = Alignment.CenterVertically) {
+ SettingsLabel("整理曲库", Modifier.weight(1f))
+ if (ImportCenter.running["organize"] == true) {
+ CircularProgressIndicator(
+ Modifier.height(18.dp).width(18.dp),
+ strokeWidth = 2.dp,
+ )
+ } else {
+ TextButton(
+ enabled = !newFolderInvalid,
+ onClick = {
+ ImportCenter.start(
+ "organize",
+ work = {
+ val r = organizeLibrary(songsDir(context), classifyKey, taxonomy)
+ "按${classifyLabel(classifyKey)}整理：移动 ${r.moved} 首，保留 ${r.stayed} 首" +
+ errSuffix(r.errors)
+ },
+ onDone = { onLibraryChanged },
+ )
+ },
+ ) {
+ Text("整理", color = GameTheme.Gold, fontFamily = GameSerif)
+ }
+ }
+ }
+ SettingsHint(ImportCenter.results["organize"] ?: "把根目录的曲包按上面的依据移进对应文件夹；已分类的不动")
 
-                // Inventory recounts whenever an import finishes anywhere in this session.
-                val inventory = androidx.compose.runtime.produceState(
-                    initialValue = "统计中…",
-                    ImportCenter.version,
-                ) {
-                    value = withContext(Dispatchers.IO) {
-                        val songCount = scanLibrary(songsDir(context), Taxonomy.load(context)).songCount
-                        val skinCount = skinDir(context).walk().count { it.isFile }
-                        val hitRoot = File(sfxDir(context), "hit")
-                        val hitCount = hitRoot.listFiles()?.size ?: 0
-                        "曲库 $songCount 首 · 皮肤文件 $skinCount · 打击音效家族 $hitCount"
-                    }
-                }
-                Text(
-                    inventory.value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GameTheme.InkMuted,
-                )
+ // Inventory recounts whenever an import finishes anywhere in this session.
+ val inventory = androidx.compose.runtime.produceState(
+ initialValue = "统计中…",
+ ImportCenter.version,
+ ) {
+ value = withContext(Dispatchers.IO) {
+ val songCount = scanLibrary(songsDir(context), Taxonomy.load(context)).songCount
+ val skinCount = skinDir(context).walk.count { it.isFile }
+ val hitRoot = File(sfxDir(context), "hit")
+ val hitCount = hitRoot.listFiles?.size ?: 0
+ "曲库 $songCount 首 · 皮肤文件 $skinCount · 打击音效家族 $hitCount"
+ }
+ }
+ Text(
+ inventory.value,
+ style = MaterialTheme.typography.bodySmall,
+ color = GameTheme.InkMuted,
+ )
 
-                val treeImporter = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocumentTree(),
-                ) { uri ->
-                    if (uri != null) {
-                        ImportCenter.start(
-                            "songsDir",
-                            work = {
-                                val r = importTree(context, uri, songsDir(context), importTarget, taxonomy)
-                                "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
-                            },
-                            onDone = { onLibraryChanged() },
-                        )
-                    }
-                }
-                val zipSongImporter = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument(),
-                ) { uri ->
-                    if (uri != null) {
-                        ImportCenter.start(
-                            "songsZip",
-                            work = {
-                                val r = importZip(context, uri, songsDir(context), importTarget, taxonomy)
-                                "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
-                            },
-                            onDone = { onLibraryChanged() },
-                        )
-                    }
-                }
-                val skinZipImporter = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument(),
-                ) { uri ->
-                    if (uri != null) {
-                        ImportCenter.start(
-                            "skin",
-                            work = {
-                                val r = importSkinZip(context, uri, skinDir(context))
-                                // Atlases live in native memory; reload so the skin applies
-                                // without a restart, then drop the cached chrome bitmaps.
-                                val log = installSkin(context)
-                                UiBitmaps.clear()
-                                "${r.files} 个文件，$log" + errSuffix(r.errors)
-                            },
-                        )
-                    }
-                }
-                val sfxZipImporter = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument(),
-                ) { uri ->
-                    if (uri != null) {
-                        ImportCenter.start(
-                            "sfx",
-                            work = {
-                                val r = importSfxZip(context, uri, sfxDir(context))
-                                "${r.files} 个文件" + errSuffix(r.errors)
-                            },
-                        )
-                    }
-                }
+ val treeImporter = rememberLauncherForActivityResult(
+ ActivityResultContracts.OpenDocumentTree,
+ ) { uri ->
+ if (uri != null) {
+ ImportCenter.start(
+ "songsDir",
+ work = {
+ val r = importTree(context, uri, songsDir(context), importTarget, taxonomy)
+ "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+ },
+ onDone = { onLibraryChanged },
+ )
+ }
+ }
+ val zipSongImporter = rememberLauncherForActivityResult(
+ ActivityResultContracts.OpenDocument,
+ ) { uri ->
+ if (uri != null) {
+ ImportCenter.start(
+ "songsZip",
+ work = {
+ val r = importZip(context, uri, songsDir(context), importTarget, taxonomy)
+ "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+ },
+ onDone = { onLibraryChanged },
+ )
+ }
+ }
+ val skinZipImporter = rememberLauncherForActivityResult(
+ ActivityResultContracts.OpenDocument,
+ ) { uri ->
+ if (uri != null) {
+ ImportCenter.start(
+ "skin",
+ work = {
+ val r = importSkinZip(context, uri, skinDir(context))
+ // Atlases live in native memory; reload so the skin applies
+ // without a restart, then drop the cached chrome bitmaps.
+ val log = installSkin(context)
+ UiBitmaps.clear
+ "${r.files} 个文件，$log" + errSuffix(r.errors)
+ },
+ )
+ }
+ }
+ val sfxZipImporter = rememberLauncherForActivityResult(
+ ActivityResultContracts.OpenDocument,
+ ) { uri ->
+ if (uri != null) {
+ ImportCenter.start(
+ "sfx",
+ work = {
+ val r = importSfxZip(context, uri, sfxDir(context))
+ "${r.files} 个文件" + errSuffix(r.errors)
+ },
+ )
+ }
+ }
 
-                @Composable
-                fun importRow(key: String, title: String, action: () -> Unit) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SettingsLabel(title, Modifier.weight(1f))
-                        if (ImportCenter.running[key] == true) {
-                            CircularProgressIndicator(
-                                Modifier.height(18.dp).width(18.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            TextButton(onClick = action) {
-                                Text("选择文件", color = GameTheme.Gold, fontFamily = GameSerif)
-                            }
-                        }
-                    }
-                    SettingsHint(ImportCenter.results[key] ?: "尚未导入")
-                }
+ @Composable
+ fun importRow(key: String, title: String, action: -> Unit) {
+ Row(Modifier.fillMaxWidth, verticalAlignment = Alignment.CenterVertically) {
+ SettingsLabel(title, Modifier.weight(1f))
+ if (ImportCenter.running[key] == true) {
+ CircularProgressIndicator(
+ Modifier.height(18.dp).width(18.dp),
+ strokeWidth = 2.dp,
+ )
+ } else {
+ TextButton(onClick = action) {
+ Text("选择文件", color = GameTheme.Gold, fontFamily = GameSerif)
+ }
+ }
+ }
+ SettingsHint(ImportCenter.results[key] ?: "尚未导入")
+ }
 
-                importRow("songsDir", "曲包（目录）") { if (!newFolderInvalid) treeImporter.launch(null) }
-                importRow("songsZip", "曲包（压缩包）") { if (!newFolderInvalid) zipSongImporter.launch(zipMime) }
-                importRow("skin", "皮肤压缩包") { skinZipImporter.launch(zipMime) }
-                importRow("sfx", "音效压缩包") { sfxZipImporter.launch(zipMime) }
-                SettingsHint("曲包是含 song.json 的歌曲目录或其集合；导入会覆盖同名文件，重复导入即更新。")
-                }
-            }
-        },
-    )
+ importRow("songsDir", "曲包（目录）") { if (!newFolderInvalid) treeImporter.launch(null) }
+ importRow("songsZip", "曲包（压缩包）") { if (!newFolderInvalid) zipSongImporter.launch(zipMime) }
+ importRow("skin", "皮肤压缩包") { skinZipImporter.launch(zipMime) }
+ importRow("sfx", "音效压缩包") { sfxZipImporter.launch(zipMime) }
+ SettingsHint("曲包是含 song.json 的歌曲目录或其集合；导入会覆盖同名文件，重复导入即更新。")
+ }
+ }
+ },
+ )
 }
 
 @Composable
 private fun SettingsGroup(title: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OrnamentDivider()
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            fontFamily = GameSerif,
-            color = GameTheme.GoldBright,
-        )
-    }
+ Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+ OrnamentDivider
+ Text(
+ title,
+ style = MaterialTheme.typography.titleSmall,
+ fontFamily = GameSerif,
+ color = GameTheme.GoldBright,
+ )
+ }
 }
 
 @Composable
 private fun SettingsLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier = modifier,
-        style = MaterialTheme.typography.bodyMedium,
-        color = GameTheme.InkLight,
-        fontFamily = GameSerif,
-    )
+ Text(
+ text,
+ modifier = modifier,
+ style = MaterialTheme.typography.bodyMedium,
+ color = GameTheme.InkLight,
+ fontFamily = GameSerif,
+ )
 }
 
 @Composable
 private fun SettingsHint(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = GameTheme.InkMuted,
-    )
+ Text(
+ text,
+ style = MaterialTheme.typography.bodySmall,
+ color = GameTheme.InkMuted,
+ )
 }
 
 @Composable
 private fun SettingChoice(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+ label: String,
+ selected: Boolean,
+ onClick: -> Unit,
+ modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) GameTheme.GoldDim.copy(alpha = 0.45f) else GameTheme.PanelDark)
-            .border(
-                1.dp,
-                if (selected) GameTheme.GoldBright else GameTheme.LineGold,
-                RoundedCornerShape(8.dp),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) GameTheme.GoldBright else GameTheme.InkMuted,
-            fontFamily = GameSerif,
-        )
-    }
+ Box(
+ modifier
+.clip(RoundedCornerShape(8.dp))
+.background(if (selected) GameTheme.GoldDim.copy(alpha = 0.45f) else GameTheme.PanelDark)
+.border(
+ 1.dp,
+ if (selected) GameTheme.GoldBright else GameTheme.LineGold,
+ RoundedCornerShape(8.dp),
+ )
+.clickable(onClick = onClick)
+.padding(horizontal = 9.dp, vertical = 8.dp),
+ contentAlignment = Alignment.Center,
+ ) {
+ Text(
+ label,
+ style = MaterialTheme.typography.bodyMedium,
+ color = if (selected) GameTheme.GoldBright else GameTheme.InkMuted,
+ fontFamily = GameSerif,
+ )
+ }
 }
 
 /**
@@ -2526,7 +2526,7 @@ private fun SongCard(
             )
         }
         if (rank != null) {
-            // the 322x152 card is centred at (170,90) in music/card.
+            // : the 322x152 card is centred at (170,90) in music/card.
             // The rank and base keep their template origins after load_bitmap.
             val backing = uiBitmap("match_card_rank_base", "matching")
             val grade = uiBitmap("match_card_rank_0$rank", "matching")

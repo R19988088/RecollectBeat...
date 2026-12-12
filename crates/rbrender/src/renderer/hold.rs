@@ -197,7 +197,7 @@ pub(super) fn draw(
             Role::LongTailBlue
         };
         if !clips.sprite(out, role, tail, age, scale, note.tail_angle, alpha) && age % 4 < 2 {
-            // two visible steps, two blank, starting on contact. The
+            // : two visible steps, two blank, starting on contact. The
             // built-in 130-square canvas includes the offset towards the cap.
             let key = if note.red {
                 "hold_tail_light_red"
@@ -209,7 +209,7 @@ pub(super) fn draw(
     }
 }
 
-/// the head loop has three additive layers and its own 60-step clock.
+/// : the head loop has three additive layers and its own 60-step clock.
 fn contact_light(
     out: &mut Vec<Instance>,
     skin: &Skin,

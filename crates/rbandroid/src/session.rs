@@ -571,7 +571,7 @@ impl Session {
     /// - tap/slide/head hits: graded one-shot hit_just/great/good, plus hit_correct on JUST;
     /// - the rival half sounds whether it is drawn or not: its hits take the family's `rival`
     ///   voice when the bank has one, else the graded tap, at `RIVAL_GAIN`, and never the
-    /// accent or the long-note voices (the viewer's rule, );
+    ///   accent or the long-note voices (the viewer's rule, );
     /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`
     ///   voice when the family ships them (exported arcade families do);
     /// - switch-point keeps replay the graded one-shot (the families ship no point sound);
@@ -754,7 +754,7 @@ impl Session {
         self.result.map_or(0, |r| r.opponent_rate.rank())
     }
 
-    /// the ordinary result title uses the difficulty-adjusted clear gauge.
+    /// : the ordinary result title uses the difficulty-adjusted clear gauge.
     pub fn result_is_clear(&self) -> bool {
         self.result.is_some_and(|result| result.normal_clear)
     }

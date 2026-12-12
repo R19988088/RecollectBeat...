@@ -264,7 +264,7 @@ fn push_lane_guides(
     skin: Option<&Skin>,
     clips: NoteClips,
 ) {
-    // seeks into a 60-step cycle. Four stationary arrow
+    // : seeks into a 60-step cycle. Four stationary arrow
     // positions light successively; each has the same 36-step opacity envelope.
     const ARROW: [u8; 36] = [
         0, 29, 58, 87, 117, 145, 174, 203, 196, 189, 182, 175, 168, 161, 154, 147, 140, 133, 127,

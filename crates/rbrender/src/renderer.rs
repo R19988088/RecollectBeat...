@@ -1,9 +1,9 @@
 //! wgpu renderer: one instanced quad pipeline for the whole playfield.
 //!
 //! Instances are either solid rounded rectangles (lane guides, borders, fallback notes) or textured
-//! quads from an optional skin atlas. The skin is exported from the installed arcade game into a
-//! directory **outside this repository** by `viewer/scripts/export_skin.py`; the repository contains
-//! no arcade art. Without a skin the renderer falls back to labelled geometry.
+//! quads from an optional skin atlas. The skin is supplied by the player at runtime from a
+//! directory **outside this repository** (an imported skin pack); the repository contains
+//! only its own self-drawn art. Without a skin the renderer falls back to labelled geometry.
 //!
 //! The web build selects wgpu's WebGL2 backend because it is available in every current browser;
 //! the same shader, pipeline layout and instance data serve the Android player with a Vulkan/GLES
@@ -692,8 +692,8 @@ impl Renderer {
         (self.config.width, self.config.height)
     }
 
-    /// Install a skin atlas. The pixel buffer is RGBA8 with rows top-to-bottom; the manifest was
-    /// written by `scripts/export_skin.py`.
+    /// Install a skin atlas. The pixel buffer is RGBA8 with rows top-to-bottom; the manifest
+    /// comes from the imported skin pack.
     pub fn set_skin(
         &mut self,
         manifest_json: &str,
@@ -918,7 +918,7 @@ impl Renderer {
                     .then_some(&self.animations)
                     .filter(|_| scene.is_some()),
             );
-            // the six glows advance with the stage background even during READY.
+            // : the six glows advance with the stage background even during READY.
             let tick = scene.map_or(0, |s| s.stage_tick);
             // The HUD shake counts from the latest local bigbang hit, never from the stage
             // clock: a disabled switch reads as no shake at all.

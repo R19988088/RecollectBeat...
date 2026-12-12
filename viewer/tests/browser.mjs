@@ -5,8 +5,8 @@
 // No npm dependencies: Node 26 has fetch and WebSocket. Chromium must support WebGL2; the test
 // launches it with SwiftShader so it also works on machines without a GPU.
 //
-//   scripts/build.sh
-//   node tests/browser.mjs
+// scripts/build.sh
+// node tests/browser.mjs
 //
 // The screenshot is written to tests/output/browser.png (gitignored).
 
@@ -134,9 +134,9 @@ function loadRouteFixture(chartsDir) {
 }
 
 /// One-song package fixture: `fumens/Synthetic Preview/{song.json,cover.png,audio.ogg,notes_*}`.
-/// The real 667-song library is produced by `scripts/export_library.py`; the browser test uses this
-/// fixture so it stays independent of the installed game data. The OGG is generated with ffmpeg
-/// when available; audio assertions are skipped otherwise.
+/// The browser test uses this synthetic fixture so it stays independent of any local
+/// package library. The OGG is generated with ffmpeg when available; audio assertions
+/// are skipped otherwise.
 function writeTestLibrary() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rbviewer-library-'));
   const folder = path.join(dir, 'fumens', 'Synthetic Preview');

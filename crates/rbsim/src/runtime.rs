@@ -16,8 +16,8 @@
 //! * non-root chain members inherit the root's lane;
 //! * a reflected object enters at its source object's target point.
 //!
-//! Not implemented (not needed by the products' data and not established): the request
-//! top-position options 1/2/3 (`request+0x430`); the shipped game's runs used option 0.
+//!   Not implemented (not needed by the products' data and not established): the request
+//!   top-position options 1/2/3 (`request+0x430`); the shipped game's runs used option 0.
 
 use crate::geometry::Geo;
 mod contract;
@@ -123,7 +123,7 @@ impl Runtime {
         self.player_side
     }
 
-    /// HI-SPEED geometry the chart was loaded with (`Geo::arcade()` for `build`).
+    /// HI-SPEED geometry the chart was loaded with (`Geo::arcade` for `build`).
     pub fn geo(&self) -> Geo {
         self.geo
     }
@@ -176,7 +176,7 @@ impl Runtime {
     }
 }
 
-/// the beat envelope is formed in x87 extended precision, multiplied by the f64
+/// : the beat envelope is formed in x87 extended precision, multiplied by the f64
 /// constant at (-70.0), and converted to an integer with `_ftol2` (truncation).
 /// Keeping the multiply in f64 matters at values such as 0.67142856 * 70 = 46.999999...
 /// where an f32 multiply rounds up to 47 and brightens the band by one percent.

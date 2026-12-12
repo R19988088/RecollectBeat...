@@ -102,7 +102,7 @@ impl OrdinaryHold {
         if duration == 0 {
             return (0, 0);
         }
-        // initializes the remaining counter on entry, then 
+        // initializes the remaining counter on entry, then
         // decrements it before drawing, including on the very first pinned update.
         let fraction = (duration + c0 - 1).max(0) as f32 / duration as f32;
         (
@@ -114,7 +114,7 @@ impl OrdinaryHold {
     /// Scale of the locked tail displacement at the continuous retraction counter.
     ///
     /// Piecewise-linear interpolation of the integer sequence the arcade produces
-    /// the displacement is full while the head pins at `c0 = 0`, drops to
+    /// : the displacement is full while the head pins at `c0 = 0`, drops to
     /// `(duration - 2) / duration` on the first retracting step `c0 = -1` because the
     /// counter decrements before drawing, then loses `1 / duration` per
     /// further step. Within the growth and locked phases the scale stays 1.
@@ -144,7 +144,7 @@ impl SwitchBody {
         if self.origin.is_some() || actor.waiting {
             return;
         }
-        // A source enters growth directly after its waiting beat. 
+        // A source enters growth directly after its waiting beat.
         // tests the last sway time before moving, then queues growth for the next step.
         let start = if note.is_source {
             0
@@ -392,7 +392,7 @@ pub(super) fn scene_note(
             // interpolated head pulls away, so the visible length must follow
             // that chord rather than the fixed step offset.
             body_visible_px = (hx - tx).hypot(hy - ty);
-            // uses the incoming velocity before growth. 
+            // uses the incoming velocity before growth.
             // switches to the integer chord and keeps drawing the cap at zero length.
             let (ax, ay) = if body.grown == 0 {
                 (vx, vy)

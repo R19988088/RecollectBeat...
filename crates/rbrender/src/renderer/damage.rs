@@ -3,7 +3,7 @@ use super::primitives::{push_rotated_rect, push_sprite_rotated};
 use super::{Instance, Skin, Sprite};
 use rbviewer_core::scene::SceneImpact;
 
-/// binds the side's bitmap, restarts the
+/// : binds the side's bitmap, restarts the
 /// whole band on each miss. Both timelines hold the fourth scale during decay.
 pub(super) fn stage_band(
     out: &mut Vec<Instance>,

@@ -36,7 +36,7 @@ impl Digits {
         })
     }
 
-    // the call to registers centred 44x56 score digits
+    // : the call to registers centred 44x56 score digits
     // and 84x106 / 28x36 combo digits. The built-in rows share one letterform.
     fn from_sheet(
         skin: &Skin,

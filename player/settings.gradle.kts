@@ -15,7 +15,7 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        // 对 google() 的网络错误会直接终止解析而不回退镜像，所以镜像必须排在前面。
+        // 对 google 的网络错误会直接终止解析而不回退镜像，所以镜像必须排在前面。
         if (System.getenv("CI") != "true") {
             maven { url = uri("https://maven.aliyun.com/repository/google") }
             maven { url = uri("https://maven.aliyun.com/repository/public") }

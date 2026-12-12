@@ -20,14 +20,14 @@ Material 3 Expressive 的设计风格与可用素材，选歌界面布局参考 
 | Gradle / AGP | 9.3.1（wrapper）/ 9.1.1 |
 | Kotlin / Compose | 2.3.10 / BOM 2025.12.01，material3 **1.5.0**（M3E 正式组件只在 1.5.x 线） |
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 31 |
-| Android SDK / NDK | `ANDROID_HOME=/home/brokenshine/Programs/Android/SDK`，NDK 28.2.13676358 |
-| Rust | 仓库内隔离工具链：`source .agents/workfile/toolchain/env.sh`（rustc 1.100，含两个 Android target） |
-| GRADLE_USER_HOME | 默认 `~/.local/share/gradle`（已缓存发行版与 AGP/Kotlin/Compose 制品）；source 过 `env.sh` 的进程里是 `.agents/workfile/toolchain/gradle` |
+| Android SDK / NDK | 通过 `ANDROID_HOME` / `ANDROID_SDK_ROOT` 环境变量指向你自己的 SDK（示例：`ANDROID_HOME=/path/to/Android/SDK`），NDK 27+ |
+| Rust | 系统 rustup 或 Guix 提供的工具链即可（两个 Android target）；`build-rust.sh` 仅在本机存在时顺带 source 仓库内被忽略的隔离工具链环境，缺失不影响构建 |
+| GRADLE_USER_HOME | Gradle 默认用户目录即可，无需特殊设置 |
 
-网络：本机到 dl.google.com、repo.maven.apache.org、services.gradle.org、github.com、crates.io 的 TLS
-会被重置。`settings.gradle.kts` 已把阿里云镜像排在 `google()`/`mavenCentral()` 之前（`CI=true` 时不加）；
-`~/.local/share/gradle/init.d/aliyun-google-maven.gradle` 兜底；cargo 用 rsproxy 源替换
-（`.agents/workfile/toolchain/cargo/config.toml`）；rustup 组件走 `RUSTUP_DIST_SERVER=https://rsproxy.cn`。
+网络受限时（直连仓库 TLS 不通）可用镜像：`settings.gradle.kts` 已把镜像排在
+`google`/`mavenCentral` 之前（`CI=true` 时不加）；cargo 可用镜像源替换
+`$CARGO_HOME/config.toml`，rustup 可设 `RUSTUP_DIST_SERVER` 指向镜像。以上均为可选，
+CI 环境无需。
 
 `tools/aapt2/aapt2`：Guix/Nix 非 FHS 布局下 AGP 自带的 aapt2 起不来，`gradlew` 通过
 `android.aapt2FromMavenOverride` 指到这个 wrapper。
@@ -35,10 +35,8 @@ Material 3 Expressive 的设计风格与可用素材，选歌界面布局参考 
 ## 构建
 
 ```sh
-cd player
-./gradlew :app:assembleDebug          # 先跑 scripts/build-rust.sh（两个 ABI），再打包
-./gradlew :app:assembleDebug -PskipRust=true   # 复用上次的 .so
-adb install -r app/build/outputs/apk/debug/app-debug.apk      # 真机
+cd player./gradlew :app:assembleDebug # 先跑 scripts/build-rust.sh（两个 ABI），再打包./gradlew :app:assembleDebug -PskipRust=true # 复用上次的.so
+adb install -r app/build/outputs/apk/debug/app-debug.apk # 真机
 ```
 
 `buildRust` 任务把 `Cargo.toml`、`Cargo.lock`、`crates/` 声明为输入，Rust 源码一改就会重编；
@@ -62,12 +60,12 @@ minSdk 31 下 AGP 只打 v2 签名（没有 v1、v3、v4），`jarsigner` 看到
 
 | Kotlin | 说明 |
 |---|---|
-| `nativeVersion(): String` | 构建标识 |
+| `nativeVersion: String` | 构建标识 |
 | `nativeInit(context)` | 装 `android_logger`、初始化 ndk-context（cpal 需要）、启动渲染线程；`RbApp.onCreate` 调一次 |
 | `nativeSetSurface(Surface?)` | `SurfaceView` 创建/销毁时传窗口或 `null` |
 | `nativeLoadSong(dir, difficulty, playerSide, hiSpeed, recordsDir, justCollection, gaugeMode, showOpponent, autoplay, judgeAreaPercent): String` | 读 `song.json` 与谱面、解码音频（调用线程，放 `Dispatchers.IO`）；`gaugeMode` 是 `standard`/`hard`，默认 `standard`；`showOpponent` 是单人游玩的对手半场显示开关（双人忽略，强制显示）；`autoplay` 装载成 AutoPlay 模式：机器全 JUST、忽略输入、不写成绩与 Just Collection 记录，对手半场强制显示；`judgeAreaPercent` 是判定矩形倍率（50–150，100 为原版，产品扩展），越界由原生钳制；返回 `{"ok":true,session,min_bpm,max_bpm,title,artist,difficulty,level,notes,duration_s}` 或 `{"ok":false,error}`；`session` 是这次装载的流水号
-| `nativePlay(): Boolean` / `nativePause()` / `nativeResume()` / `nativeStop()` | 传输控制；`Play` 从 Ready/Ended 从头开始、从 Paused 继续 |
-| `nativeState(): String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
+| `nativePlay: Boolean` / `nativePause` / `nativeResume` / `nativeStop` | 传输控制；`Play` 从 Ready/Ended 从头开始、从 Paused 继续 |
+| `nativeState: String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
 | `nativeTouch(event: MotionEvent)` | 整个事件传入；Rust 用 `AMotionEvent_fromJava` 读 action/指针/坐标/`eventTimeNanos` |
 | `nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String` | 装皮肤 atlas；PNG 必须 8bit RGBA（否则拒绝，保留几何回退）。应用到当前与未来所有 presenter（surface 重建不丢）。返回 `{"ok":true,width,height}` 或错误 |
 | `nativeSetPlayfieldDecor(enabled)` | 程序化场地装饰开关（车道分隔线、外框、入场线）；纯色底板不是装饰，恒在。本客户端同一时刻还打开判定区域显示（`Scene::judge_zones`）：本地半场每条车道在判定线上、TOP 音符在每个判定环上（BASIC/MEDIUM 两个外环，其余难度三环）各一块，取普通音符到达判定点时的判定矩形，按判定倍率缩放。同一开关还用细虚线画出长条（每条车道、每个判定环）与滑动横条（装载器重映射出的五种形态）的判定矩形（`Scene::judge_outlines`，同一判定函数） |
@@ -99,7 +97,7 @@ pkg-config 指到 store 里的 x86-64 副本；治本是把它加进 home profil
 `MainActivity` 用密封类 Screen 状态机（Select ↔ Play），不用 Navigation 库。`SelectScreen`：
 扫描应用私有目录 `files/songs/`（`context.filesDir/songs`）的曲包（`song.json` 目录，格式见
 docs/chart-format.md §2.6）。曲库、皮肤、打击音都用私有目录：HyperOS 3 对应用自己的
-`Android/data/<pkg>` 外部目录返回 EACCES，`getExternalFilesDir()` 不可用（见 `SongLibrary.kt` 的
+`Android/data/<pkg>` 外部目录返回 EACCES，`getExternalFilesDir` 不可用（见 `SongLibrary.kt` 的
 `songsDir`）。
 曲库布局是固定一层文件夹：`files/songs/<分类>/<曲包>`；根目录下的曲包是「未分类」视图（没有
 物理文件夹），含 `song.json` 的目录优先算曲包而不是文件夹。扫描在根目录只看两层，损坏曲包
@@ -127,59 +125,59 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
 ## 已落地的功能面（截至 A3-A5）
 
 - **设置**（`PlayerSettings.kt`）：hi-speed 1.0–3.0 步进 0.1（原版档位，核心校验范围），UI 音效开关，
-  AUTOPLAY（机器全 JUST、不写成绩与 Just Collection，全局设置与 READY 面板同改一项），
-  游玩场地装饰（车道分隔线/外框/入场线与判定区域，底板保留）；判定区域倍率（50–150%，设置「判定」页滑块，只改空间范围不改时间窗，进曲生效，画面上的判定区域随同一矩形缩放（金色实线为普通音符，白色细虚线为长条，青色细虚线为滑动横条），非 100% 的最好分在记录里带 `:judge` 标记）；画面震动（原版自定义页 4 的
-  「ビッグバンオブジェクト演出」，READY 面板上切换，只改渲染、不重载谱面）；
-  SharedPreferences 持久化。音频偏移 ±100ms 已接入 `ClockModel.user_offset_s`
-  （正值 = 音符更晚到达），进游玩即应用、改动实时生效；设备延迟本身仍靠锚点，校准语义靠用户手感。
+ AUTOPLAY（机器全 JUST、不写成绩与 Just Collection，全局设置与 READY 面板同改一项），
+ 游玩场地装饰（车道分隔线/外框/入场线与判定区域，底板保留）；判定区域倍率（50–150%，设置「判定」页滑块，只改空间范围不改时间窗，进曲生效，画面上的判定区域随同一矩形缩放（金色实线为普通音符，白色细虚线为长条，青色细虚线为滑动横条），非 100% 的最好分在记录里带 `:judge` 标记）；画面震动（原版自定义页 4 的
+ 「ビッグバンオブジェクト演出」，READY 面板上切换，只改渲染、不重载谱面）；
+ SharedPreferences 持久化。音频偏移 ±100ms 已接入 `ClockModel.user_offset_s`
+ （正值 = 音符更晚到达），进游玩即应用、改动实时生效；设备延迟本身仍靠锚点，校准语义靠用户手感。
 - **音效**（`SfxPlayer`）：SoundPool 播 Kenney UI 音（`assets/sfx/ui/`）与合成提示音
-  （`assets/sfx/game/`，`synth.py` 确定性合成：hit_just/great/good、long_hold、countdown、
-  result_in、decide）。aapt 会压缩 ogg，SoundPool 不能 openFd 直读——首次解压到 cacheDir 再 load。
-  **判定打击音**走 Rust 混音器（`installHitSfx` → `nativeInstallHitSfx` 装音库，`nativeSetHitSfxConfig`
-  设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
-  开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
+ （`assets/sfx/game/`，`synth.py` 确定性合成：hit_just/great/good、long_hold、countdown、
+ result_in、decide）。aapt 会压缩 ogg，SoundPool 不能 openFd 直读——首次解压到 cacheDir 再 load。
+ **判定打击音**走 Rust 混音器（`installHitSfx` → `nativeInstallHitSfx` 装音库，`nativeSetHitSfxConfig`
+ 设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
+ 开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
  「显示对手半场」影响：取音色家族的 `rival`，没有则回退同等级音，音量为本地的 0.6 倍（沿用 viewer，），
-  不叠正解音、不开长条音。混音器声部表（64）满时淘汰最老的一次性声部，新触发的打击音不会被丢弃。
-  每 64 次本地命中以 `rbtelemetry` 汇总一次发声数，用于在设备上区分「没判成命中」和「音库缺音色」。
-  默认开启（音量 70）。
+ 不叠正解音、不开长条音。混音器声部表（64）满时淘汰最老的一次性声部，新触发的打击音不会被丢弃。
+ 每 64 次本地命中以 `rbtelemetry` 汇总一次发声数，用于在设备上区分「没判成命中」和「音库缺音色」。
+ 默认开启（音量 70）。
 - **结算**：判定分布条、NEW RECORD；`Records` 按 (曲ID,难度) 存最好分。
 
 ## 双人模式与调试链（2026-12-02 起）
 
 - **双人模式契约**（自制实现，非原版事实）：`player_side = 2` 时对象按谱面半侧分屏——side 0 飞
-  上半（与原版单人视角中对手侧的几何一致：底部入场、向 y=204 判定线上飞），side 1 飞下半；
-  两线都可触打。上半对象的触摸判定窗是下半测量窗过屏幕中线的垂直镜像（自制近似，原版从不触摸
-  判定上半对象）。HI-SPEED 锁定 1x。分数与量表合并进 player 0。
+ 上半（与原版单人视角中对手侧的几何一致：底部入场、向 y=204 判定线上飞），side 1 飞下半；
+ 两线都可触打。上半对象的触摸判定窗是下半测量窗过屏幕中线的垂直镜像（自制近似，原版从不触摸
+ 判定上半对象）。HI-SPEED 锁定 1x。分数与量表合并进 player 0。
 - **调试模式**：设置里开「调试模式」后，游玩屏右上显示 `t/f/phase`、暂停键与 DUMP 键。DUMP 把
-  会话场景快照（逐物件 index/位置/entry/target/final_slot/route_side、配置回声、渲染器诊断）写到
-  应用私有目录 `files/debug-dumps/`。拉取（调试构建）：`adb shell run-as io.recollectbeat.player cat
-  files/debug-dumps/dump-*.json`。**run-as 在 Waydroid 上不可用**（`setegid` 拒绝），应用私有目录对
-  shell 用户不可读，Waydroid 上怎么取出快照尚未验证。
+ 会话场景快照（逐物件 index/位置/entry/target/final_slot/route_side、配置回声、渲染器诊断）写到
+ 应用私有目录 `files/debug-dumps/`。拉取（调试构建）：`adb shell run-as io.recollectbeat.player cat
+ files/debug-dumps/dump-*.json`。**run-as 在 Waydroid 上不可用**（`setegid` 拒绝），应用私有目录对
+ shell 用户不可读，Waydroid 上怎么取出快照尚未验证。
 - **宿主对比**：`rbviewer-scenediff <dump.json> --chart <谱面.json>`（`cargo build -p rbviewer-core
-  --bin rbviewer-scenediff`）按快照里的 seed/player_side/hi_speed/mode 在宿主重放到同一谱面时间，
-  逐物件比对位置与路由。核心定步长确定：同输入必然同场景，`scene-match` 表示双端一致、剩余差异
-  只在渲染层；`scene-diverged` 表示设备没按报告的配置运行。
+ --bin rbviewer-scenediff`）按快照里的 seed/player_side/hi_speed/mode 在宿主重放到同一谱面时间，
+ 逐物件比对位置与路由。核心定步长确定：同输入必然同场景，`scene-match` 表示双端一致、剩余差异
+ 只在渲染层；`scene-diverged` 表示设备没按报告的配置运行。
 
 ## 在 Waydroid 上验证
 
 ```sh
-waydroid session start            # 前台进程，放后台跑
-waydroid show-full-ui             # 必须开：没有窗口时容器会被 FROZEN，adbd 跟着冻住
-adb connect 192.168.240.112:5555  # 首次需授权：把 ~/.android/adbkey.pub 写进
-                                  # ~/.local/share/waydroid/data/misc/adb/adb_keys（属主 1000:2000，0640）后重启会话
+waydroid session start # 前台进程，放后台跑
+waydroid show-full-ui # 必须开：没有窗口时容器会被 FROZEN，adbd 跟着冻住
+adb connect 192.168.240.112:5555 # 首次需授权：把 ~/.android/adbkey.pub 写进
+ # ~/.local/share/waydroid/data/misc/adb/adb_keys（属主 1000:2000，0640）后重启会话
 adb push app-debug.apk /data/local/tmp/rb.apk && adb shell pm install -r -g /data/local/tmp/rb.apk
-adb logcat -s RecollectBeat       # 看到 "presenter ready: Vulkan / … on WxH" 即渲染线程就绪
+adb logcat -s RecollectBeat # 看到 "presenter ready: Vulkan / … on WxH" 即渲染线程就绪
 ```
 
 - 不要用流式 `adb install`：在 Waydroid 上会把 adbd 的 sync 服务堵死，之后 push/shell 全挂，只能重启会话。
 - 设备上装的是 release 签名包时，debug 包覆盖安装会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`；本机有
-  `~/.config/recollectbeat/keystore.properties` 时改用 `./gradlew :app:assembleRelease` 产出的同名签名包。
+ `~/.config/recollectbeat/keystore.properties` 时改用 `./gradlew :app:assembleRelease` 产出的同名签名包。
 - 固定用一个 adb（本机 Guix 的 36 与 SDK platform-tools 的 41 会互相杀 server）。`env.sh` 把 SDK
-  platform-tools 加进了 PATH：含 adb 的命令行里**不要 source env.sh**（Gradle 内部用它编 Rust 无影响）。
+ platform-tools 加进了 PATH：含 adb 的命令行里**不要 source env.sh**（Gradle 内部用它编 Rust 无影响）。
 - Waydroid 桌面模式的任务栏会盖住窗口底部，不是应用的 insets 问题。
 - 进游玩截图的验证局是真实游玩：挂到结算会按成绩提交，给该谱面记下 0 分（2026-12-12 在 HARD 上
-  留过一条 C，应用私有目录走 adb 改不了）。先开 AUTOPLAY，或在曲终前 `am force-stop`；截图脚本
-  点 PLAY 后要有保底强停，不要把应用留在游玩中。
+ 留过一条 C，应用私有目录走 adb 改不了）。先开 AUTOPLAY，或在曲终前 `am force-stop`；截图脚本
+ 点 PLAY 后要有保底强停，不要把应用留在游玩中。
 - `waydroid shell` / `logcat` 需要 root，不用；走 adb。
 
 ## Waydroid 上的测试曲
@@ -191,14 +189,14 @@ adb logcat -s RecollectBeat       # 看到 "presenter ready: Vulkan / … on WxH
 
 ```
 player/
-  app/src/main/java/io/recollectbeat/player/
-    RbPlayer.kt        JNI 契约
-    RbSurfaceView.kt   承载 Rust 渲染的 SurfaceView（不处理手势）
-    RbApp.kt           Application：nativeInit
-    MainActivity.kt    Screen 状态机宿主（Select ↔ Play），RecollectBeatApp 在这里
-    ui/Theme.kt        M3E 主题占位（羊皮纸/金色，MotionScheme.expressive()）
-  scripts/build-rust.sh  Rust 交叉编译 → jniLibs
-  tools/aapt2/aapt2      Guix/Nix aapt2 wrapper
+ app/src/main/java/io/recollectbeat/player/
+ RbPlayer.kt JNI 契约
+ RbSurfaceView.kt 承载 Rust 渲染的 SurfaceView（不处理手势）
+ RbApp.kt Application：nativeInit
+ MainActivity.kt Screen 状态机宿主（Select ↔ Play），RecollectBeatApp 在这里
+ ui/Theme.kt M3E 主题占位（羊皮纸/金色，MotionScheme.expressive）
+ scripts/build-rust.sh Rust 交叉编译 → jniLibs
+ tools/aapt2/aapt2 Guix/Nix aapt2 wrapper
 ```
 
 ## 约定
@@ -211,10 +209,10 @@ player/
 ## 游玩画面布局与视觉契约（2026-12-03，台账 ）
 
 - **渲染填充**：Android 用 `Fit::WidthFirst`（宽度精确铺满；高度富余时上下居中，高度不足时逻辑底行
-  与屏幕底对齐、只裁顶部死区）；web 保持 `Fit::Letterbox` 默认。触摸映射（session.rs）与渲染
-  （shell.rs）必须保持同一 fit，改动时两侧同步。
+ 与屏幕底对齐、只裁顶部死区）；web 保持 `Fit::Letterbox` 默认。触摸映射（session.rs）与渲染
+ （shell.rs）必须保持同一 fit，改动时两侧同步。
 - **note 颜色**：按原版头部材质表选择谱面侧配色（side 0 为红/粉，side 1 为蓝，），渲染键
-  `SceneNote.red`。role 名 `local`=红侧外观、`opponent`=蓝侧外观是历史命名，语义已重映射。
+ `SceneNote.red`。role 名 `local`=红侧外观、`opponent`=蓝侧外观是历史命名，语义已重映射。
 - **游玩侧（カラーセレクト）**：`PlayColor` 按玩家选定的颜色读写历史偏好，载入歌曲时转换为谱面侧。随机在每次载入时抽取。双人使用独立的请求值 2。
 - **判定环**用共享渲染器绘制。调整节拍、旋转、外部图集或旧皮肤回退时，按 `docs/sub-judge-line-spec.md` 核对四层的顺序、混合和时钟。副判定线只有环内横线。
 - **Compose 布局**：全屏 Box 加顶部半透明 marquee。使用完整判定数字图集时，Rust 在游玩场内画五列计数；旧图集与内置皮肤使用 Compose 底栏。

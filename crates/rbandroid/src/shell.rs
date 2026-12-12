@@ -104,7 +104,7 @@ pub struct LoadSong {
     pub pcm: Option<Arc<Pcm>>,
 }
 
-/// Latest HUD snapshot, written by the render thread and read by `nativeState()`.
+/// Latest HUD snapshot, written by the render thread and read by `nativeState`.
 pub type StateCell = Arc<Mutex<String>>;
 
 /// Handle the JNI bridge uses to reach the render thread.
@@ -192,7 +192,7 @@ static VISUAL_CONFIG: Mutex<VisualConfig> = Mutex::new(VisualConfig {
     beam_enabled: true,
     beam_color: [1.0, 0.78, 0.20],
 });
-// Note: field order above matches the struct declaration; both mirror `VisualConfig::default()`.
+// Note: field order above matches the struct declaration; both mirror `VisualConfig::default`.
 
 fn install_visual_config(presenter: &mut Presenter) {
     let config = VISUAL_CONFIG.lock().map(|guard| *guard).unwrap_or_default();

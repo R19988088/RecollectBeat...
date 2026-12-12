@@ -31,7 +31,7 @@ pub(super) fn draw_judge_line(
         )
     };
     let [r, g, b] = rgb;
-    // D3D9 saturates the vertex colour before applying the texture alpha.
+    // : D3D9 saturates the vertex colour before applying the texture alpha.
     // During a pre-roll slowdown the line layer itself can exceed 100 percent.
     let glow = glow.min(1.0);
     // Both native layers span 798 pixels about x=384; the viewport crops the ends.
@@ -52,7 +52,7 @@ pub(super) fn draw_judge_line(
                 [1.0, 1.0, 1.0, alpha],
                 surface_srgb,
             );
-            // all four native line layers keep the texture's point filter.
+            // : all four native line layers keep the texture's point filter.
             if let Some(sprite) = out.get_mut(start) {
                 sprite.flags |= 32;
             }

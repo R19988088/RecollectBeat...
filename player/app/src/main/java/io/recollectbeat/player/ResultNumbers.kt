@@ -130,7 +130,7 @@ private fun NumberPanel(
     }
 }
 
-/**The normal score panel has separate right-anchored number objects for
+/**. The normal score panel has separate right-anchored number objects for
  * each count, for both sides of a ratio, and for each part of the percentage. */
 @Composable
 internal fun ResultNumbers(state: ResultValues, startNs: Long, tick: Int) {
@@ -197,7 +197,7 @@ data class ResultCollection(val just: List<Int>, val total: List<Int>, val gaine
     }
 }
 
-/**The auxiliary card belongs only to the local player. */
+/**. The auxiliary card belongs only to the local player. */
 @Composable
 internal fun CollectionNumbers(state: ResultCollection, side: Int, skill: Records.Skill, startNs: Long, tick: Int) {
     val board = uiBitmap("result_base_01", "result")?.asAndroidBitmap()

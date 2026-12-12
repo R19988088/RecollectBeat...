@@ -250,7 +250,7 @@ impl Mixer {
     /// Fill `out` with interleaved output samples.
     ///
     /// Called by the cpal callback. Paused or stopped mixers write silence. The final trailing
-    /// samples (when `out.len()` is not a multiple of the channel count) are zeroed.
+    /// samples (when `out.len` is not a multiple of the channel count) are zeroed.
     pub(crate) fn render(&self, out: &mut [f32]) {
         let channels = usize::from(self.channels);
         let frames = out.len() / channels;

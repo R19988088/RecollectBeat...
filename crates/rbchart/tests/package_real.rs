@@ -1,7 +1,7 @@
-//! Validate the exported `fumens/*/song.json` packages when a local library is available.
+//! Validate `fumens/*/song.json` packages when a local library is available.
 //!
-//! Skipped unless `RB_LIBRARY_DIR` points at the directory produced by
-//! `ReflecBeatViewer/scripts/export_library.py`.
+//! Skipped unless `RB_LIBRARY_DIR` points at a user-supplied package library
+//! (the same layout the importers consume; see `docs/assets.md` §2.1).
 
 use std::env;
 use std::fs;

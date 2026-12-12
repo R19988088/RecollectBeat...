@@ -72,7 +72,7 @@ pub struct RuntimeNote {
     pub entry: (i32, i32),
     /// Screen half used by the route tables: 1 for the local player, 0 for the other side.
     pub route_side: usize,
-    /// HI-SPEED geometry this object was loaded with (`geo()` of the owning `Runtime`).
+    /// HI-SPEED geometry this object was loaded with (`geo` of the owning `Runtime`).
     pub geo: Geo,
     /// `magic & 0x10`: scheduled by the chart (has the waiting phase and can spawn reflections).
     pub is_source: bool,

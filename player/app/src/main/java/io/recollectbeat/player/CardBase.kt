@@ -33,7 +33,7 @@ internal data class CardLight(val pulse: Float, val width: Float, val reveal: Fl
 private val families = listOf("b", "m", "h", "wh")
 private val recordReads = Dispatchers.IO.limitedParallelism(2)
 
-/**The four difficulty bases share one 80-step clock. Their resting image is step zero. */
+/**. The four difficulty bases share one 80-step clock. Their resting image is step zero. */
 @Composable
 internal fun CardBase(song: SongEntry, diff: String, family: String, dual: Boolean, origin: Long, w: Dp, h: Dp) {
     val directory = LocalContext.current.filesDir.resolve("just_collection")

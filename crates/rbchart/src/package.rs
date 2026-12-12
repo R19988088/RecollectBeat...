@@ -5,14 +5,14 @@
 //!
 //! ```text
 //! fumens/<song title>/
-//!     song.json
-//!     cover.png
-//!     audio.ogg
-//!     notes_basic.json
-//!     notes_medium.json
-//!     notes_hard.json
-//!     notes_special.json
-//!     notes_white_hard.json
+//! song.json
+//! cover.png
+//! audio.ogg
+//! notes_basic.json
+//! notes_medium.json
+//! notes_hard.json
+//! notes_special.json
+//! notes_white_hard.json
 //! ```
 //!
 //! This crate deliberately does not touch the file system: the game/import layer lists the

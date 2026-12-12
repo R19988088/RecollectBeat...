@@ -65,7 +65,7 @@ fn route_model_covers_the_uncapped_run1a_capture() {
         },
     )
     .expect("playback");
-    // the child of a reflection takes two route steps on its first
+    // : the child of a reflection takes two route steps on its first
     // movement update even with no inherited touch. The uncapped capture can
     // contain that update on the same counter frame as the spawn.
     for (id, spawn, first_frame) in [(25, 80, 80), (37, 133, 134)] {
@@ -132,7 +132,7 @@ fn route_model_covers_the_uncapped_run1a_capture() {
     assert_eq!(report.route_unexplained, 0);
 }
 
-/// replay the two measured activations with each route's own budget and
+/// : replay the two measured activations with each route's own budget and
 /// counter. The capture stores the rounded template head and float accumulator
 /// separately. Actor and route pages can be sampled one update apart.
 fn check_just_reflec_routes(playback: &Playback, observations: &[rbviewer_core::CaptureObs]) {

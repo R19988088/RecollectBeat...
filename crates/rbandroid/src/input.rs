@@ -1,7 +1,7 @@
 //! Decoding Android motion events into raw pointer samples.
 //!
 //! Every sample carries the event's hardware timestamp (`AMotionEvent_getEventTime`, nanoseconds
-//! in the `CLOCK_MONOTONIC` / `System.nanoTime()` time base — the same base as `AChoreographer`
+//! in the `CLOCK_MONOTONIC` / `System.nanoTime` time base — the same base as `AChoreographer`
 //! frame callbacks and AAudio timestamps). Coordinates are surface pixels; the render thread maps
 //! them to logical playfield pixels with the current surface size.
 

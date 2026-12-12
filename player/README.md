@@ -9,8 +9,7 @@ Android 游玩客户端。Kotlin + Jetpack Compose（Material 3 Expressive）做
 ## 构建
 
 ```sh
-cd player
-./gradlew :app:assembleDebug      # 含 Rust 交叉编译（需要 ANDROID_HOME 与仓库内 Rust 工具链）
+cd player./gradlew :app:assembleDebug # 含 Rust 交叉编译（需要 ANDROID_HOME 与仓库内 Rust 工具链）
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

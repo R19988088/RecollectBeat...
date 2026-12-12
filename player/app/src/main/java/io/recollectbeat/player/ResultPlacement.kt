@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.atan2
 import kotlin.math.hypot
 
-/**The three ordinary panels are children of named movie centres in result/result. */
+/**. The three ordinary panels are children of named movie centres in result/result. */
 @Composable
 internal fun ResultPlacement(
     track: ScorePanelTrack?, frame: ScorePanelFrame?, name: String, unit: Dp,
@@ -32,7 +32,7 @@ internal fun ResultPlacement(
     val bounds = Modifier.offset(unit * (cx - width / 2f), unit * (cy - height / 2f))
         .size(unit * width, unit * height)
     if (m == null) {
-        //Both stock H/WH locators have the authored scale 1034/1024.
+        //. Both stock H/WH locators have the authored scale 1034/1024.
         val hardOrb = name == "main_dif_h" || name == "main_dif_wh"
         Box(if (hardOrb) bounds.graphicsLayer { scaleX = 1.009765625f; scaleY = scaleX } else bounds) { content() }
         return

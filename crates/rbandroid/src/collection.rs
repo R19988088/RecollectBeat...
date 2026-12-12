@@ -39,7 +39,7 @@ pub(super) fn record_paths(
     [0, 1, 2].map(|side| records.join(format!("{key}-{difficulty}-{side}.json")))
 }
 
-///A chart with no targets on a side has zero collection rate there.
+///. A chart with no targets on a side has zero collection rate there.
 #[cfg(any(test, target_os = "android"))]
 pub(super) fn card_complete(
     paths: &[PathBuf; 3],

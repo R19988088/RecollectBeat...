@@ -10,15 +10,15 @@
 //! 3. spawn the objects whose chart start is this frame (they are not advanced on their spawn
 //!    step, which is what the captured game does).
 //!
-//! Chart milliseconds were converted to steps at load. A press placed on step `F` is judged with
-//! `c0 = arrival - F + 1` for an on-time object: the object is not advanced on its spawn step, so
-//! its first judgeable state is the one shown at the spawn step. (The captured logs label that
-//! same state one frame earlier; the real-data test therefore feeds the game's observed judgement
-//! frames directly.)
+//!   Chart milliseconds were converted to steps at load. A press placed on step `F` is judged with
+//!   `c0 = arrival - F + 1` for an on-time object: the object is not advanced on its spawn step, so
+//!   its first judgeable state is the one shown at the spawn step. (The captured logs label that
+//!   same state one frame earlier; the real-data test therefore feeds the game's observed judgement
+//!   frames directly.)
 //!
-//! Scaling: a press can be placed deterministically because the conversion is integer arithmetic;
-//! the caller decides how many steps pass between two `step` calls, and the judgement log depends
-//! only on the sequence of (step, touches) pairs — never on the wall clock or the render rate.
+//!   Scaling: a press can be placed deterministically because the conversion is integer arithmetic;
+//!   the caller decides how many steps pass between two `step` calls, and the judgement log depends
+//!   only on the sequence of (step, touches) pairs — never on the wall clock or the render rate.
 
 use crate::actor::Actor;
 use crate::judge::{Grade, JudgeArea};

@@ -7,13 +7,13 @@
 //! * [`rbsim`] loads the chart into the arcade runtime table and steps it at the game's 60 Hz
 //!   logic rate.
 //!
-//! The viewer adds two things on top: a playback cursor that maps an externally supplied time to
-//! a logic step (so the caller can use wall time, audio time or a test clock), and a flat scene
-//! description that a renderer can draw. Both `rbchart` and `rbsim` are real workspace crates
-//! from the RecollectBeat repository; this viewer does not reimplement chart parsing or
-//! object motion.
+//!   The viewer adds two things on top: a playback cursor that maps an externally supplied time to
+//!   a logic step (so the caller can use wall time, audio time or a test clock), and a flat scene
+//!   description that a renderer can draw. Both `rbchart` and `rbsim` are real workspace crates
+//!   from the RecollectBeat repository; this viewer does not reimplement chart parsing or
+//!   object motion.
 //!
-//! # Two modes
+//!   # Two modes
 //!
 //! * [`Mode::Game`] runs the real simulation (`rbsim::Sim`) with the default on-time opponent.
 //!   Without local input every local object misses; with a [`PointerTracker`] fed through

@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build the Rust JNI library (crates/rbandroid) for player/ and place it where Gradle expects it:
-#   player/app/build/generated/jniLibs/<abi>/librecollectbeat_player.so
+# player/app/build/generated/jniLibs/<abi>/librecollectbeat_player.so
 #
 # Linkers come from the NDK; minSdk is 31 (user decision, 2026-12-01). The release profile is
 # built with panic=abort because a panic must never unwind across JNI.
 #
 # Environment:
-#   RB_ANDROID_PROFILE   cargo profile (default: release)
-#   RB_ANDROID_ABIS      space-separated Android targets (default: both 64-bit ABIs, Waydroid needs x86_64)
+# RB_ANDROID_PROFILE cargo profile (default: release)
+# RB_ANDROID_ABIS space-separated Android targets (default: both 64-bit ABIs, Waydroid needs x86_64)
 # Extra arguments are passed to every `cargo build`.
 set -euo pipefail
 

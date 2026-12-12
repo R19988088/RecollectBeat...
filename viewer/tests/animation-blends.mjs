@@ -176,7 +176,7 @@ try {
   assert.deepEqual(await linePixels(0, shoulders), await linePixels(28, shoulders),
     'the centre stripe should be steady from left edge to right edge');
 
-  // the native shader saturates the layer before sampling the texture.
+  // : the native shader saturates the layer before sampling the texture.
   const slowdown = { ...empty, startbpm: 180, numbpmchanges: 1,
     bpmchanges: [{ type: 3, id: 0, time: -1000, event: 90 }] };
   await evaluate(`window.__rbViewer.loadChartText(${JSON.stringify(JSON.stringify(slowdown))}, 'slowdown')`);

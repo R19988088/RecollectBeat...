@@ -5,7 +5,7 @@ use serde::Serialize;
 pub use rbchart::Kind;
 pub use rbsim::{GaugeMode, Grade, Life};
 
-/// record +0x118 indexes the red/blue head sprite table in.
+/// : record +0x118 indexes the red/blue head sprite table in.
 pub const fn is_red_chart_side(side: u8) -> bool {
     side == 0
 }
@@ -63,7 +63,7 @@ pub struct SceneNote {
     pub red: bool,
     pub x: f32,
     pub y: f32,
-    /// Target pixel x on the judgement line (`RuntimeNote::target_point().0`). The renderer
+    /// Target pixel x on the judgement line (`RuntimeNote::target_point.0`). The renderer
     /// uses it for the lane-guide beams and judgement-text anchors; -1 means unknown.
     #[serde(skip_serializing)]
     pub target_x: i32,
@@ -326,7 +326,7 @@ impl SceneCaption {
             (true, true) => geo.aux_opponent + 80,
             (true, false) => geo.line_opponent + 80,
             (false, true) => geo.aux_local - 70,
-            // only the lower ordinary lanes subtract e50. The lower TOP
+            // : only the lower ordinary lanes subtract e50. The lower TOP
             // rows and both upper rows use the fixed 70/80 offsets.
             (false, false) => geo.line_local - 70 - geo.caption_inset,
         };

@@ -1,9 +1,7 @@
-//! REFLEC BEAT chart library.
+//! Chart library for the community JSON chart format.
 //!
-//! The chart source format is the JSON used by the custom-chart community (the same field set the
-//! reference simulator `rbsimulator` reads: a lossless transcription of the arcade `.ply`). This crate
-//! owns that format: the serde types, a strict loader/validator (an unknown value is an error, never a
-//! silent fallback — contract F12), and the derived quantities the simulator needs.
+//! This crate owns that format: the serde types, a strict loader/validator (an unknown value
+//! is an error, never a silent fallback), and the derived quantities the simulator needs.
 //!
 //! Nothing here touches the file system, a device or the wall clock.
 

@@ -112,7 +112,7 @@ impl RingRow {
                 continue;
             }
 
-            // reverses the driver's priorities. libafp 
+            // reverses the driver's priorities. libafp
             // draws ascending: stripe 30, mark 31, rotating glow 32, rim 33.
             if let Some(image) = stripe {
                 sprite(out, image, inner_alpha, 0.0, false);
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn top_ring_phase_is_the_absolute_stage_clock() {
-        // at chart frame -150 the original stage clock is 205. The
+        // : at chart frame -150 the original stage clock is 205. The
         // glow therefore starts a quarter turn past its first frame.
         let expected = -25.0_f32 * std::f32::consts::TAU / 60.0;
         assert!((top_ring_angle(205) - expected).abs() < 1e-6);

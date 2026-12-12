@@ -1,7 +1,6 @@
 //! The community chart JSON: serde types and a strict loader.
 //!
-//! Field names and semantics follow the `.ply` record layout (see `docs/chart-format.md`):
-//! times are milliseconds relative to song start, `side` 0/1 is the chart half, `type` is the object
+//! Field semantics: times are milliseconds relative to song start, `side` 0/1 is the chart half, `type` is the object
 //! kind, `magicnumber` a bit flag (0x08 chained extension, 0x10 source object, 0x20 reflection list
 //! non-empty, 0x04 both sides, 0x02 top+long+sim, 0x01 sim).
 
@@ -147,7 +146,7 @@ impl BpmChange {
 }
 
 /// One point of a switch long note. The community key `position` holds the arcade record's 32-bit
-/// flags word. The arcade copies only bits 0 and 1 : bit 0 draws the simultaneous-hit
+/// flags word. The arcade copies only bits 0 and 1: bit 0 draws the simultaneous-hit
 /// ring, bit 1 selects the diagonal ring artwork. Shipped charts use 0, 1 or 3, and higher bits are
 /// not read. The reference simulator named the word `position` before the layout was known, and the
 /// key name is kept so community files stay readable. `starttime` is the point's own appearance

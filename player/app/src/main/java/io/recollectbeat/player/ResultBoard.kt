@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 
-/**result, music_main and result_score_00 place children by their centre
+/**. result, music_main and result_score_00 place children by their centre
  * in cabinet pixels. Keep this aspect ratio on short displays as well. */
 private fun frame(unit: Dp, x: Int, y: Int, w: Int, h: Int) =
     Modifier.offset(unit * (x - w / 2f), unit * (y - h / 2f)).size(unit * w, unit * h)

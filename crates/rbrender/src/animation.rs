@@ -123,7 +123,7 @@ impl Role {
     pub const RESULT_RANKS: [Role; 7] = [RankC, RankB, RankA, RankAA, RankAAA, RankAAAPlus, RankS];
     pub(crate) const STAGE_FRAMES: [Role; 6] = [Frame1, Frame2, Frame3, Frame4, Frame5, Frame6];
 
-    // pool flag, plus explicit layer overrides in
+    // : pool flag, plus explicit layer overrides in
     //,, and.
     pub(crate) fn linear_filter(self) -> bool {
         matches!(
@@ -175,7 +175,7 @@ impl Role {
     }
 }
 pub const BINDINGS: &[(Role, &str, &str)] = &[
-    // ordinary result composition's "clear" locator.
+    // : ordinary result composition's "clear" locator.
     (ResultClearTitle, "result", "clear_01"),
     (ResultFailedTitle, "result", "failed_01"),
     (ResultClearEntrance, "result", "clear_00"),

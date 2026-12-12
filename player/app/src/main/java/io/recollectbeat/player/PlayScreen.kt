@@ -103,8 +103,8 @@ data class JudgementFlash(
 }
 
 /** One active hold keep (long or switch-long), re-emitted by the native side on every poll
- *  while the body is held successfully. The caption persists for the keep's whole lifetime
- *  instead of flashing once (user requirement). */
+ * while the body is held successfully. The caption persists for the keep's whole lifetime
+ * instead of flashing once (user requirement). */
 data class KeepCaption(
     val note: Int,
     val x: Int,
@@ -155,7 +155,7 @@ internal data class HudState(
     val judgements: List<JudgementFlash> = emptyList(),
     val keeps: List<KeepCaption> = emptyList(),
     /** Effective judgement area scale of this load (percent); the result screen marks any
-     *  run away from the arcade 100. */
+ * run away from the arcade 100. */
     val judgeAreaPercent: Int = 100,
 ) {
     companion object {
@@ -742,7 +742,7 @@ private fun ReadyPanel(
                     label = "−",
                     onStep = { coarse ->
                         val step = if (coarse) PlayerSettings.HI_SPEED_STEP else PlayerSettings.HI_SPEED_FINE
-                        // Round to one decimal first, clamp second — chaining .coerceAtLeast
+                        // Round to one decimal first, clamp second — chaining.coerceAtLeast
                         // off the `10f` literal instead of the quotient compiles fine and is
                         // wrong, so keep the two steps in separate statements.
                         val stepped = ((settings.hiSpeed - step) * 10).toInt() / 10f

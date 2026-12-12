@@ -50,7 +50,7 @@ pub fn builtin_card_touch() -> CardTouch {
         .collect()
 }
 
-///Full-frame opacity, revealed width in logical pixels, and reveal opacity.
+///. Full-frame opacity, revealed width in logical pixels, and reveal opacity.
 pub fn builtin_card_light() -> [[f32; 3]; 80] {
     // The exported sweep changes its opacity in discrete authored steps.
     const RELEASE: [u8; 42] = [

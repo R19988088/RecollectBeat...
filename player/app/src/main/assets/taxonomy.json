@@ -1,5 +1,5 @@
 {
-  "_comment": "Single source of the generation and genre names. Read by viewer/scripts/export_library.py (which writes them into song.json) and by the Android client (folder names and labels). Generation names follow the arcade version list; genre names are inferred from the members of static MusicInfo +0x00c (ledger K213) and confirmed by the user on 2026-12-12 — the cabinet's own labels were not found in the data.",
+  "_comment": "Single source of the generation and genre names, read by the Android client (folder names and labels) and mirrored by the web import classifier. Generation names are version labels; genre names are browsing category labels.",
   "generations": [
     "",
     "REFLEC BEAT",

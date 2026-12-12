@@ -10,7 +10,7 @@
 //!   rectangle, unless the GOOD-suppression switch is on, which it was not in the verified run),
 //! * MISS only when the object is no longer hittable (it passed the line) or was never pressed.
 //!
-//! Switch long notes use the B windows for their later points (JUST -3..=4).
+//!   Switch long notes use the B windows for their later points (JUST -3..=4).
 
 use rbchart::Kind;
 
@@ -459,7 +459,7 @@ pub fn point_in_rect(
 
 /// Is the point inside the object's judgement rectangle, including the chart width flag?
 ///
-/// Uses the arcade rectangle (`JudgeArea::default()`). Callers that carry a player setting use
+/// Uses the arcade rectangle (`JudgeArea::default`). Callers that carry a player setting use
 /// [`point_in_rect_with_area`].
 #[allow(clippy::too_many_arguments)]
 pub fn point_in_rect_with_width(

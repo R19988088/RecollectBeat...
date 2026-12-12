@@ -165,7 +165,7 @@ impl Life {
         }
     }
 
-    /// DANGER while `life <= max * 0.3`, only for a non-zero gauge rule.
+    /// : DANGER while `life <= max * 0.3`, only for a non-zero gauge rule.
     pub const fn danger(self) -> bool {
         self.current * 10 <= self.max * 3
     }

@@ -1,7 +1,7 @@
 // Scene-inspector smoke test: load two synthetic AFP scenes through the wasm
 // preview API, compare the same scene at zero error, and compare two distinct
 // colours at a non-zero error. This exercises the arbitrary-scene path used by
-// external .anim.json files, not the gameplay role table.
+// external.anim.json files, not the gameplay role table.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';

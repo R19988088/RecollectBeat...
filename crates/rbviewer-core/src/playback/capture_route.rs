@@ -91,10 +91,10 @@ impl Playback {
             // rival decision; the run1a test independently replays both routes :
             //
             // * note 883: the template head is its first observed pixel (666,209) instead of the
-            //   source target (672,204), with two mid slots 17 and 6 from the hit-rewrite formula
+            // source target (672,204), with two mid slots 17 and 6 from the hit-rewrite formula
             // in (final slot 15, rnd16c 1);
             // * note 200: spawned early by an early source hit, then rebuilt with the head at the
-            //   pixel it had reached (178,1074) and no mid slot (command table [0,4,6]).
+            // pixel it had reached (178,1074) and no mid slot (command table [0,4,6]).
             //
             // Classify those rows separately and expose the affected note set; the popcount is
             // pinned in the tests so a broader regression cannot hide here.

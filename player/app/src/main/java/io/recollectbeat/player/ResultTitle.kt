@@ -23,7 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 
-/**The magenta bitmap stays behind three two-step coloured overlays. */
+/**. The magenta bitmap stays behind three two-step coloured overlays. */
 @Composable
 internal fun RecordBadge(startNs: Long, modifier: Modifier) {
     val ink = uiBitmap("record_word")
@@ -49,7 +49,7 @@ internal fun RecordBadge(startNs: Long, modifier: Modifier) {
 
 private val recordColors = listOf(Color, Color, Color, Color)
 
-/**The title occupies a 230x94 logical slot. The clear title glints for part
+/**. The title occupies a 230x94 logical slot. The clear title glints for part
  * of its 180-step cycle. Failed keeps the same lettering throughout. */
 @Composable
 internal fun ResultTitle(clear: Boolean, label: String, startNs: Long, modifier: Modifier) {
@@ -112,7 +112,7 @@ private val rankNames = listOf("C", "B", "A", "AA", "AAA", "AAA+", "S")
 private val triplePlusStars = listOf(Glint(0, 85f, 12f), Glint(10, 48f, 64f), Glint(22, 14f, 15f), Glint(32, 130f, 46f))
 private val sRankStars = listOf(Glint(0, 84f, 15f), Glint(10, 50f, 49f), Glint(22, 18f, 25f), Glint(32, 122f, 44f))
 
-//AFP quantizes each opacity key to an unsigned byte.
+//. AFP quantizes each opacity key to an unsigned byte.
 private val rankPulse = intArrayOf(
     0, 8, 17, 25, 34, 42, 51, 59, 68, 76, 85, 93, 102, 110, 119,
     128, 135, 144, 152, 161, 169, 178, 186, 195, 203, 212, 220, 229, 237, 246,

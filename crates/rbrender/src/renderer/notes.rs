@@ -239,7 +239,7 @@ pub(super) fn push_douji_rings(
     }
 }
 
-/// the head uses the runtime slide selector before the TOP flag. Switch
+/// : the head uses the runtime slide selector before the TOP flag. Switch
 /// boundaries use the ordinary marker with full opacity.
 pub(super) fn push_collection_marks(
     out: &mut Vec<Instance>,
@@ -350,7 +350,7 @@ pub(super) fn note_position(note: &SceneNote) -> (f32, f32) {
     (note.x, note.y)
 }
 
-// the playable, non-TOP slide selects one of four full-width movies.
+// : the playable, non-TOP slide selects one of four full-width movies.
 // The static plate is horizontal; the additive child changes pose every two steps.
 fn draw_slide(
     out: &mut Vec<Instance>,
@@ -418,7 +418,7 @@ fn draw_slide(
             .and_then(|sheet| sheet.cell(pose, 10, 6))
     });
     if let Some(glow) = glow {
-        // the parent places (46,15) at the head. Inside it, the 92x30
+        // : the parent places (46,15) at the head. Inside it, the 92x30
         // bitmap has a zero pivot, so its centre is already at that point.
         let w = 92.0 * glow_x_scale * scale;
         let h = 30.0 * 1.3994141 * scale;

@@ -30,7 +30,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     return source_color(in);
 }
 
-// the multiply shader interpolates from the driver's opaque white texture.
+// : the multiply shader interpolates from the driver's opaque white texture.
 @fragment
 fn fs_multiply(in: VertexOut) -> @location(0) vec4<f32> {
     let c = source_color(in);

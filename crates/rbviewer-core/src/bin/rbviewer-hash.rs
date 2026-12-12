@@ -1,6 +1,6 @@
 //! Native determinism helper: run a chart to the end and print the judgement hash.
 //!
-//! The browser smoke test calls `Viewer::run_to_end()` on the same chart and compares against the
+//! The browser smoke test calls `Viewer::run_to_end` on the same chart and compares against the
 //! value printed here. This is the native/wasm parity check for the shared core and the pinned
 //! fixture hash.
 

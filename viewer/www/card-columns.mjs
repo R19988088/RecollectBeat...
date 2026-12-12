@@ -1,4 +1,4 @@
-//music/card_all supplies both pitches. The folder driver positions
+//. music/card_all supplies both pitches. The folder driver positions
 // the visible songs and advances the scroll at 60 steps per second.
 export class CardColumns {
   constructor(list) {
