@@ -44,7 +44,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk      # 真机
 `buildRust` 任务把 `Cargo.toml`、`Cargo.lock`、`crates/` 声明为输入，Rust 源码一改就会重编；
 产物在 `app/build/generated/jniLibs/{arm64-v8a,x86_64}/librecollectbeat_player.so`，不入库。
 Release 用 `CARGO_PROFILE_RELEASE_PANIC=abort`（脚本内设置）：panic 不得跨 JNI 展开。
-Release 用 `CARGO_PROFILE_RELEASE_PANIC=abort`（脚本内设置）：panic 不得跨 JNI 展开。
 
 ### Release 签名
 
