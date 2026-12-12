@@ -360,6 +360,31 @@ object Records {
     fun bestRate(context: Context, songId: String, diff: String): Int? =
         prefs(context).getInt("${key(songId, diff)}:rate", -1).takeIf { it in 0..10_000 }
 
+    fun bestCombo(context: Context, songId: String, diff: String): Int? {
+        val comboKey = "${key(songId, diff)}:combo"
+        val recordPrefs = prefs(context)
+        return if (recordPrefs.contains(comboKey)) recordPrefs.getInt(comboKey, 0) else null
+    }
+
+    /** Drops every record of [songId] at all difficulties: best score/rate/combo and the
+     *  matching skill-points entries. Ids are fixed four characters, so the `"<id>:"`
+     *  prefix cannot match another song. */
+    @Synchronized
+    fun clearSong(context: Context, songId: String) {
+        val recordPrefs = prefs(context)
+        val recordKeys = recordPrefs.all.keys.filter { it.startsWith("$songId:") }
+        if (recordKeys.isNotEmpty()) {
+            recordPrefs.edit().apply { recordKeys.forEach { remove(it) } }.apply()
+        }
+        val skillPrefs = context.getSharedPreferences("skill_points", Context.MODE_PRIVATE)
+        val skillKeys = skillPrefs.all.keys.filter {
+            it.startsWith("current:$songId:") || it.startsWith("legacy:$songId:")
+        }
+        if (skillKeys.isNotEmpty()) {
+            skillPrefs.edit().apply { skillKeys.forEach { remove(it) } }.apply()
+        }
+    }
+
     internal data class Skill(val chart: Int?, val total: Int, val chartUp: Boolean, val totalUp: Boolean)
 
     /** retains twenty Reflesia and thirty legacy chart results. AutoPlay is machine

@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -441,7 +442,11 @@ fun SelectScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
     var moveError by remember { mutableStateOf<String?>(null) }
-    var showNewMoveFolder by remember { mutableStateOf(false) }
+    // Long-press card menu: the song the menu is for, plus the dialogs it opens.
+    var menuSong by remember { mutableStateOf<SongEntry?>(null) }
+    var newFolderTarget by remember { mutableStateOf<SongEntry?>(null) }
+    var scoresSong by remember { mutableStateOf<SongEntry?>(null) }
+    var confirmClearSong by remember { mutableStateOf<SongEntry?>(null) }
 
     fun rescan() {
         scope.launch {
@@ -517,15 +522,15 @@ fun SelectScreen(
         onSettings(settings.copy(currentDifficulty = next))
     }
 
-    fun moveBrowseTo(folder: String?) {
-        val song = browseSong ?: return
+    fun moveSongTo(song: SongEntry, folder: String?) {
         scope.launch {
             val problem = withContext(Dispatchers.IO) {
                 movePackage(songsDir(context), song, folder)
             }
             if (problem == null) {
                 val parent = folder?.let { File(songsDir(context), it) } ?: songsDir(context)
-                state.browsePath = File(parent, song.dir.name).absolutePath
+                val newPath = File(parent, song.dir.name).absolutePath
+                if (state.browsePath == song.dir.absolutePath) state.browsePath = newPath
                 moveError = null
                 sfx?.play("confirm")
             } else {
@@ -715,46 +720,14 @@ fun SelectScreen(
                         }
                     },
                 )
-                if (browseSong != null && lib != null) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            "移动到",
-                            color = GameTheme.InkMuted,
-                            fontFamily = GameSerif,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        FolderChip(
-                            name = UNCLASSIFIED_FOLDER,
-                            count = lib.rootSongs.size,
-                            selected = folderOf[browseSong.dir.absolutePath] == null,
-                        ) { moveBrowseTo(null) }
-                        lib.folders.forEach { folder ->
-                            FolderChip(
-                                name = folder.name,
-                                count = folder.songs.size,
-                                selected = folderOf[browseSong.dir.absolutePath] == folder.name,
-                            ) { moveBrowseTo(folder.name) }
-                        }
-                        FolderChip(name = "新建…", count = 0, selected = false) {
-                            showNewMoveFolder = true
-                        }
-                    }
-                    if (moveError != null) {
-                        Text(
-                            moveError!!,
-                            color = GameTheme.InkMuted,
-                            fontFamily = GameSerif,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
+                if (moveError != null) {
+                    Text(
+                        moveError!!,
+                        color = GameTheme.InkMuted,
+                        fontFamily = GameSerif,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
                 }
                 if (list.isEmpty()) {
                     Box(
@@ -826,6 +799,10 @@ fun SelectScreen(
                                         state.browsePath = song.dir.absolutePath
                                     }
                                 },
+                                onLongPress = {
+                                    sfx?.play("open")
+                                    menuSong = song
+                                },
                                 modifier = Modifier.width(width).height(cardHf.dp),
                             )
                         }
@@ -835,10 +812,10 @@ fun SelectScreen(
         }
     }
 
-    if (showNewMoveFolder) {
-        var folderName by remember { mutableStateOf("") }
+    newFolderTarget?.let { target ->
+        var folderName by remember(target) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { showNewMoveFolder = false },
+            onDismissRequest = { newFolderTarget = null },
             title = { Text("新建分类文件夹", fontFamily = GameSerif, color = GameTheme.GoldBright) },
             text = {
                 OutlinedTextField(
@@ -854,15 +831,205 @@ fun SelectScreen(
                 TextButton(
                     enabled = isValidFolderName(folderName.trim()),
                     onClick = {
-                        showNewMoveFolder = false
-                        moveBrowseTo(folderName.trim())
+                        newFolderTarget = null
+                        moveSongTo(target, folderName.trim())
                     },
                 ) {
                     Text("移动", color = GameTheme.GoldBright, fontFamily = GameSerif)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showNewMoveFolder = false }) {
+                TextButton(onClick = { newFolderTarget = null }) {
+                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+                }
+            },
+        )
+    }
+
+    menuSong?.let { song ->
+        val currentFolder = folderOf[song.dir.absolutePath]
+        AlertDialog(
+            onDismissRequest = { menuSong = null },
+            title = {
+                Column {
+                    Text(song.title, fontFamily = GameSerif, color = GameTheme.GoldBright)
+                    if (song.artist.isNotBlank()) {
+                        Text(
+                            song.artist,
+                            fontFamily = GameSerif,
+                            color = GameTheme.InkMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "移动到",
+                        color = GameTheme.InkMuted,
+                        fontFamily = GameSerif,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        FolderChip(
+                            name = UNCLASSIFIED_FOLDER,
+                            count = lib?.rootSongs?.size ?: 0,
+                            selected = currentFolder == null,
+                        ) {
+                            menuSong = null
+                            moveSongTo(song, null)
+                        }
+                        lib?.folders?.forEach { folder ->
+                            FolderChip(
+                                name = folder.name,
+                                count = folder.songs.size,
+                                selected = currentFolder == folder.name,
+                            ) {
+                                menuSong = null
+                                moveSongTo(song, folder.name)
+                            }
+                        }
+                        FolderChip(name = "新建…", count = 0, selected = false) {
+                            menuSong = null
+                            newFolderTarget = song
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextButton(
+                            onClick = {
+                                menuSong = null
+                                scoresSong = song
+                                sfx?.play("open")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("查看成绩", color = GameTheme.Gold, fontFamily = GameSerif)
+                        }
+                        TextButton(
+                            onClick = {
+                                menuSong = null
+                                confirmClearSong = song
+                                sfx?.play("open")
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                "清除成绩",
+                                color = MaterialTheme.colorScheme.error,
+                                fontFamily = GameSerif,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { menuSong = null }) {
+                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+                }
+            },
+        )
+    }
+
+    scoresSong?.let { song ->
+        AlertDialog(
+            onDismissRequest = { scoresSong = null },
+            title = {
+                Column {
+                    Text("成绩记录", fontFamily = GameSerif, color = GameTheme.GoldBright)
+                    Text(
+                        song.title,
+                        fontFamily = GameSerif,
+                        color = GameTheme.InkMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    song.availableDiffs.forEach { diff ->
+                        val score = Records.bestScore(context, song.id, diff)
+                        val rate = Records.bestRate(context, song.id, diff)
+                        val combo = Records.bestCombo(context, song.id, diff)
+                        val area = Records.bestJudgeArea(context, song.id, diff)
+                        val rank = rate?.let { RbPlayer.nativeRankIndex(it) }
+                            ?.let { RANK_LABELS.getOrNull(it) }
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                DIFF_NAMES[diff] ?: diff,
+                                fontFamily = GameSerif,
+                                color = GameTheme.Gold,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (score == null && rate == null) {
+                                Text(
+                                    "未游玩",
+                                    fontFamily = GameSerif,
+                                    color = GameTheme.InkMuted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            } else {
+                                val parts = buildList {
+                                    score?.let { add(it.toString()) }
+                                    rate?.let { add(String.format(java.util.Locale.ROOT, "%.2f%%", it / 100.0)) }
+                                    rank?.let { add(it) }
+                                    combo?.let { add("$it 连击") }
+                                    if (area != null && area != 100) add("判定 $area%")
+                                }
+                                Text(
+                                    parts.joinToString(" · "),
+                                    fontFamily = GameSerif,
+                                    color = GameTheme.InkLight,
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { scoresSong = null }) {
+                    Text("关闭", color = GameTheme.GoldBright, fontFamily = GameSerif)
+                }
+            },
+        )
+    }
+
+    confirmClearSong?.let { song ->
+        AlertDialog(
+            onDismissRequest = { confirmClearSong = null },
+            title = { Text("清除成绩", fontFamily = GameSerif, color = GameTheme.GoldBright) },
+            text = {
+                Text(
+                    "清除《${song.title}》全部难度的成绩记录？此操作不可恢复。",
+                    fontFamily = GameSerif,
+                    color = GameTheme.InkLight,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Records.clearSong(context, song.id)
+                    confirmClearSong = null
+                    sfx?.play("confirm")
+                    rescan()
+                }) {
+                    Text("清除", color = MaterialTheme.colorScheme.error, fontFamily = GameSerif)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClearSong = null }) {
                     Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
                 }
             },
@@ -2175,6 +2342,7 @@ private fun SongCard(
     /** Folder the song lives in, shown as a badge when the grid spans folders. */
     folderName: String? = null,
     onClick: () -> Unit,
+    onLongPress: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val family = difficultyFamily(browseDiff ?: song.preferredDiff() ?: "b")
@@ -2200,10 +2368,13 @@ private fun SongCard(
     var touches by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     BoxWithConstraints(
         modifier
-            .clickable(interactionSource = null, indication = null) {
+            .combinedClickable(interactionSource = null, indication = null, onClick = {
                 touches++
                 onClick()
-            }
+            }, onLongClick = {
+                touches++
+                onLongPress()
+            })
             .cardTouch(touches),
     ) {
         val w = maxWidth
