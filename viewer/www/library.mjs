@@ -21,13 +21,35 @@ export function chartApiUrl(path) {
   return '/api/chart?path=' + encodeURIComponent(path);
 }
 
+const localUrlCache = new WeakMap();
+
+export function localObjectUrl(song, fileName) {
+  const blob = song?.localFiles?.get?.(fileName);
+  if (!blob) return null;
+  let byName = localUrlCache.get(song);
+  if (!byName) {
+    byName = new Map();
+    localUrlCache.set(song, byName);
+  }
+  if (!byName.has(fileName)) byName.set(fileName, URL.createObjectURL(blob));
+  return byName.get(fileName);
+}
+
 export function coverUrl(song) {
+  if (song?.localFiles && song?.cover) {
+    const url = localObjectUrl(song, song.cover);
+    if (url) return url;
+  }
   if (song?.cover && song.dir) return '/library/cover/' + encodeURIComponent(song.dir);
   if (song?.jacket) return '/library/jacket/' + encodeURIComponent(song.jacket) + '.png';
   return null;
 }
 
 export function audioUrl(song) {
+  if (song?.localFiles && song?.audio) {
+    const url = localObjectUrl(song, song.audio);
+    if (url) return url;
+  }
   if (!song?.audio || !song.dir) return null;
   return '/library/audio/' + encodeURIComponent(song.dir) + '.ogg';
 }
@@ -120,6 +142,8 @@ function fileSong(path) {
 export class LibraryCatalog {
   constructor(fetchImpl = (...args) => globalThis.fetch(...args)) {
     this.fetchImpl = fetchImpl;
+    this.importedSfx = new Map();
+    this.importedByKey = new Map();
     this.reset();
   }
 
@@ -128,7 +152,10 @@ export class LibraryCatalog {
     this.source = '';
     this.songs = [];
     this.sfxManifest = null;
+    this.baseSfxManifest = null;
     this.bpmCache = new Map();
+    // Imported packages/sfx intentionally survive reset(): load() re-derives the
+    // server snapshot around them (packages are re-added by the page after load).
   }
 
   async readJson(url, cache = 'no-store') {
@@ -141,7 +168,15 @@ export class LibraryCatalog {
     }
   }
 
+  localSongForChart(path) {
+    return this.songs.find(
+      (song) => song.localFiles && Object.values(song.charts).some((chart) => chart.path === path),
+    ) ?? null;
+  }
+
   async chartText(path) {
+    const local = this.localSongForChart(path);
+    if (local) return local.localFiles.get(path).text();
     const url = chartApiUrl(path);
     const response = await this.fetchImpl(url, { cache: 'no-store' });
     if (!response.ok) {
@@ -163,7 +198,73 @@ export class LibraryCatalog {
   }
 
   sfxData(file) {
+    const imported = this.importedSfx.get(file);
+    if (imported) return imported.arrayBuffer();
     return this.readBytes(sfxUrl(file));
+  }
+
+  refreshSfxManifest() {
+    const sets = {};
+    for (const path of this.importedSfx.keys()) {
+      const parts = path.split('/');
+      if (parts[0] !== 'hit' || parts.length < 3) continue;
+      const set = parts[1];
+      const key = parts[parts.length - 1].replace(/\.[^.]+$/, '');
+      (sets[set] ??= {})[key] = path;
+    }
+    for (const [set, entries] of Object.entries(this.baseSfxManifest?.sets || {})) {
+      sets[set] = { ...(sets[set] || {}), ...entries };
+    }
+    this.sfxManifest = this.baseSfxManifest || Object.keys(sets).length > 0
+      ? { ...(this.baseSfxManifest || {}), sets }
+      : null;
+  }
+
+  setImportedSfx(files) {
+    this.importedSfx = new Map(files ?? []);
+    this.refreshSfxManifest();
+  }
+
+  clearImportedSfx() {
+    this.importedSfx = new Map();
+    this.refreshSfxManifest();
+  }
+
+  addImportedPackages(packages) {
+    for (const pkg of packages ?? []) {
+      const manifest = pkg.manifest || {};
+      const charts = {};
+      for (const [diff, fileName] of Object.entries(manifest.charts || {})) {
+        charts[diff] = { path: fileName, level: manifest.levels?.[diff] ?? null };
+      }
+      const song = prepareSong({
+        id: manifest.id || pkg.key,
+        title: manifest.title || pkg.key,
+        artist: manifest.artist || '',
+        version: manifest.version ?? 0,
+        version_name: manifest.version_name || 'imported',
+        genre_id: manifest.genre_id ?? -1,
+        genre: manifest.genre || '',
+        bpm: manifest.bpm ?? null,
+        preview_start: manifest.preview_start ?? null,
+        tags: Array.isArray(manifest.tags) ? manifest.tags : [],
+        levels: manifest.levels || {},
+        charts,
+        audio: manifest.audio || null,
+        cover: manifest.cover || null,
+        jacket: null,
+        localFiles: pkg.files,
+        importKey: pkg.key,
+      });
+      this.songs = this.songs.filter((existing) => existing.id !== song.id);
+      this.songs.push(song);
+      this.importedByKey.set(pkg.key, song.id);
+    }
+  }
+
+  removeImportedPackages() {
+    this.songs = this.songs.filter((song) => !song.importKey);
+    this.importedByKey = new Map();
   }
 
   async load() {
@@ -172,7 +273,8 @@ export class LibraryCatalog {
     if (Array.isArray(arcade?.songs) && arcade.songs.length > 0) {
       this.data = arcade;
       this.source = 'arcade';
-      this.sfxManifest = arcade.sfx || null;
+      this.baseSfxManifest = arcade.sfx || null;
+      this.refreshSfxManifest();
       this.songs = arcade.songs.map(prepareSong);
       return this.snapshot();
     }
@@ -271,12 +373,20 @@ export class LibraryCatalog {
   chartBpm(path) {
     if (!path) return Promise.resolve(null);
     if (!this.bpmCache.has(path)) {
-      this.bpmCache.set(
-        path,
-        this.readJson(chartApiUrl(path)).then((data) =>
-          data && Number.isFinite(data.startbpm) ? data.startbpm : null,
-        ),
-      );
+      const local = this.localSongForChart(path);
+      const request = local
+        ? this.chartText(path).then((text) => {
+            try {
+              const data = JSON.parse(text);
+              return data && Number.isFinite(data.startbpm) ? data.startbpm : null;
+            } catch {
+              return null;
+            }
+          })
+        : this.readJson(chartApiUrl(path)).then((data) =>
+            data && Number.isFinite(data.startbpm) ? data.startbpm : null,
+          );
+      this.bpmCache.set(path, request);
     }
     return this.bpmCache.get(path);
   }

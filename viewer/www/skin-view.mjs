@@ -45,7 +45,7 @@ export class SkinView {
         this.console.warn(`Cannot load ${kind} atlas`, error);
       }
     }
-    if (!report) this.elements.stats.textContent = '未导出（几何示意）';
+    if (!report) this.elements.stats.textContent = '未导入皮肤（几何示意）';
     try {
       const archives = await this.catalog.animationArchives?.() ?? [];
       const decode = blob => this.readImage(blob);
@@ -99,7 +99,7 @@ export class SkinView {
     this.onSkinReady(report, { arcade });
     if (!this.announced) {
       this.onStatus(arcade
-        ? `原版贴图已加载：${report.sprites} 个 sprite`
+        ? `导入皮肤已加载：${report.sprites} 个 sprite`
         : `自制 SVG 皮肤已加载：${report.sprites} 个 sprite`);
       this.announced = true;
     }
@@ -115,7 +115,7 @@ export class SkinView {
     if (!this.cache?.[kind]) {
       this.getViewer()?.setSkinEnabled?.(false);
       this.loaded = null;
-      this.elements.stats.textContent = '未导出（几何示意）';
+      this.elements.stats.textContent = '未导入皮肤（几何示意）';
       this.elements.badge.textContent = '';
       return null;
     }

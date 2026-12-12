@@ -90,12 +90,12 @@ assert.deepEqual(viewerCalls, [['{"version":1}', new Uint8Array(pixels.buffer), 
 assert.deepEqual(view.loaded, { sprites: 7, builtin: false });
 assert.equal(skinReady, 1);
 assert.deepEqual(readyArgs[0], { arcade: true });
-assert.equal(status[0], '原版贴图已加载：7 个 sprite');
+assert.equal(status[0], '导入皮肤已加载：7 个 sprite');
 assert.equal(view.elements.badge.textContent, 'skin 7');
 assert.equal(view.elements.stats.textContent, '7 sprites · 2×1');
 assert.equal(view.hasArcade(), true);
 
-// unchecking 原版贴图 uploads the builtin svg atlas instead of falling back to geometry
+// unchecking the imported skin uploads the builtin svg atlas instead of falling back to geometry
 const before = viewerCalls.length;
 view.select(false);
 assert.equal(viewerCalls.length, before + 1);

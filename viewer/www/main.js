@@ -1,9 +1,9 @@
-// ReflecBeat Viewer front end.
+// RecollectBeat Viewer front end.
 //
 // The Rust/wasm side owns chart parsing, the runtime table, the 60 Hz stepping, the judgement and
 // the wgpu draw. This file coordinates the platform clock, playback workflow and page-level DOM:
 //
-//   performance.now() or audio.currentTime  ->  viewer.advance(time)
+// performance.now or audio.currentTime -> viewer.advance(time)
 //
 // The viewer never counts render frames. Changing the display refresh rate changes how often the
 // same time is sampled, not which logic step is reached.
@@ -34,6 +34,8 @@ import { normalizeGauge, normalizeMode } from './options.mjs';
 import { OptionsView } from './options-view.mjs';
 import { LayoutView } from './layout-view.mjs';
 import { FileInputView } from './file-input-view.mjs';
+import { classifyEntries, importFromFiles } from './importer.mjs';
+import { ImportStore } from './import-store.mjs';
 import { PlaybackView, errorText, formatClock } from './playback-view.mjs';
 import { CardSelection } from './card-selection.mjs';
 import { CardColumns } from './card-columns.mjs';
@@ -47,6 +49,8 @@ const mobileQuery = window.matchMedia('(max-width: 900px)');
 const catalog = new LibraryCatalog();
 const audio = new AudioEngine(catalog);
 const skinCatalog = new SkinCatalog();
+const importStore = new ImportStore();
+let storedImports = null;
 
 const state = {
   viewer: null,
@@ -197,10 +201,15 @@ const fileInputView = new FileInputView({
   controls: {
     openChart: $('openChart'),
     chartFile: $('chartFile'),
+    openImport: $('openImport'),
+    importZip: $('importZip'),
+    openImportDir: $('openImportDir'),
+    importDir: $('importDir'),
     dragOverlay: $('dragOverlay'),
   },
   onChartFile: loadLocalChartFile,
   onAudioFile: loadAudioFile,
+  onImportFiles: (input) => handleImportInput(input),
 });
 
 const cardView = new SongCardView({ coverUrl, uiUrl });
@@ -343,6 +352,11 @@ async function main() {
   bindUi();
   updateModeUi();
   detailView.render();
+  storedImports = await importStore.load().catch(() => null);
+  if (storedImports) {
+    catalog.setImportedSfx(storedImports.sfx);
+    skinCatalog.setImportedSkin(storedImports.skin);
+  }
   await skinView.load();
   // One-time setup: with an arcade export the checkbox starts checked and toggles between
   // the two atlases; without it there is nothing to switch, so it stays disabled. This must
@@ -802,8 +816,11 @@ function updateTrackLabel() {
 
 async function initLibrary() {
   const loaded = await catalog.load();
-  libraryView.updateCatalogSummary(loaded);
-  if (loaded.source === 'arcade') {
+  if (storedImports?.packages?.length > 0) {
+    catalog.addImportedPackages(storedImports.packages);
+  }
+  libraryView.updateCatalogSummary(catalog.snapshot());
+  if (loaded.source === 'arcade' || catalog.sfxManifest) {
     audioView.populateSfxSets();
   }
   libraryView.render();
@@ -818,6 +835,63 @@ async function loadLocalChartFile(file) {
   } catch {
     /* the status line already shows the error */
   }
+}
+
+// ---------------------------------------------------------------- external import
+
+async function handleImportInput({ files, entries }) {
+  try {
+    const result = entries ? await classifyEntries(entries) : await importFromFiles(files);
+    await applyImported(result);
+  } catch (error) {
+    setStatus(`导入失败：${errorText(error)}`, true, true);
+  }
+}
+
+async function applyImported(result) {
+  await importStore.save(result);
+  catalog.addImportedPackages(result.packages);
+  if (result.sfx?.size > 0) {
+    catalog.setImportedSfx(new Map([...catalog.importedSfx, ...result.sfx]));
+    audioView.populateSfxSets();
+    audio.clearSfx();
+    if (state.useSfx) {
+      audio.ensureSfxLoaded(true, audio.sfxSetName(), catalog.sfxManifest?.sets?.[audio.sfxSetName()]);
+    }
+  }
+  if (result.skin?.size > 0) {
+    skinCatalog.setImportedSkin(new Map([...skinCatalog.importedSkin, ...result.skin]));
+    await skinView.load();
+    optionsView.reflectSkinAvailability(skinView.hasArcade());
+  }
+  libraryView.updateCatalogSummary(catalog.snapshot());
+  libraryView.render();
+  const parts = [];
+  if (result.packages?.length > 0) parts.push(`${result.packages.length} 个曲包`);
+  if (result.skin?.size > 0) parts.push(`${result.skin.size} 个皮肤文件`);
+  if (result.sfx?.size > 0) parts.push(`${result.sfx.size} 个音效文件`);
+  const errors = result.errors ?? [];
+  if (errors.length > 0) {
+    setStatus(`导入完成（${parts.join('、') || '无可用内容'}），${errors.length} 项问题：${errors[0]}`, true, true);
+  } else if (parts.length > 0) {
+    setStatus(`已导入：${parts.join('、')}（只保存在本机浏览器）`, false);
+  } else {
+    setStatus('未识别到曲包、皮肤或音效内容', true);
+  }
+}
+
+async function clearImportedResources() {
+  await importStore.clear();
+  catalog.removeImportedPackages();
+  catalog.clearImportedSfx();
+  audioView.populateSfxSets();
+  audio.clearSfx();
+  skinCatalog.setImportedSkin(null);
+  await skinView.load();
+  optionsView.reflectSkinAvailability(skinView.hasArcade());
+  libraryView.updateCatalogSummary(catalog.snapshot());
+  libraryView.render();
+  setStatus('已清除全部导入内容');
 }
 
 // ---------------------------------------------------------------- detail panel
@@ -1057,6 +1131,7 @@ function bindUi() {
   optionsView.bind();
   layoutView.bind();
   fileInputView.bind();
+  $('clearImports')?.addEventListener('click', () => clearImportedResources());
   playbackControlsView.bind();
   visualSettingsView.bind();
 

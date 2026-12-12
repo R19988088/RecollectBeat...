@@ -77,7 +77,7 @@ export class AudioView {
       this.controls.useSfx.checked = false;
       this.controls.useSfx.disabled = true;
       this.controls.audioHint.textContent =
-        '未导出打击音：先运行 scripts/export_library.py（需要 ffmpeg）。曲目音频仍会从曲包的 audio.ogg 加载。';
+        '未导入打击音：请导入音效包（ZIP）或准备本地数据根的 sfx/。曲目音频仍会从曲包音频加载。';
       this.onSfxChange(false);
       return;
     }

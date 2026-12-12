@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>ReflecBeat Viewer · 谱面预览</title>
+  <title>RecollectBeat Viewer · 谱面预览</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -27,6 +27,10 @@
           <input id="search" type="search" placeholder="搜索曲名 / 艺术家 / ID…" autocomplete="off" aria-label="搜索曲目">
           <button id="openChart" class="pill pill-small" type="button" title="打开谱面 JSON…" aria-label="打开谱面 JSON">＋</button>
           <input id="chartFile" type="file" accept=".json,application/json" hidden>
+          <button id="openImport" class="pill pill-small" type="button" title="导入资源（曲包/皮肤/音效 ZIP，可多选）…">导入</button>
+          <input id="importZip" type="file" accept=".zip,application/zip" multiple hidden>
+          <button id="openImportDir" class="pill pill-small" type="button" title="导入资源文件夹（曲包/皮肤/音效）…">导入文件夹</button>
+          <input id="importDir" type="file" webkitdirectory multiple hidden>
         </div>
       </header>
 
@@ -112,7 +116,7 @@
         </div>
 
         <div id="status" class="status hidden" role="status"></div>
-        <div id="dragOverlay" class="drag-overlay hidden"><span>松开以载入谱面</span></div>
+        <div id="dragOverlay" class="drag-overlay hidden"><span>松开以载入谱面或导入资源</span></div>
       </section>
 
       <footer id="transport" class="transport">
@@ -322,6 +326,7 @@
             <div class="row split"><span class="muted">贴图</span><code id="skinStats" class="mono">—</code></div>
             <div class="crow">
               <button id="runToEnd" class="pill" type="button" disabled>跑到结尾并核对哈希</button>
+              <button id="clearImports" class="pill pill-small" type="button" title="清除浏览器中导入的曲包/皮肤/音效">清除全部导入内容</button>
             </div>
             <p class="hint">AutoPlay / Game 模式可用。相同谱面 / 种子 / 本地侧在原生 <code>rbviewer-hash</code> 与本页面必须得到相同哈希。调试 API：<code>window.__rbViewer</code>。</p>
           </div>

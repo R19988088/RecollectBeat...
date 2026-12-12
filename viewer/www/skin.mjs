@@ -23,10 +23,21 @@ export function installUiFallback(img) {
 export class SkinCatalog {
   constructor(fetchImpl = (...args) => globalThis.fetch(...args)) {
     this.fetchImpl = fetchImpl;
+    this.importedSkin = new Map();
   }
 
-  // The exported arcade atlas, or null when it was never exported to this machine.
+  // Player-imported skin files (relative path -> Blob); empty means server/builtin only.
+  setImportedSkin(files) {
+    this.importedSkin = files ? new Map(files) : new Map();
+  }
+
+  // The imported atlas when present, otherwise the local data-root export, or null.
   async readArcadeAtlas() {
+    const importedMeta = this.importedSkin.get('atlas.json');
+    const importedImage = this.importedSkin.get('atlas.png');
+    if (importedMeta && importedImage) {
+      return { manifest: await importedMeta.text(), blob: importedImage, imported: true };
+    }
     const metaResponse = await this.fetchImpl('/skin/atlas.json', { cache: 'no-store' });
     if (!metaResponse.ok) return null;
     const manifest = await metaResponse.text();
@@ -35,7 +46,7 @@ export class SkinCatalog {
     return { manifest, blob: await imageResponse.blob() };
   }
 
-  // Backwards-compatible alias: readAtlas() used to mean "the export or nothing" before
+  // Backwards-compatible alias: readAtlas used to mean "the export or nothing" before
   // the builtin svg skin existed. Prefer the explicit names in new code.
   async readAtlas() {
     return (await this.readArcadeAtlas()) ?? this.readBuiltinAtlas();
@@ -58,20 +69,39 @@ export class SkinCatalog {
     }
   }
 
+  importedArchiveNames() {
+    const names = [];
+    for (const path of this.importedSkin.keys()) {
+      const match = /^anim\/([^/]+)\.anim\.json$/.exec(path);
+      if (match) names.push(match[1]);
+    }
+    return names;
+  }
+
   async animationArchives() {
-    const response = await this.fetchImpl('/anim/index.json', {cache: 'no-cache'});
-    if (response.status === 404) return [];
-    if (!response.ok) throw new Error(`Animation index: HTTP ${response.status}`);
-    return (await response.json()).archives;
+    let server = [];
+    try {
+      const response = await this.fetchImpl('/anim/index.json', {cache: 'no-cache'});
+      if (response.status === 404) server = [];
+      else if (!response.ok) throw new Error(`Animation index: HTTP ${response.status}`);
+      else server = (await response.json()).archives;
+    } catch (error) {
+      if (this.importedSkin.size === 0) throw error;
+    }
+    return [...new Set([...server, ...this.importedArchiveNames()])];
   }
 
   async animationScene(archive) {
+    const imported = this.importedSkin.get(`anim/${archive}.anim.json`);
+    if (imported) return imported.text();
     const response = await this.fetchImpl(`/anim/${encodeURIComponent(archive)}.anim.json`);
     if (!response.ok) throw new Error(`${archive}: HTTP ${response.status}`);
     return response.text();
   }
 
   async animationTexture(archive, name) {
+    const imported = this.importedSkin.get(`anim/textures/${archive}/${name}.png`);
+    if (imported) return imported;
     const response = await this.fetchImpl(`/anim/textures/${encodeURIComponent(archive)}/${encodeURIComponent(name)}.png`);
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`${archive}/${name}: HTTP ${response.status}`);
@@ -79,6 +109,8 @@ export class SkinCatalog {
   }
 
   async readUi(name) {
+    const imported = this.importedSkin.get(`ui/${name}.png`);
+    if (imported) return imported;
     const response = await this.fetchImpl(uiUrl(name), { cache: 'force-cache' });
     if (!response.ok) return null;
     return response.blob();
