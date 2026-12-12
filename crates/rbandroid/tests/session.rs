@@ -326,6 +326,33 @@ fn the_show_opponent_setting_hides_the_upper_half_in_single_play_only() {
         dual.shows_opponent(),
         "dual play forces the opponent half on"
     );
+
+    // AutoPlay respects the solo display toggle: the machine judges both halves either
+    // way, but a hidden opponent half stays hidden in the demo too.
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut autoplay = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        false,
+        true,
+        100,
+        30,
+        |_| Box::new(SilentSink::new(48_000)),
+    )
+    .unwrap();
+    assert!(
+        !autoplay.shows_opponent(),
+        "autoplay must not force the opponent half on"
+    );
+    autoplay.play(0);
+    autoplay.advance(12_000_000_000);
+    let scene = autoplay.scene();
+    assert!(
+        scene.notes.iter().all(|note| note.local),
+        "no opponent-half object enters the autoplay scene"
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 

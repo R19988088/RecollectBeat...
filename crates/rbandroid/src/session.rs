@@ -309,15 +309,15 @@ impl Session {
         // `jr_gauge_tubu` and `jr_gauge_rival`, and creates the YOU/RIVAL score
         // actors before choosing the 1P or 2P variant. Solo play can hide the upper half
         // with the show-opponent setting; dual play drives both halves from touch, so they
-        // are always part of the presentation.
+        // are always part of the presentation. AutoPlay is presentation-neutral: the machine
+        // still judges both halves, but the solo display toggle gates the drawing exactly
+        // like normal play.
         // The arcade dual rule locks HI-SPEED at 1x (docs/tech-profile.md).
         let dual = player_side == 2;
         let options = Options {
             seed: DEFAULT_SEED,
             player_side,
-            // AutoPlay drives both halves, so the opponent presentation is always part of
-            // the demo regardless of the solo display toggle.
-            show_opponent: show_opponent || dual || autoplay,
+            show_opponent: show_opponent || dual,
             mode: if autoplay { Mode::Auto } else { Mode::Game },
             hi_speed: if dual { 1.0 } else { hi_speed },
             gauge_mode,
