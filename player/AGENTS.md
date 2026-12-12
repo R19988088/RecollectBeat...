@@ -22,7 +22,7 @@ Material 3 Expressive 的设计风格与可用素材，选歌界面布局参考 
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 31 |
 | Android SDK / NDK | `ANDROID_HOME=/home/brokenshine/Programs/Android/SDK`，NDK 28.2.13676358 |
 | Rust | 仓库内隔离工具链：`source .agents/workfile/toolchain/env.sh`（rustc 1.100，含两个 Android target） |
-| GRADLE_USER_HOME | 默认 `~/.local/share/gradle`（已缓存发行版与 AGP/Kotlin/Compose 制品） |
+| GRADLE_USER_HOME | 默认 `~/.local/share/gradle`（已缓存发行版与 AGP/Kotlin/Compose 制品）；source 过 `env.sh` 的进程里是 `.agents/workfile/toolchain/gradle` |
 
 网络：本机到 dl.google.com、repo.maven.apache.org、services.gradle.org、github.com、crates.io 的 TLS
 会被重置。`settings.gradle.kts` 已把阿里云镜像排在 `google()`/`mavenCentral()` 之前（`CI=true` 时不加）；
@@ -47,9 +47,10 @@ Release 用 `CARGO_PROFILE_RELEASE_PANIC=abort`（脚本内设置）：panic 不
 
 ### Release 签名
 
-签名密钥不入库。Gradle 按顺序读 `RB_KEYSTORE_PATH` / `RB_KEYSTORE_PASSWORD` /
-`RB_KEY_ALIAS` / `RB_KEY_PASSWORD` 环境变量，缺失时回退同名键的
-`$RB_KEYSTORE_PROPS`（默认 `~/.config/recollectbeat/keystore.properties`）。
+签名密钥不入库。Gradle 对每一项先读环境变量 `RB_KEYSTORE_PATH` / `RB_KEYSTORE_PASSWORD` /
+`RB_KEY_ALIAS` / `RB_KEY_PASSWORD`，缺失时回退 `$RB_KEYSTORE_PROPS`
+（默认 `~/.config/recollectbeat/keystore.properties`）里的 `storeFile` / `storePassword` /
+`keyAlias` / `keyPassword`。
 有密钥时产出 `app/build/outputs/apk/release/app-release.apk`，没有时退回
 `app-release-unsigned.apk`，本地开发不受影响；CI 在 `RB_KEYSTORE_BASE64` 等 secrets
 缺失时直接失败，不允许发布未签名包。
