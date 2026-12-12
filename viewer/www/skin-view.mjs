@@ -48,6 +48,7 @@ export class SkinView {
     if (!report) this.elements.stats.textContent = '未导入皮肤（几何示意）';
     try {
       const archives = await this.catalog.animationArchives?.() ?? [];
+      this.animationArchiveNamesList = archives;
       const decode = blob => this.readImage(blob);
       const loads = await Promise.allSettled([
         this.getViewer().loadAnimations?.(this.catalog, decode, archives.filter(name => name !== 'music')),
@@ -124,6 +125,12 @@ export class SkinView {
 
   hasArcade() {
     return Boolean(this.cache?.arcade || this.animationCount || this.cardSelection?.hasStatic);
+  }
+
+  // Animation archive names seen by the latest load(); the visual settings
+  // picker derives its stage-background/frame options from this list.
+  animationArchiveNames() {
+    return this.animationArchiveNamesList ?? [];
   }
 
   report() {

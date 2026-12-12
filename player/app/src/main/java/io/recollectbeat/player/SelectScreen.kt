@@ -1411,30 +1411,42 @@ private fun SettingsDialog(
                     )
                 }
 
-                SettingsLabel("场地背景")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (style in 0..2) {
-                        SettingChoice(
-                            label = "样式 ${style + 1}",
-                            selected = settings.backgroundStyle == style,
-                            onClick = { onChange(settings.copy(backgroundStyle = style)) },
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                // Stage background/frame movies are imported skin animations, not bundled:
+                // like the hit-sound picker, offer only the styles actually on the device.
+                val backgroundStyles = remember { scanAnimStyles(context, "gmbg", 3) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel("场地背景", Modifier.weight(1f))
+                    val bgOptions = listOf(-1 to "默认（纯色）") +
+                        backgroundStyles.map { it to "样式 ${it + 1}" }
+                    SelectMenuButton(
+                        label = "",
+                        value = bgOptions.firstOrNull { it.first == settings.backgroundStyle }?.second
+                            ?: "默认（纯色）",
+                        options = bgOptions,
+                        selected = settings.backgroundStyle,
+                        onSelect = { onChange(settings.copy(backgroundStyle = it)) },
+                    )
+                }
+                if (backgroundStyles.isEmpty()) {
+                    SettingsHint("背景动画来自导入的皮肤：把 gmbg_00.anim.json 等放进应用目录 skin/anim/ 后即可在此选择；未导入时场地为纯色")
                 }
 
-                SettingsLabel("场地外框")
-                for (first in listOf(0, 3)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (style in first..first + 2) {
-                            SettingChoice(
-                                label = "样式 ${style + 1}",
-                                selected = settings.frameStyle == style,
-                                onClick = { onChange(settings.copy(frameStyle = style)) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                    }
+                val frameStyles = remember { scanAnimStyles(context, "gmframe", 6) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel("场地外框", Modifier.weight(1f))
+                    val frameOptions = listOf(-1 to "默认（无外框）") +
+                        frameStyles.map { it to "样式 ${it + 1}" }
+                    SelectMenuButton(
+                        label = "",
+                        value = frameOptions.firstOrNull { it.first == settings.frameStyle }?.second
+                            ?: "默认（无外框）",
+                        options = frameOptions,
+                        selected = settings.frameStyle,
+                        onSelect = { onChange(settings.copy(frameStyle = it)) },
+                    )
+                }
+                if (frameStyles.isEmpty()) {
+                    SettingsHint("外框动画来自导入的皮肤：把 gmframe_00.anim.json 等放进应用目录 skin/anim/ 后即可在此选择；未导入时没有外框")
                 }
 
                 SettingsLabel("多押特效")

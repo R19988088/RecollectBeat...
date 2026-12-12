@@ -574,10 +574,12 @@ impl Renderer {
         self.alternate_hits = [alternate_lower, alternate_upper];
     }
 
+    /// Stage background movie index (`gmbg_00..02`); `u32::MAX` means none (plain panel).
     pub fn set_background_style(&mut self, style: u32) {
         self.background_style = style;
     }
 
+    /// Stage frame movie index (`gmframe_00..05`); `u32::MAX` means no frame overlay.
     pub fn set_frame_style(&mut self, style: u32) {
         self.frame_style = style;
     }

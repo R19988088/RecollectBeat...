@@ -66,7 +66,10 @@ object RbPlayer {
 
     external fun nativeSetHitStyles(alternateLower: Boolean, alternateUpper: Boolean)
 
+    /** Imported stage background index; -1 = plain panel. Only present styles are offered. */
     external fun nativeSetBackgroundStyle(style: Int)
+
+    /** Imported stage frame index; -1 = no frame. Only present styles are offered. */
     external fun nativeSetFrameStyle(style: Int)
 
     /** Lane-guide beams announcing incoming objects per judgement slot. */
@@ -78,9 +81,6 @@ object RbPlayer {
     /** Switch of the bigbang HUD shake (the arcade's customize page 4 option). */
     external fun nativeSetBigbangShake(enabled: Boolean)
     external fun nativeSetBeam(enabled: Boolean, r: Int, g: Int, b: Int)
-
-    // PlayerSettings.lowLatencyAudio is persisted on the Kotlin side only; the Rust audio layer
-    // does not consume it yet, so there is intentionally no JNI method for it.
 
     external fun nativePause()
 

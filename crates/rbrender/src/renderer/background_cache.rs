@@ -22,6 +22,11 @@ impl BackgroundMovie {
         style: u32,
         layers: &BTreeMap<u32, AnimationLayer>,
     ) -> Option<Self> {
+        // `u32::MAX` is the picker's plain default (no background movie at all);
+        // the clients only offer numbered styles whose animation is present.
+        if style == u32::MAX {
+            return None;
+        }
         // selects a pair of movies from the same package.
         let [base, clear] = match style {
             1 => [Background2, Background2Clear],

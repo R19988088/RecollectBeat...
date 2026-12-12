@@ -55,8 +55,11 @@ data class PlayerSettings(
     val multiFxClassic: Boolean = false,
     val alternateLowerHits: Boolean = false,
     val alternateUpperHits: Boolean = false,
-    val backgroundStyle: Int = 0,
-    val frameStyle: Int = 0,
+    /** Imported `gmbg` animation index; -1 = plain panel (no movie). Only styles whose
+     *  file exists under `skin/anim/` are offered, like the hit-sound picker. */
+    val backgroundStyle: Int = -1,
+    /** Imported `gmframe` animation index; -1 = no frame overlay. Same rule as [backgroundStyle]. */
+    val frameStyle: Int = -1,
     val hitSfxEnabled: Boolean = true,
     val hitSfxVolume: Int = 70,
     val correctSfxEnabled: Boolean = true,
@@ -139,8 +142,12 @@ data class PlayerSettings(
                 multiFxClassic = prefs.getBoolean("multi_fx_classic", false),
                 alternateLowerHits = prefs.getBoolean("alternate_lower_hits", false),
                 alternateUpperHits = prefs.getBoolean("alternate_upper_hits", false),
-                backgroundStyle = prefs.getInt("background_style", 0).takeIf { it in 0..2 } ?: 0,
-                frameStyle = prefs.getInt("frame_style", 0).takeIf { it in 0..5 } ?: 0,
+                // Styles whose animation is not on the device fall back to the plain
+                // default, matching what the picker can offer (scanAnimStyles).
+                backgroundStyle = prefs.getInt("background_style", -1)
+                    .takeIf { it in scanAnimStyles(context, "gmbg", 3) } ?: -1,
+                frameStyle = prefs.getInt("frame_style", -1)
+                    .takeIf { it in scanAnimStyles(context, "gmframe", 6) } ?: -1,
                 hitSfxEnabled = prefs.getBoolean("hit_sfx_enabled", true),
                 hitSfxVolume = prefs.getInt("hit_sfx_volume", 70)
                     .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
@@ -236,6 +243,19 @@ fun scanHitSounds(context: Context): List<String> {
         ?.distinct()
         ?.sortedWith(String.CASE_INSENSITIVE_ORDER)
         ?: emptyList()
+}
+
+/**
+ * Stage-animation style indices actually present in `files/skin/anim/`:
+ * `<prefix>_00.anim.json` .. `<prefix>_<count-1>.anim.json` (docs/assets.md). The
+ * background/frame pickers offer only these, plus the plain default, exactly like
+ * [scanHitSounds] offers only the hit families on the device.
+ */
+fun scanAnimStyles(context: Context, prefix: String, count: Int): List<Int> {
+    val dir = File(skinDir(context), "anim")
+    return (0 until count).filter { index ->
+        File(dir, "%s_%02d.anim.json".format(prefix, index)).isFile
+    }
 }
 
 /** Resolves the grade variant inside a family entry: exact stem first, `just` fallback,

@@ -307,6 +307,8 @@ const visualSettingsView = new VisualSettingsView({
     objectSizeValue: $('objectSizeValue'),
     backgroundStyle: $('backgroundStyle'),
     frameStyle: $('frameStyle'),
+    backgroundStyleHint: $('backgroundStyleHint'),
+    frameStyleHint: $('frameStyleHint'),
     hitStyleLower: $('hitStyleLower'),
     hitStyleUpper: $('hitStyleUpper'),
   },
@@ -363,6 +365,7 @@ async function main() {
   // not run on later uploads — the checkbox state is user intent, not a mirror of whatever
   // atlas was uploaded most recently.
   optionsView.reflectSkinAvailability(skinView.hasArcade());
+  visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   cardSelection.select(skinView.hasArcade());
   await initLibrary();
   await applyOptions();
@@ -863,6 +866,7 @@ async function applyImported(result) {
     skinCatalog.setImportedSkin(new Map([...skinCatalog.importedSkin, ...result.skin]));
     await skinView.load();
     optionsView.reflectSkinAvailability(skinView.hasArcade());
+    visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   }
   libraryView.updateCatalogSummary(catalog.snapshot());
   libraryView.render();
@@ -889,6 +893,7 @@ async function clearImportedResources() {
   skinCatalog.setImportedSkin(null);
   await skinView.load();
   optionsView.reflectSkinAvailability(skinView.hasArcade());
+  visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   libraryView.updateCatalogSummary(catalog.snapshot());
   libraryView.render();
   setStatus('已清除全部导入内容');

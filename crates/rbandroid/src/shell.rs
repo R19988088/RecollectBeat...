@@ -152,8 +152,10 @@ impl Default for VisualConfig {
             caption_layout: (1.0, 0.5),
             multi_fx_classic: false,
             alternate_hits: [false; 2],
-            background_style: 0,
-            frame_style: 0,
+            // `u32::MAX` = plain panel / no frame until the client pushes a style
+            // whose imported animation is present (see PlayerSettings).
+            background_style: u32::MAX,
+            frame_style: u32::MAX,
             lane_guide: true,
             playfield_decor: true,
             bigbang_shake: true,

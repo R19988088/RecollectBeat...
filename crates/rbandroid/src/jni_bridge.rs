@@ -470,7 +470,8 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitStyles<'loc
     shell::send(Command::SetHitStyles([alternate_lower, alternate_upper]));
 }
 
-/// Selects one of the three stage background packages.
+/// Selects a stage background package by index (gmbg_00..02); -1 = plain panel.
+/// The client only offers indices whose animation is present on the device.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetBackgroundStyle<'local>(
     _env: EnvUnowned<'local>,
@@ -480,6 +481,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetBackgroundStyl
     shell::send(Command::SetBackgroundStyle(style as u32));
 }
 
+/// Selects a stage frame package by index (gmframe_00..05); -1 = no frame overlay.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetFrameStyle<'local>(
     _env: EnvUnowned<'local>,

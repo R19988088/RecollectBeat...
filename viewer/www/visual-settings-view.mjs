@@ -5,6 +5,34 @@
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
+const STYLE_COUNTS = { gmbg: 3, gmframe: 6 };
+
+function presentStyles(archives, prefix) {
+  const present = new Set();
+  for (const name of archives ?? []) {
+    const match = new RegExp(`^${prefix}_(\\d+)$`).exec(String(name));
+    if (match && Number(match[1]) < STYLE_COUNTS[prefix]) present.add(Number(match[1]));
+  }
+  return [...present].sort((a, b) => a - b);
+}
+
+function fillStyleSelect(select, hint, present, plainLabel, hintText) {
+  const options = [
+    { value: -1, label: plainLabel },
+    ...present.map((index) => ({ value: index, label: `样式 ${index + 1}` })),
+  ];
+  const keep = options.some((option) => option.value === Number(select.value))
+    ? select.value : '-1';
+  select.innerHTML = options
+    .map((option) => `<option value="${option.value}">${option.label}</option>`)
+    .join('');
+  select.value = keep;
+  if (hint) {
+    hint.textContent = present.length ? '' : hintText;
+    hint.hidden = present.length > 0;
+  }
+}
+
 export function objectScaleFromSteps(value) {
   const steps = clamp(Number(value) || 0, -3, 1);
   return { steps, scale: 1 + steps * 0.1 };
@@ -38,6 +66,23 @@ export class VisualSettingsView {
     for (const button of this.document.querySelectorAll('.cseg-btn[data-fx]')) {
       button.addEventListener('click', () => this.applyMultiFx(button));
     }
+  }
+
+  // Stage movies are imported skin animations (gmbg_*/gmframe_*), not bundled:
+  // offer only the styles present on this page, plus the plain default — the same
+  // rule the hit-sound set picker follows. Call after every skin load or clear.
+  syncAnimStyles(archives) {
+    const { backgroundStyle, frameStyle, backgroundStyleHint, frameStyleHint } = this.controls;
+    fillStyleSelect(
+      backgroundStyle, backgroundStyleHint, presentStyles(archives, 'gmbg'), '默认（纯色）',
+      '背景动画来自导入的皮肤（gmbg_00 等）：导入皮肤包后样式会出现在这里；没有时场地为纯色。',
+    );
+    fillStyleSelect(
+      frameStyle, frameStyleHint, presentStyles(archives, 'gmframe'), '默认（无外框）',
+      '外框动画来自导入的皮肤（gmframe_00 等）：导入皮肤包后样式会出现在这里；没有时没有外框。',
+    );
+    this.getViewer()?.setBackgroundStyle(Number(backgroundStyle.value));
+    this.getViewer()?.setFrameStyle(Number(frameStyle.value));
   }
 
   applyObjectSize() {

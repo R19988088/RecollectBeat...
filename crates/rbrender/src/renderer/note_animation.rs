@@ -135,25 +135,29 @@ impl<'a> NoteClips<'a> {
                 builtin_ready = super::ready::draw(out, tick, skin);
             }
         }
-        let role = Role::STAGE_FRAMES
-            .get(frame_style as usize)
-            .copied()
-            .unwrap_or(Role::Frame1);
-        if let Some((role, layer)) = [role, Role::Frame1]
-            .into_iter()
-            .find_map(|r| Some((r, self.layer(r)?)))
-        {
-            let [w, h] = layer.size;
-            let [x, y] = layer.origin;
-            self.sprite(
-                out,
-                role,
-                (x - 15.0 + w * 0.5, y + h * 0.5),
-                scene.stage_tick,
-                1.0,
-                0.0,
-                1.0,
-            );
+        // `u32::MAX` is the picker's no-frame default: the clients only offer
+        // numbered styles whose `gmframe` animation is present.
+        if frame_style != u32::MAX {
+            let role = Role::STAGE_FRAMES
+                .get(frame_style as usize)
+                .copied()
+                .unwrap_or(Role::Frame1);
+            if let Some((role, layer)) = [role, Role::Frame1]
+                .into_iter()
+                .find_map(|r| Some((r, self.layer(r)?)))
+            {
+                let [w, h] = layer.size;
+                let [x, y] = layer.origin;
+                self.sprite(
+                    out,
+                    role,
+                    (x - 15.0 + w * 0.5, y + h * 0.5),
+                    scene.stage_tick,
+                    1.0,
+                    0.0,
+                    1.0,
+                );
+            }
         }
         for (index, effect) in scene.no_miss.iter().enumerate() {
             let Some(effect) = effect else { continue };

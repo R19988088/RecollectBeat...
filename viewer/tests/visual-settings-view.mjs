@@ -37,7 +37,12 @@ const backgroundStyle = control();
 backgroundStyle.value = '0';
 const frameStyle = control();
 frameStyle.value = '0';
-const controls = { objectSize, objectSizeValue, backgroundStyle, frameStyle, hitStyleLower, hitStyleUpper };
+const backgroundStyleHint = { textContent: '', hidden: true };
+const frameStyleHint = { textContent: '', hidden: true };
+const controls = {
+  objectSize, objectSizeValue, backgroundStyle, frameStyle, hitStyleLower, hitStyleUpper,
+  backgroundStyleHint, frameStyleHint,
+};
 const viewerCalls = [];
 const view = new VisualSettingsView({
   controls,
@@ -67,6 +72,27 @@ assert.deepEqual(viewerCalls.at(-1), ['background', 2]);
 frameStyle.value = '5';
 frameStyle.dispatch('change');
 assert.deepEqual(viewerCalls.at(-1), ['frame', 5]);
+
+// Stage styles are offered only when their animation archive is present; the
+// plain default (-1) always is, and missing styles hide behind a hint instead.
+view.syncAnimStyles(['gmbg_02', 'gmframe_05', 'music', 'gmbg_02']);
+assert.equal(backgroundStyle.value, '2');
+assert.equal(frameStyle.value, '5');
+assert.match(backgroundStyle.innerHTML, /默认（纯色）/);
+assert.match(backgroundStyle.innerHTML, /样式 3/);
+assert.doesNotMatch(backgroundStyle.innerHTML, /样式 2/);
+assert.match(frameStyle.innerHTML, /样式 6/);
+assert.equal(backgroundStyleHint.hidden, true);
+assert.equal(frameStyleHint.hidden, true);
+assert.deepEqual(viewerCalls.at(-1), ['frame', 5]);
+
+view.syncAnimStyles([]);
+assert.equal(backgroundStyle.value, '-1');
+assert.equal(frameStyle.value, '-1');
+assert.equal(backgroundStyleHint.hidden, false);
+assert.equal(frameStyleHint.hidden, false);
+assert.match(backgroundStyleHint.textContent, /gmbg_00/);
+assert.deepEqual(viewerCalls.at(-1), ['frame', -1]);
 objectSize.dispatch('input');
 assert.equal(objectSizeValue.textContent, '-2');
 assert.deepEqual(viewerCalls.at(-1), ['scale', 0.8]);

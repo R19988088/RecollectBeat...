@@ -174,12 +174,13 @@ export class ViewerBridge {
     this.raw.set_hit_styles(alternateLower, alternateUpper);
   }
 
+  // Style -1 is the plain default; `>>> 0` maps it to the renderer's u32::MAX sentinel.
   setBackgroundStyle(style) {
-    this.raw.set_background_style(style);
+    this.raw.set_background_style(style >>> 0);
   }
 
   setFrameStyle(style) {
-    this.raw.set_frame_style(style);
+    this.raw.set_frame_style(style >>> 0);
   }
 
   setRingXs(xs) {
