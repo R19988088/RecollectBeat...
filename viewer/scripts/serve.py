@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Static file server plus a read-only song-package API for local development.
 
-The repository never contains charts, audio or art. ``--library`` points at a directory produced
-by ``scripts/export_library.py``:
+The repository never contains charts, audio or art. ``--library`` points at a user-supplied
+package directory (local development data root, see ``docs/assets.md`` §4):
 
     library.json                 generated index
     fumens/<song>/song.json      package metadata

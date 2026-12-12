@@ -1,5 +1,6 @@
-# Regenerate the bundled UI serif subset (run: guix shell python python-fonttools --
-# python3 player/scripts/subset-font.py). Source: ~/.guix-home profile LXGWNeoZhiSong.ttf.
+# Regenerate the bundled UI serif subset:
+# guix shell python python-fonttools -- python3 player/scripts/subset-font.py [SOURCE.ttf] [DEST.ttf]
+# SOURCE defaults to $LXGW_NEOSONG_TTF; DEST defaults to the bundled game_serif.ttf in this repo.
 # Subset LXGW Neo ZhiSong (霞鹜新致宋, IPA Font License v1.0) for the player UI.
 # Same JIS X 0208 coverage extraction as before: cp932 reverse-decode gives exactly the
 # kanji/kana/symbols used in Japanese text. IPA license requires the font name to be kept
@@ -35,5 +36,18 @@ def subset(src, dst):
     save_font(font, dst, opts)
     print('subset ->', dst, len(UNICODES), 'codepoints')
 
-subset('/home/brokenshine/.guix-home/profile/share/fonts/truetype/LXGWNeoZhiSong.ttf',
-       '/home/brokenshine/Projects/games/RecollectBeat/player/app/src/main/res/font/game_serif.ttf')
+import os
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_DST = REPO_ROOT / 'player/app/src/main/res/font/game_serif.ttf'
+src = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('LXGW_NEOSONG_TTF')
+if not src:
+    # Last-resort fallback for the original author's Guix home profile layout.
+    candidate = Path.home() / '.guix-home/profile/share/fonts/truetype/LXGWNeoZhiSong.ttf'
+    src = str(candidate) if candidate.exists() else None
+if not src:
+    raise SystemExit('source font not given: pass SOURCE.ttf or set LXGW_NEOSONG_TTF')
+dst = sys.argv[2] if len(sys.argv) > 2 else str(DEFAULT_DST)
+subset(src, dst)

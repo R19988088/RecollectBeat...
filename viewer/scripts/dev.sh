@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Build, then serve ReflecBeat Viewer with the canonical RecollectBeat data root.
+# Build, then serve the RecollectBeat viewer with the canonical RecollectBeat data root.
 #
-#   scripts/dev.sh
-#   RB_DATA_DIR=/path/to/recollectbeat PORT=8787 scripts/dev.sh
+# scripts/dev.sh
+# RB_DATA_DIR=/path/to/recollectbeat PORT=8787 scripts/dev.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-DATA_DIR="${RB_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/recollectbeat}"
+DATA_DIR="${RB_DATA_DIR:-$(cd "$(dirname "$0")/../.." >/dev/null && pwd)/tmp/recollectbeat}"
 CHART_VERSION="${RB_CHART_VERSION:-MBR-J-A-A-2019121100}"
 export RB_DATA_DIR="$DATA_DIR"
 export RB_CHART_VERSION="$CHART_VERSION"

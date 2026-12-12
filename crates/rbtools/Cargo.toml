@@ -1,6 +1,6 @@
 [package]
 name = "rbtools"
-description = "RecollectBeat development tools: arcade .ply to community chart JSON, validation, coverage stats"
+description = "RecollectBeat development tools: community chart JSON validation and coverage stats"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

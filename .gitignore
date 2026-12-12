@@ -24,7 +24,10 @@ __pycache__/
 .wrangler/
 __pycache__/
 
-# Release signing material (keys live outside the repo)
+# Local data root and scratch space (never commit)
+/tmp/
+
+# Release signing material (also inside ignored /tmp/)
 *.jks
 *.keystore
 keystore.properties

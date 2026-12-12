@@ -20,9 +20,8 @@ def env_value(name: str, default: str | None = None) -> str | None:
 
 
 def data_root() -> Path:
-    base = env_path("XDG_DATA_HOME", Path.home() / ".local" / "share")
-    assert base is not None
-    root = env_path("RB_DATA_DIR", base / "recollectbeat")
+    default = Path(__file__).resolve().parents[2] / "tmp" / "recollectbeat"
+    root = env_path("RB_DATA_DIR", default)
     assert root is not None
     return root
 
