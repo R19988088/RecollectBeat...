@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="130" height="130" viewBox="0 0 130 130">
 <defs>
-<radialGradient id="tg" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/><stop offset="0.32" stop-color="#FF78BA" stop-opacity="0.72"/><stop offset="0.70" stop-color="#F22B8E" stop-opacity="0.22"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0"/></radialGradient>
+<radialGradient id="tg" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/><stop offset="0.34" stop-color="#FF70B0" stop-opacity="0.68"/><stop offset="0.72" stop-color="#ED2B84" stop-opacity="0.20"/><stop offset="1" stop-color="#ED2B84" stop-opacity="0"/></radialGradient>
 </defs>
 <circle cx="65" cy="65" r="60" fill="url(#tg)"/>
-  <path d="M 65.00 31.00 L 69.50 60.50 L 99.00 65.00 L 69.50 69.50 L 65.00 99.00 L 60.50 69.50 L 31.00 65.00 L 60.50 60.50 Z" fill="#FFFFFF" opacity="0.850" />
+  <path d="M 65.00 33.00 L 69.00 61.00 L 97.00 65.00 L 69.00 69.00 L 65.00 97.00 L 61.00 69.00 L 33.00 65.00 L 61.00 61.00 Z" fill="#FFFFFF" opacity="0.850" />
 </svg>

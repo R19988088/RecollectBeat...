@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
 <defs>
-<linearGradient id="outer_metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.14" stop-color="#DCE4EE"/><stop offset="0.34" stop-color="#8A93A3"/><stop offset="0.50" stop-color="#363B48"/><stop offset="0.68" stop-color="#B9C4D4"/><stop offset="0.88" stop-color="#F2F6FC"/><stop offset="1" stop-color="#6B7382"/></linearGradient>
-<linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE0F0"/><stop offset="0.18" stop-color="#FF78BA"/><stop offset="0.48" stop-color="#F22B8E"/><stop offset="0.72" stop-color="#A60D5A"/><stop offset="1" stop-color="#FF78BA"/></linearGradient>
+<linearGradient id="cap" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFE6F2"/><stop offset="0.48" stop-color="#ED2B84"/><stop offset="1" stop-color="#B81562"/></linearGradient>
 </defs>
-<path d="M 0 36 A 36 36 0 0 1 72 36 L 64 36 A 28 28 0 0 0 8 36 Z" fill="url(#outer_metal)" stroke="#4A0428" stroke-width="1"/><path d="M 3.6 36 A 32.4 32.4 0 0 1 68.4 36 L 65.2 36 A 29.2 29.2 0 0 0 6.8 36 Z" fill="url(#enamel)"/>
+<path d="M 2 36 A 34 34 0 0 1 70 36 L 64 36 A 28 28 0 0 0 8 36 Z" fill="url(#cap)" stroke="#5C0A32" stroke-width="0.8"/><path d="M 3.2 36 A 32.8 32.8 0 0 1 68.8 36" fill="none" stroke="#FFFFFF" stroke-width="1.0" opacity="0.65"/>
 </svg>

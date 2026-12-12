@@ -1,17 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88">
 <defs>
-<linearGradient id="gold_ring" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.18" stop-color="#F5D98E"/><stop offset="0.46" stop-color="#C99B3B"/><stop offset="0.52" stop-color="#8C651D"/><stop offset="0.82" stop-color="#F5D98E"/><stop offset="1" stop-color="#8C651D"/></linearGradient>
-<radialGradient id="ring_glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0.65" stop-color="#FF78BA" stop-opacity="0"/><stop offset="0.86" stop-color="#FFE066" stop-opacity="0.85"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0"/></radialGradient>
+<linearGradient id="gold_ring" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFBF0"/><stop offset="0.48" stop-color="#C7A65E"/><stop offset="1" stop-color="#FF70B0"/></linearGradient>
 </defs>
-  <circle cx="44" cy="44" r="43" fill="url(#ring_glow)"/>
-  <circle cx="44" cy="44" r="38" fill="none" stroke="url(#gold_ring)" stroke-width="3.2" stroke-dasharray="14 7"/>
-  <circle cx="44" cy="44" r="34" fill="none" stroke="#FF78BA" stroke-width="1.4" opacity="0.8"/>
-  <path d="M 82.00 39.00 L 83.20 42.80 L 87.00 44.00 L 83.20 45.20 L 82.00 49.00 L 80.80 45.20 L 77.00 44.00 L 80.80 42.80 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 70.87 67.67 L 72.07 69.67 L 74.07 70.87 L 72.07 72.07 L 70.87 74.07 L 69.67 72.07 L 67.67 70.87 L 69.67 69.67 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 44.00 77.00 L 45.20 80.80 L 49.00 82.00 L 45.20 83.20 L 44.00 87.00 L 42.80 83.20 L 39.00 82.00 L 42.80 80.80 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 17.13 67.67 L 18.33 69.67 L 20.33 70.87 L 18.33 72.07 L 17.13 74.07 L 15.93 72.07 L 13.93 70.87 L 15.93 69.67 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 6.00 39.00 L 7.20 42.80 L 11.00 44.00 L 7.20 45.20 L 6.00 49.00 L 4.80 45.20 L 1.00 44.00 L 4.80 42.80 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 17.13 13.93 L 18.33 15.93 L 20.33 17.13 L 18.33 18.33 L 17.13 20.33 L 15.93 18.33 L 13.93 17.13 L 15.93 15.93 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 44.00 1.00 L 45.20 4.80 L 49.00 6.00 L 45.20 7.20 L 44.00 11.00 L 42.80 7.20 L 39.00 6.00 L 42.80 4.80 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 70.87 13.93 L 72.07 15.93 L 74.07 17.13 L 72.07 18.33 L 70.87 20.33 L 69.67 18.33 L 67.67 17.13 L 69.67 15.93 Z" fill="#FFF9E6" opacity="0.950" />
+  <circle cx="44" cy="44" r="38" fill="none" stroke="url(#gold_ring)" stroke-width="2.4" stroke-dasharray="14 7"/>
+  <circle cx="44" cy="44" r="34.5" fill="none" stroke="#FF70B0" stroke-width="1.0" opacity="0.65"/>
+  <path d="M 82.00 39.60 L 83.10 42.90 L 86.40 44.00 L 83.10 45.10 L 82.00 48.40 L 80.90 45.10 L 77.60 44.00 L 80.90 42.90 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 70.87 68.07 L 71.97 69.77 L 73.67 70.87 L 71.97 71.97 L 70.87 73.67 L 69.77 71.97 L 68.07 70.87 L 69.77 69.77 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 44.00 77.60 L 45.10 80.90 L 48.40 82.00 L 45.10 83.10 L 44.00 86.40 L 42.90 83.10 L 39.60 82.00 L 42.90 80.90 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 17.13 68.07 L 18.23 69.77 L 19.93 70.87 L 18.23 71.97 L 17.13 73.67 L 16.03 71.97 L 14.33 70.87 L 16.03 69.77 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 6.00 39.60 L 7.10 42.90 L 10.40 44.00 L 7.10 45.10 L 6.00 48.40 L 4.90 45.10 L 1.60 44.00 L 4.90 42.90 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 17.13 14.33 L 18.23 16.03 L 19.93 17.13 L 18.23 18.23 L 17.13 19.93 L 16.03 18.23 L 14.33 17.13 L 16.03 16.03 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 44.00 1.60 L 45.10 4.90 L 48.40 6.00 L 45.10 7.10 L 44.00 10.40 L 42.90 7.10 L 39.60 6.00 L 42.90 4.90 Z" fill="#FFFBF0" opacity="0.920" />
+  <path d="M 70.87 14.33 L 71.97 16.03 L 73.67 17.13 L 71.97 18.23 L 70.87 19.93 L 69.77 18.23 L 68.07 17.13 L 69.77 16.03 Z" fill="#FFFBF0" opacity="0.920" />
 </svg>

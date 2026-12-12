@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
 <defs>
-<linearGradient id="neon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1898F0" stop-opacity="0"/><stop offset="0.2" stop-color="#6BD2FF" stop-opacity="0.65"/><stop offset="0.5" stop-color="#FFFFFF"/><stop offset="0.8" stop-color="#6BD2FF" stop-opacity="0.65"/><stop offset="1" stop-color="#1898F0" stop-opacity="0"/></linearGradient>
+<linearGradient id="neon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1894EC" stop-opacity="0"/><stop offset="0.2" stop-color="#62C8FF" stop-opacity="0.65"/><stop offset="0.5" stop-color="#FFFFFF"/><stop offset="0.8" stop-color="#62C8FF" stop-opacity="0.65"/><stop offset="1" stop-color="#1894EC" stop-opacity="0"/></linearGradient>
 </defs>
-<circle cx="24" cy="24" r="21" fill="#0D1124" fill-opacity="0.72" stroke="#EEF5F0" stroke-width="1.6"/><circle cx="24" cy="24" r="18.8" fill="none" stroke="#34C749" stroke-opacity="0.45" stroke-width="1.1"/><path d="M 24 9 L 36 29 L 12 29 Z" fill="#052254" stroke="#6BD2FF" stroke-width="1.2" stroke-linejoin="round" opacity="0.88"/><rect x="3" y="21.6" width="42" height="4.8" fill="url(#neon)"/><rect x="3" y="23.2" width="42" height="1.6" fill="#FFFFFF" opacity="0.9"/>
+<circle cx="24" cy="24" r="21" fill="#0B0F1E" fill-opacity="0.72" stroke="#EEF5F0" stroke-width="1.5"/><circle cx="24" cy="24" r="18.8" fill="none" stroke="#27BA50" stroke-opacity="0.45" stroke-width="1.0"/><path d="M 24 9 L 36 29 L 12 29 Z" fill="#072D61" stroke="#62C8FF" stroke-width="1.1" stroke-linejoin="round" opacity="0.88"/><rect x="3" y="21.8" width="42" height="4.4" fill="url(#neon)"/><rect x="3" y="23.3" width="42" height="1.4" fill="#FFFFFF" opacity="0.9"/>
 </svg>

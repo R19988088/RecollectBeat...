@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="798" height="72" viewBox="0 0 798 72">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F22B8E" stop-opacity="0.62"/><stop offset="0.16" stop-color="#A60D5A" stop-opacity="0.12"/><stop offset="0.42" stop-color="#F22B8E" stop-opacity="0.40"/><stop offset="0.50" stop-color="#FF78BA" stop-opacity="0.55"/><stop offset="0.58" stop-color="#F22B8E" stop-opacity="0.40"/><stop offset="0.84" stop-color="#A60D5A" stop-opacity="0.12"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0.62"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ED2B84" stop-opacity="0.54"/><stop offset="0.16" stop-color="#B81562" stop-opacity="0.10"/><stop offset="0.42" stop-color="#ED2B84" stop-opacity="0.34"/><stop offset="0.50" stop-color="#FF70B0" stop-opacity="0.48"/><stop offset="0.58" stop-color="#ED2B84" stop-opacity="0.34"/><stop offset="0.84" stop-color="#B81562" stop-opacity="0.10"/><stop offset="1" stop-color="#ED2B84" stop-opacity="0.54"/></linearGradient>
 </defs>
 <rect width="798" height="72" fill="url(#bg)"/>
 </svg>

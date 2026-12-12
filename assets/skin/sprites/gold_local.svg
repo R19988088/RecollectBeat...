@@ -1,17 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
 <defs>
-<linearGradient id="outer_metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.18" stop-color="#F5D98E"/><stop offset="0.46" stop-color="#C99B3B"/><stop offset="0.52" stop-color="#8C651D"/><stop offset="0.82" stop-color="#F5D98E"/><stop offset="1" stop-color="#8C651D"/></linearGradient>
-<linearGradient id="ring_enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF8CF"/><stop offset="0.18" stop-color="#FFE066"/><stop offset="0.48" stop-color="#F2AE1C"/><stop offset="0.72" stop-color="#9E6308"/><stop offset="1" stop-color="#FFE066"/></linearGradient>
-<radialGradient id="core_gem" cx="0.36" cy="0.30" r="0.68"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#FFE0F0"/><stop offset="0.42" stop-color="#FF78BA"/><stop offset="0.72" stop-color="#F22B8E"/><stop offset="0.93" stop-color="#A60D5A"/><stop offset="1" stop-color="#4A0428"/></radialGradient>
-<linearGradient id="top_gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.90"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+<linearGradient id="ring_g" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFF8D6"/><stop offset="0.48" stop-color="#E8A620"/><stop offset="1" stop-color="#9E690C"/></linearGradient>
+<linearGradient id="rim_g" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/><stop offset="0.38" stop-color="#FF70B0" stop-opacity="0.40"/><stop offset="0.72" stop-color="#FF70B0" stop-opacity="0.12"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.56"/></linearGradient>
+<linearGradient id="core_g" x1="0.18" y1="0.08" x2="0.82" y2="0.94"><stop offset="0" stop-color="#FF70B0"/><stop offset="0.52" stop-color="#ED2B84"/><stop offset="1" stop-color="#5C0A32"/></linearGradient>
+<radialGradient id="inner_g" cx="0.36" cy="0.32" r="0.62"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="0.6" stop-color="#FF70B0" stop-opacity="0.08"/><stop offset="1" stop-color="#5C0A32" stop-opacity="0"/></radialGradient>
 </defs>
-  <circle cx="36" cy="36" r="34.5" fill="url(#outer_metal)" stroke="#47300A" stroke-width="1.2"/>
-  <circle cx="36" cy="36" r="30.8" fill="url(#ring_enamel)"/>
-  <circle cx="36" cy="36" r="26.0" fill="url(#outer_metal)"/>
-  <circle cx="36" cy="36" r="23.5" fill="url(#core_gem)"/>
-  <circle cx="36" cy="36" r="20.8" fill="none" stroke="#FFF8CF" stroke-width="0.9" opacity="0.55"/>
-  <g transform="translate(36.00 36.50) scale(1.020)" opacity="0.92"><path d="M -11 11 C -15 8, -14 -4, -6 -11 C 2 -17, 13 -15, 13 -7 C 13 -1, 5 2, -2 2 C 3 5, 8 11, 13 12 C 10 14, 5 13, 1 9 C -3 5, -5 2, -7 1 L -9 13 C -10 15, -13 14, -11 11 Z" fill="#FFE0F0" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M -4 -10 L -9 12 M -6 -6 C 1 -12, 9 -11, 9 -6 C 9 -2, 2 0, -4 0" fill="none" stroke="#FFFFFF" stroke-width="1.3" stroke-linecap="round" opacity="0.9"/></g>
-  <ellipse cx="36" cy="22.5" rx="14.5" ry="6.8" fill="url(#top_gloss)"/>
-  <ellipse cx="26.5" cy="23" rx="3.4" ry="2.0" transform="rotate(-28 26.5 23)" fill="#FFFFFF" opacity="0.95"/>
-  <path d="M 22 49 A 18 18 0 0 0 50 49" fill="none" stroke="#FFE0F0" stroke-width="1.6" stroke-linecap="round" opacity="0.58"/>
+  <!-- Flat Liquid Glass outer collar -->
+  <circle cx="36" cy="36" r="34.2" fill="url(#ring_g)" stroke="#4F3304" stroke-width="0.9"/>
+  <circle cx="36" cy="36" r="33.2" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.52"/>
+  <circle cx="36" cy="36" r="27.2" fill="#5C0A32" fill-opacity="0.55"/>
+  <circle cx="36" cy="36" r="26.4" fill="none" stroke="#FFFBF0" stroke-width="1.2" opacity="0.82"/>
+  <!-- Translucent glass core -->
+  <circle cx="36" cy="36" r="25.0" fill="url(#core_g)"/>
+  <circle cx="36" cy="36" r="25.0" fill="url(#inner_g)"/>
+  <circle cx="36" cy="36" r="24.1" fill="none" stroke="url(#rim_g)" stroke-width="1.4"/>
+  <g transform="translate(36.00 36.20) scale(0.960)" opacity="0.92"><path d="M -9.5 10.5 C -12.5 7.5, -11.5 -3.5, -4.5 -9.5 C 2.5 -14.5, 11.5 -12.5, 11.5 -5.8 C 11.5 -0.2, 4.5 2.2, -2.0 2.2 C 2.5 5.2, 7.2 10.2, 11.2 11.4 C 8.5 13.0, 4.2 12.0, 0.8 8.4 C -2.5 5.0, -4.4 2.2, -6.2 1.4 L -8.2 12.2" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><path d="M -4.2 -8.6 L -8.2 11.2" fill="none" stroke="#FFFFFF" stroke-width="1.35" stroke-linecap="round" opacity="0.88"/></g>
 </svg>

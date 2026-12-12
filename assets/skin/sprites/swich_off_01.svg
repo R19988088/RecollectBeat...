@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
 <defs>
-<linearGradient id="bevel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.18" stop-color="#F5D98E"/><stop offset="0.46" stop-color="#C99B3B"/><stop offset="0.52" stop-color="#8C651D"/><stop offset="0.82" stop-color="#F5D98E"/><stop offset="1" stop-color="#8C651D"/></linearGradient>
+<linearGradient id="bevel" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFBF0"/><stop offset="0.48" stop-color="#E8D29B"/><stop offset="1" stop-color="#94763B"/></linearGradient>
 </defs>
-  <circle cx="36" cy="36" r="34" fill="none" stroke="url(#bevel)" stroke-width="3.2"/>
-  <path d="M 11.5 11.5 L 60.5 60.5 M 60.5 11.5 L 11.5 60.5" stroke="#47300A" stroke-width="4.2" stroke-linecap="round" opacity="0.6"/>
-  <path d="M 11.5 11.5 L 60.5 60.5 M 60.5 11.5 L 11.5 60.5" stroke="url(#bevel)" stroke-width="2.6" stroke-linecap="round"/>
-  <circle cx="36" cy="36" r="5" fill="#F5D98E" stroke="#47300A" stroke-width="1.2"/>
+  <circle cx="36" cy="36" r="34" fill="none" stroke="url(#bevel)" stroke-width="2.4"/>
+  <path d="M 12 12 L 60 60 M 60 12 L 12 60" stroke="url(#bevel)" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="36" cy="36" r="4.2" fill="#E8D29B" stroke="#94763B" stroke-width="1.0"/>
 </svg>

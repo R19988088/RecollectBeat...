@@ -1,15 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
 <defs>
-<linearGradient id="outer_metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.14" stop-color="#DCE4EE"/><stop offset="0.34" stop-color="#8A93A3"/><stop offset="0.50" stop-color="#363B48"/><stop offset="0.68" stop-color="#B9C4D4"/><stop offset="0.88" stop-color="#F2F6FC"/><stop offset="1" stop-color="#6B7382"/></linearGradient>
-<linearGradient id="ring_enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F5DCFF"/><stop offset="0.18" stop-color="#CE7AFF"/><stop offset="0.48" stop-color="#8E34D6"/><stop offset="0.72" stop-color="#4D1480"/><stop offset="1" stop-color="#CE7AFF"/></linearGradient>
-<radialGradient id="core_gem" cx="0.36" cy="0.30" r="0.68"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#F5DCFF"/><stop offset="0.42" stop-color="#CE7AFF"/><stop offset="0.72" stop-color="#8E34D6"/><stop offset="0.93" stop-color="#4D1480"/><stop offset="1" stop-color="#260745"/></radialGradient>
-<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.82"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+<linearGradient id="ring_g" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#F4E0FF"/><stop offset="0.48" stop-color="#8C3CD6"/><stop offset="1" stop-color="#551C8F"/></linearGradient>
+<linearGradient id="rim_g" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.92"/><stop offset="0.38" stop-color="#C478FF" stop-opacity="0.40"/><stop offset="0.72" stop-color="#C478FF" stop-opacity="0.12"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.56"/></linearGradient>
+<linearGradient id="core_g" x1="0.18" y1="0.08" x2="0.82" y2="0.94"><stop offset="0" stop-color="#C478FF"/><stop offset="0.52" stop-color="#8C3CD6"/><stop offset="1" stop-color="#290C4A"/></linearGradient>
 </defs>
-  <circle cx="36" cy="36" r="34.5" fill="url(#outer_metal)" stroke="#330952" stroke-width="1.2"/>
-  <circle cx="36" cy="36" r="30.5" fill="url(#ring_enamel)"/>
-  <circle cx="36" cy="36" r="25.5" fill="url(#outer_metal)"/>
-  <circle cx="36" cy="36" r="23.2" fill="url(#core_gem)"/>
-  <ellipse cx="36" cy="23" rx="14" ry="6" fill="url(#gloss)"/>
-  <text x="36" y="42" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="16"
-    fill="#FFFFFF" stroke="#330952" stroke-width="3.2" paint-order="stroke" letter-spacing="0.3">OFF</text>
+  <circle cx="36" cy="36" r="34.2" fill="url(#ring_g)" stroke="#290C4A" stroke-width="0.9"/>
+  <circle cx="36" cy="36" r="33.2" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.52"/>
+  <circle cx="36" cy="36" r="27.0" fill="#290C4A" fill-opacity="0.45"/>
+  <circle cx="36" cy="36" r="24.8" fill="url(#core_g)"/>
+  <circle cx="36" cy="36" r="23.9" fill="none" stroke="url(#rim_g)" stroke-width="1.4"/>
+  <text x="36" y="42.2" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="15.5"
+    fill="#FFFFFF" stroke="#290C4A" stroke-width="1.8" stroke-linejoin="round" paint-order="stroke" letter-spacing="0.4">OFF</text>
 </svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="798" height="140" viewBox="0 0 798 140">
 <defs>
-<linearGradient id="dmg_y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F22B8E" stop-opacity="0"/><stop offset="0.55" stop-color="#A60D5A" stop-opacity="0.28"/><stop offset="0.88" stop-color="#F22B8E" stop-opacity="0.72"/><stop offset="1" stop-color="#FF78BA" stop-opacity="0.95"/></linearGradient><linearGradient id="dmg_x" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.15"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.15"/></linearGradient><mask id="dmg_m"><rect width="798" height="140" fill="url(#dmg_x)"/></mask>
+<linearGradient id="dmg_y" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ED2B84" stop-opacity="0"/><stop offset="0.58" stop-color="#B81562" stop-opacity="0.26"/><stop offset="0.90" stop-color="#ED2B84" stop-opacity="0.68"/><stop offset="1" stop-color="#FF70B0" stop-opacity="0.92"/></linearGradient><linearGradient id="dmg_x" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.15"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.15"/></linearGradient><mask id="dmg_m"><rect width="798" height="140" fill="url(#dmg_x)"/></mask>
 </defs>
 <rect width="798" height="140" fill="url(#dmg_y)" mask="url(#dmg_m)"/>
 </svg>

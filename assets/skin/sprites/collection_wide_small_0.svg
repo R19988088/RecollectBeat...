@@ -1,12 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="196" height="70" viewBox="0 0 196 70">
 <defs>
-<radialGradient id="gl_gold"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.4" stop-color="#FFE066" stop-opacity="0.8"/><stop offset="1" stop-color="#F2AE1C" stop-opacity="0"/></radialGradient><radialGradient id="gl_rose"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.4" stop-color="#FF78BA" stop-opacity="0.8"/><stop offset="1" stop-color="#F22B8E" stop-opacity="0"/></radialGradient>
+<radialGradient id="gl_gold"><stop offset="0" stop-color="#FFFBF0"/><stop offset="0.45" stop-color="#FFD65C" stop-opacity="0.72"/><stop offset="1" stop-color="#E8A620" stop-opacity="0"/></radialGradient><radialGradient id="gl_rose"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.45" stop-color="#FF70B0" stop-opacity="0.72"/><stop offset="1" stop-color="#ED2B84" stop-opacity="0"/></radialGradient>
 </defs>
-  <rect x="3" y="3" width="190" height="64" rx="32" fill="none" stroke="#A60D5A" stroke-width="1.8" opacity="0.7"/>
-  <rect x="4" y="4" width="188" height="62" rx="31" fill="none" stroke="#FFE066" stroke-width="2.6" stroke-dasharray="16 12" stroke-dashoffset="0"/>
-  <rect x="4" y="4" width="188" height="62" rx="31" fill="none" stroke="#FFFFFF" stroke-width="1.4" stroke-dasharray="6 36" stroke-dashoffset="0"/>
-  <ellipse cx="35.3" cy="6" rx="36" ry="12" fill="url(#gl_gold)"/>
-  <ellipse cx="160.7" cy="64" rx="36" ry="12" fill="url(#gl_rose)"/>
-  <path d="M 35.28 0.50 L 36.68 4.60 L 40.78 6.00 L 36.68 7.40 L 35.28 11.50 L 33.88 7.40 L 29.78 6.00 L 33.88 4.60 Z" fill="#FFF9E6" opacity="0.950" />
-  <path d="M 160.72 59.00 L 162.02 62.70 L 165.72 64.00 L 162.02 65.30 L 160.72 69.00 L 159.42 65.30 L 155.72 64.00 L 159.42 62.70 Z" fill="#FFFFFF" opacity="0.900" />
+  <rect x="4" y="4" width="188" height="62" rx="31" fill="none" stroke="#FFD65C" stroke-width="2.0" stroke-dasharray="16 12" stroke-dashoffset="0"/>
+  <rect x="4" y="4" width="188" height="62" rx="31" fill="none" stroke="#FFFFFF" stroke-width="1.1" stroke-dasharray="6 36" stroke-dashoffset="0"/>
+  <ellipse cx="35.3" cy="6" rx="30" ry="10" fill="url(#gl_gold)"/>
+  <ellipse cx="160.7" cy="64" rx="30" ry="10" fill="url(#gl_rose)"/>
+  <path d="M 35.28 1.20 L 36.48 4.80 L 40.08 6.00 L 36.48 7.20 L 35.28 10.80 L 34.08 7.20 L 30.48 6.00 L 34.08 4.80 Z" fill="#FFFBF0" opacity="0.950" />
+  <path d="M 160.72 59.50 L 161.92 62.80 L 165.22 64.00 L 161.92 65.20 L 160.72 68.50 L 159.52 65.20 L 156.22 64.00 L 159.52 62.80 Z" fill="#FFFFFF" opacity="0.900" />
 </svg>
