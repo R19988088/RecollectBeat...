@@ -348,6 +348,10 @@ fun installHitSfx(context: Context, hitSound: String = ""): String {
         paths += out.absolutePath
     }
     if (keys.isEmpty()) return """{"ok":false,"error":"no hit sfx assets"}"""
+    // One-shot hit sounds play through SoundPool (see HitSfxPlayer); the native bank
+    // still receives the same files for the long-note loops and as the fallback.
+    HitSfxPlayer.loadSounds(keys.toTypedArray(), paths.toTypedArray())
+    RbPlayer.nativeSetHitSfxPlayer(HitSfxPlayer)
     return RbPlayer.nativeInstallHitSfx(keys.toTypedArray(), paths.toTypedArray())
 }
 
@@ -553,6 +557,59 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
             "countdown" to "sfx/game/countdown.wav",
             "result_in" to "sfx/game/result_in.wav",
         )
+    }
+}
+
+/**
+ * One-shot hit sounds through SoundPool, the low-latency short-sound path.
+ *
+ * Mixer voices are queued at the song stream's write head and wait out its whole output
+ * buffer — on devices stuck on AAudio's legacy path that queue alone is a tenth of a
+ * second or more, which reads as the tap sound lagging the finger. SoundPool streams are
+ * tuned for exactly these sub-second samples, so the judgement sound lands with the tap.
+ * The native session calls [playHit] from the render thread (JNI upcall) and falls back
+ * to the mixer bank when this returns false (not loaded yet, or muted by gain). Keyed
+ * long-note loops stay in the mixer: their attack (`long_on`) is a one-shot here, the
+ * loop tail's start latency is inaudible.
+ */
+object HitSfxPlayer {
+    private var pool: SoundPool? = null
+    private val ids = HashMap<String, Int>()
+
+    private fun pool(): SoundPool = pool ?: SoundPool.Builder()
+        .setMaxStreams(24)
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build(),
+        )
+        .build()
+        .also { pool = it }
+
+    /** Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call
+     *  this while the song is still loading — early plays fall back to the mixer. */
+    @Synchronized
+    fun loadSounds(keys: Array<String>, paths: Array<String>) {
+        val soundPool = pool()
+        keys.indices.forEach { index ->
+            val id = soundPool.load(paths[index], 1)
+            ids[keys[index]]?.let { old ->
+                soundPool.stop(old)
+                soundPool.unload(old)
+            }
+            ids[keys[index]] = id
+        }
+    }
+
+    /** JNI entry from the Rust render thread. Returns true when the tap sounded. */
+    @Synchronized
+    fun playHit(key: String, gain: Float): Boolean {
+        val g = gain.coerceIn(0f, 1f)
+        if (g <= 0f) return false
+        val id = ids[key] ?: return false
+        val priority = if (key == "rival") 0 else 1
+        return (pool ?: return false).play(id, g, g, priority, 0, 1f) != 0
     }
 }
 

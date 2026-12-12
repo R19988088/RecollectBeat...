@@ -5,6 +5,13 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 格式约定：每个版本一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号里写与 tag 同名的版本号，CI 按 tag 名精确匹配提取。
 
+## [Unreleased]
+
+### 修复
+
+- 打击音效延迟：判定打击音改走 SoundPool 低延迟通道（此前排在曲目音频缓冲尾部，在走
+ legacy 路径的设备上可迟到上百毫秒）；长音循环仍经混音器，加载未完成时回落混音器
+
 ## [v1.3.0] - 2026-12-13
 
 ### 视觉重制与设置、音频整理

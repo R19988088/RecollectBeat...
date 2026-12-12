@@ -10,10 +10,25 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 use jni::objects::{JObject, JObjectArray, JString};
+use jni::refs::Global;
 use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
+use jni::JValue;
 use jni::{EnvUnowned, Outcome};
 use ndk::native_window::NativeWindow;
 use ndk_sys::{AMotionEvent_fromJava, ANativeWindow_fromSurface};
+
+/// JVM handle captured at `nativeInit`, for render-thread upcalls into the
+/// SoundPool hit-sound player.
+static JAVA_VM: std::sync::OnceLock<jni::vm::JavaVM> = std::sync::OnceLock::new();
+
+/// The registered `HitSfxPlayer` object (Kotlin singleton), or none before install.
+static HIT_SFX_PLAYER: std::sync::Mutex<Option<Global<JObject<'static>>>> =
+    std::sync::Mutex::new(None);
+
+/// Upcall failures are expected to be impossible after registration; log the first
+/// one only so a broken player cannot spam the log on every hit.
+static HIT_POOL_UPCALL_FAILED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 use crate::input::ffi::decode_motion_event;
 use crate::shell::{self, Command};
@@ -161,6 +176,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInit<'local>(
                     context.as_raw().cast(),
                 )
             };
+            let _ = JAVA_VM.set(vm);
             Ok::<_, jni::errors::Error>(())
         })
         .into_outcome();
@@ -373,6 +389,62 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInstallHitSfx<'lo
         Outcome::Panic(_) => std::process::abort(),
     };
     json_string(&mut env, &reply)
+}
+
+/// Registers the Kotlin `HitSfxPlayer` singleton the render thread calls back into
+/// for one-shot judgement sounds (SoundPool low-latency path; see `play_hit_via_pool`).
+#[unsafe(no_mangle)]
+extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'local>(
+    mut env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    player: JObject<'local>,
+) {
+    let outcome = env
+        .with_env(|env| env.new_global_ref(player))
+        .into_outcome();
+    match outcome {
+        Outcome::Ok(global) => {
+            if let Ok(mut slot) = HIT_SFX_PLAYER.lock() {
+                *slot = Some(global);
+            }
+        }
+        Outcome::Err(error) => log::error!("hit sfx player registration failed: {error}"),
+        Outcome::Panic(_) => std::process::abort(),
+    }
+}
+
+/// Plays one tap sound through the registered SoundPool player. Returns false when
+/// no player is registered, the slot is not loaded yet, or the upcall failed — the
+/// caller then falls back to the mixer bank so a hit never goes silent.
+pub fn play_hit_via_pool(key: &str, gain: f32) -> bool {
+    let Some(vm) = JAVA_VM.get() else {
+        return false;
+    };
+    let Ok(slot) = HIT_SFX_PLAYER.lock() else {
+        return false;
+    };
+    let Some(player) = slot.as_ref() else {
+        return false;
+    };
+    let result = vm.attach_current_thread(|env| -> Result<bool, jni::errors::Error> {
+        let key_string = env.new_string(key)?;
+        let value = env.call_method(
+            player.as_ref(),
+            jni::jni_str!("playHit"),
+            jni::jni_sig!("(Ljava/lang/String;F)Z"),
+            &[JValue::Object(&key_string), JValue::Float(gain)],
+        )?;
+        value.z()
+    });
+    match result {
+        Ok(sounded) => sounded,
+        Err(error) => {
+            if !HIT_POOL_UPCALL_FAILED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                log::warn!("hit sfx SoundPool upcall failed ({error}); mixing taps instead");
+            }
+            false
+        }
+    }
 }
 
 /// Judgement sound volumes in percent (0-100). `hit` drives the graded tap sounds,

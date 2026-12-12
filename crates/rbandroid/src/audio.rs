@@ -21,6 +21,8 @@ pub struct Sink {
     sfx_bank: Arc<SfxBank>,
     /// `frames_submitted` of the last anchor handed to the clock.
     seen_stream_frames: Cell<Option<u64>>,
+    /// Whether the first measured output latency has been logged yet.
+    latency_logged: Cell<bool>,
 }
 
 impl Sink {
@@ -43,6 +45,7 @@ impl Sink {
             lead_s,
             sfx_bank,
             seen_stream_frames: Cell::new(None),
+            latency_logged: Cell::new(false),
         })
     }
 
@@ -72,6 +75,13 @@ impl AudioSink for Sink {
         let Some(pcm) = bank.get(key).cloned() else {
             return false;
         };
+        // One-shots go through SoundPool when registered: a mixer voice would queue
+        // behind the song stream's whole output buffer (the tap lags on devices
+        // whose AAudio path stays on the legacy, deep-buffer route). The mixer is
+        // the fallback for slots SoundPool has not loaded yet.
+        if crate::jni_bridge::play_hit_via_pool(key, gain) {
+            return true;
+        }
         self.mixer.trigger_gain(pcm, gain);
         true
     }
@@ -115,6 +125,13 @@ impl AudioSink for Sink {
             return None;
         }
         self.seen_stream_frames.set(Some(anchor.frames_submitted));
+        if !self.latency_logged.get() {
+            self.latency_logged.set(true);
+            if let Some(frames) = self.output.latency_frames() {
+                let ms = u128::from(frames) * 1000 / u128::from(anchor.rate.max(1));
+                info!("audio output latency {frames} frames (~{ms} ms)");
+            }
+        }
         Some(self.mixer_anchor(&anchor))
     }
 

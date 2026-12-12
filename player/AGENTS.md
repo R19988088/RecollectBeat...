@@ -68,6 +68,7 @@ minSdk 31 下 AGP 只打 v2 签名（没有 v1、v3、v4），`jarsigner` 看到
 | `nativeState: String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
 | `nativeTouch(event: MotionEvent)` | 整个事件传入；Rust 用 `AMotionEvent_fromJava` 读 action/指针/坐标/`eventTimeNanos` |
 | `nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String` | 装皮肤 atlas；PNG 必须 8bit RGBA（否则拒绝，保留几何回退）。应用到当前与未来所有 presenter（surface 重建不丢）。返回 `{"ok":true,width,height}` 或错误 |
+| `nativeSetHitSfxPlayer(player)` | 注册 Kotlin `HitSfxPlayer` 单例：渲染线程判定出声时回调其 `playHit(key, gain)` 走 SoundPool 低延迟通道（混音器队列要等整段曲目输出缓冲）；未注册/未加载/失败回落混音器，长音循环仍在混音器 |
 | `nativeSetJudgeAreaOverlay(enabled)` | 判定区域显示开关（默认关）：本地半场每条车道在判定线上、TOP 音符在每个判定环上（BASIC/MEDIUM 两个外环，其余难度三环）各以金色小角标、长条（每条车道、每个判定环）以白色小角标、滑动横条（装载器重映射出的五种形态）以青色小角标画出判定矩形（`Scene::judge_zones`/`judge_outlines`，同一判定函数），按判定倍率缩放。程序化场地线条（车道分隔线、外框、入场线）恒在，不归这个开关 |
 | `nativeSetBigbangShake(enabled)` | 画面震动开关（原版自定义页 4 的「ビッグバンオブジェクト演出」）：本地击中 bigbang（slide）对象时 HUD 横向摆动一次；只改渲染，重载谱面与 surface 重建后保留 |
 
@@ -133,8 +134,11 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
 - **音效**（`SfxPlayer`）：SoundPool 播 Kenney UI 音（`assets/sfx/ui/`）与合成提示音
  （`assets/sfx/game/`，`synth.py` 确定性合成：hit_just/great/good、long_hold、countdown、
  result_in、decide）。aapt 会压缩 ogg，SoundPool 不能 openFd 直读——首次解压到 cacheDir 再 load。
- **判定打击音**走 Rust 混音器（`installHitSfx` → `nativeInstallHitSfx` 装音库，`nativeSetHitSfxConfig`
- 设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
+ **判定打击音**：one-shot（分级音/对手音/正解音/`long_on`/`long_end`）经渲染线程 JNI 回调
+ Kotlin `HitSfxPlayer` 走 SoundPool 低延迟通道（混音器声部要排在曲目输出缓冲尾部，legacy
+ AAudio 路径上可迟到上百毫秒）；`long_loop` 仍走 Rust 混音器、未加载或回调失败回落混音器
+ （`installHitSfx` → `nativeInstallHitSfx` 装音库 + `HitSfxPlayer.loadSounds` 装 SoundPool，
+ `nativeSetHitSfxConfig` 设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
  开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
  「显示对手半场」影响：取音色家族的 `rival`，没有则回退同等级音，音量为本地的 0.6 倍（沿用 viewer，），
  不叠正解音、不开长条音。混音器声部表（64）满时淘汰最老的一次性声部，新触发的打击音不会被丢弃。

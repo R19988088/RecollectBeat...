@@ -54,6 +54,10 @@ object RbPlayer {
      */
     external fun nativeInstallHitSfx(keys: Array<String>, paths: Array<String>): String
 
+    /** Registers the SoundPool hit-sound player the render thread calls back into
+     *  (`playHit(key, gain)`) for low-latency one-shot judgement sounds. */
+    external fun nativeSetHitSfxPlayer(player: HitSfxPlayer)
+
     /** Judgement sound levels in percent (0-100); zero mutes the graded hit or 正解音 layer. */
     external fun nativeSetHitSfxConfig(hitVolume: Int, correctVolume: Int)
 
