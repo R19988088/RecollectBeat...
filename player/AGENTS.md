@@ -172,6 +172,9 @@ adb logcat -s RecollectBeat       # 看到 "presenter ready: Vulkan / … on WxH
 - 固定用一个 adb（本机 Guix 的 36 与 SDK platform-tools 的 41 会互相杀 server）。`env.sh` 把 SDK
   platform-tools 加进了 PATH：含 adb 的命令行里**不要 source env.sh**（Gradle 内部用它编 Rust 无影响）。
 - Waydroid 桌面模式的任务栏会盖住窗口底部，不是应用的 insets 问题。
+- 进游玩截图的验证局是真实游玩：挂到结算会按成绩提交，给该谱面记下 0 分（2026-12-12 在 HARD 上
+  留过一条 C，应用私有目录走 adb 改不了）。先开 AUTOPLAY，或在曲终前 `am force-stop`；截图脚本
+  点 PLAY 后要有保底强停，不要把应用留在游玩中。
 - `waydroid shell` / `logcat` 需要 root，不用；走 adb。
 
 ## Waydroid 上的测试曲
