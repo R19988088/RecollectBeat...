@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep Nocturne radial sky -->
+    <path android:pathData="M0,0 h108 v108 h-108 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="50"
+                android:gradientRadius="68">
+                <item android:offset="0.0" android:color="#232D5E" />
+                <item android:offset="0.55" android:color="#151B38" />
+                <item android:offset="1.0" android:color="#0D1124" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle astrolabe celestial rings -->
+    <path
+        android:pathData="M54,18 A36,36 0 1,1 53.99,18 Z"
+        android:strokeWidth="0.7"
+        android:strokeColor="#38C99B3B" />
+    <path
+        android:pathData="M54,26 A28,28 0 1,1 53.99,26 Z"
+        android:strokeWidth="0.6"
+        android:strokeColor="#28F5D98E" />
+
+    <!-- Soft starry glints inside safe zone -->
+    <path
+        android:fillColor="#99FFF9E6"
+        android:pathData="M29,34 L30.2,37.8 L34,39 L30.2,40.2 L29,44 L27.8,40.2 L24,39 L27.8,37.8 Z" />
+    <path
+        android:fillColor="#88DCF7FF"
+        android:pathData="M79,65 L79.9,68.1 L83,69 L79.9,69.9 L79,73 L78.1,69.9 L75,69 L78.1,68.1 Z" />
+</vector>
