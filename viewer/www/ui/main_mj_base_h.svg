@@ -1,10 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="218" height="218" viewBox="0 0 218 218">
 <defs>
-  <linearGradient id="plate_h" x1="0" y1="0" x2="0.4" y2="1">
-    <stop offset="0" stop-color="#FFA3A3"/>
-    <stop offset="0.48" stop-color="#DC3538"/>
-    <stop offset="1" stop-color="#7A1016"/>
+  <linearGradient id="plate_h" x1="0" y1="0" x2="0.3" y2="1">
+    <stop offset="0" stop-color="#FF8E8E"/><stop offset="0.52" stop-color="#D93B40"/><stop offset="1" stop-color="#85191F"/>
   </linearGradient>
 </defs>
-<rect x="1" y="1" width="216" height="216" rx="8" fill="url(#plate_h)" stroke="#4D080C" stroke-width="2"/><rect x="4" y="4" width="210" height="58" rx="6" fill="#FFFFFF" opacity="0.20"/><rect x="4" y="4" width="210" height="210" rx="6" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.38"/>
+<rect x="1" y="1" width="216" height="216" rx="8" fill="url(#plate_h)" stroke="#540E12" stroke-width="1.2"/><rect x="3" y="3" width="212" height="212" rx="6.5" fill="none" stroke="#FFFFFF" stroke-width="0.9" opacity="0.45"/>
 </svg>

@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="230" height="94" viewBox="0 0 230 94">
 <defs>
   <linearGradient id="en" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#F4FFE0"/><stop offset="0.35" stop-color="#82F26B"/>
-    <stop offset="0.52" stop-color="#FFFFFF"/><stop offset="0.62" stop-color="#147824"/>
-    <stop offset="1" stop-color="#82F26B"/>
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.35" stop-color="#ECFFE0"/><stop offset="1" stop-color="#27BA50"/>
   </linearGradient>
 </defs>
   <g font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold">
-    <text x="10" y="78" font-size="84" font-style="italic" fill="url(#en)" stroke="#0D3816" stroke-width="4.5" stroke-linejoin="round" paint-order="stroke">C</text>
-    <text x="68" y="76" font-size="48" letter-spacing="-1.5" fill="url(#en)" stroke="#0D3816" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">LEAR</text>
+    <text x="10" y="78" font-size="84" font-style="italic" fill="url(#en)" stroke="#124220" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke">C</text>
+    <text x="68" y="76" font-size="48" letter-spacing="-1.5" fill="url(#en)" stroke="#124220" stroke-width="2.0" stroke-linejoin="round" paint-order="stroke">LEAR</text>
   </g>
 </svg>

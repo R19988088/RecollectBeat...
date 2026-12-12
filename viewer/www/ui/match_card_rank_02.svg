@@ -1,11 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="38" height="20" viewBox="0 0 38 20">
 <defs>
   <linearGradient id="rk" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.22" stop-color="#E8FFE6"/>
-    <stop offset="0.48" stop-color="#7CE075"/><stop offset="0.72" stop-color="#1A6B29"/>
-    <stop offset="1" stop-color="#7CE075"/>
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.30" stop-color="#E8FFE6"/><stop offset="1" stop-color="#3EBE5C"/>
   </linearGradient>
 </defs>
-  <text x="19" y="15" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-style="italic"
-    font-size="16" fill="url(#rk)" stroke="#2E2012" stroke-width="2.4" stroke-linejoin="round" paint-order="stroke">A</text>
+<text x="19" y="15" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-style="italic" font-size="16" fill="url(#rk)" stroke="#135222" stroke-width="1.4" stroke-linejoin="round" paint-order="stroke">A</text>
 </svg>

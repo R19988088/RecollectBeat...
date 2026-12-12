@@ -1,74 +1,58 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="322" height="152" viewBox="0 0 322 152">
 <defs>
-  <linearGradient id="cb_m_parchment" x1="0" y1="0" x2="0.15" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.38" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#EFE2BE"/>
+  <linearGradient id="cb_m_paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="0.35" stop-color="#FBF8F1"/>
+    <stop offset="1" stop-color="#F4EFE3"/>
   </linearGradient>
-  <linearGradient id="cb_m_parchment_card" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.55" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#E3D1A0"/>
+  <linearGradient id="cb_m_paper_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="1" stop-color="#FBF8F1"/>
   </linearGradient>
-  <linearGradient id="cb_m_gold_rim" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.28" stop-color="#F5D98E"/>
-    <stop offset="0.56" stop-color="#8C651D"/>
-    <stop offset="0.82" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="cb_m_gold_hair" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E8D29B"/>
+    <stop offset="0.45" stop-color="#C7A65E"/>
+    <stop offset="1" stop-color="#94763B"/>
   </linearGradient>
-  <linearGradient id="cb_m_gold_metal" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.24" stop-color="#F5D98E"/>
-    <stop offset="0.49" stop-color="#C99B3B"/>
-    <stop offset="0.52" stop-color="#8C651D"/>
-    <stop offset="0.84" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="cb_m_gold_smooth" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFBF0"/>
+    <stop offset="0.45" stop-color="#E8D29B"/>
+    <stop offset="1" stop-color="#C7A65E"/>
   </linearGradient>
-<radialGradient id="cb_m_gem" cx="0.36" cy="0.28" r="0.72"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#FFE08A"/><stop offset="0.58" stop-color="#E38D1C"/><stop offset="0.92" stop-color="#7D4204"/><stop offset="1" stop-color="#542A02"/></radialGradient><linearGradient id="cb_m_bezel" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.35" stop-color="#C99B3B"/><stop offset="0.7" stop-color="#8C651D"/><stop offset="1" stop-color="#C99B3B"/></linearGradient><linearGradient id="cb_m_gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.88"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+<linearGradient id="cb_m_body" x1="0.18" y1="0.06" x2="0.82" y2="0.96"><stop offset="0" stop-color="#FFD375"/><stop offset="0.52" stop-color="#DE8A1F"/><stop offset="1" stop-color="#8C4E0B"/></linearGradient><radialGradient id="cb_m_inner" cx="0.35" cy="0.30" r="0.65"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.36"/><stop offset="0.55" stop-color="#FFD375" stop-opacity="0.12"/><stop offset="1" stop-color="#8C4E0B" stop-opacity="0"/></radialGradient><linearGradient id="cb_m_rim" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.90"/><stop offset="0.40" stop-color="#FFD375" stop-opacity="0.35"/><stop offset="0.72" stop-color="#FFD375" stop-opacity="0.10"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.52"/></linearGradient><linearGradient id="cb_m_gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D29B"/><stop offset="0.55" stop-color="#C7A65E"/><stop offset="1" stop-color="#94763B"/></linearGradient>
   <linearGradient id="cb_m_jacket" x1="0" y1="0" x2="0.4" y2="1">
-    <stop offset="0" stop-color="#FFE08A"/>
-    <stop offset="0.45" stop-color="#E38D1C"/>
-    <stop offset="1" stop-color="#7D4204"/>
+    <stop offset="0" stop-color="#FFD375"/><stop offset="0.52" stop-color="#DE8A1F"/><stop offset="1" stop-color="#8C4E0B"/>
   </linearGradient>
-  <linearGradient id="cb_m_sheen" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.34"/>
-    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+  <linearGradient id="cb_m_rim" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+    <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.68"/>
+    <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0.12"/>
+    <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.32"/>
   </linearGradient>
 </defs>
-  <!-- Parchment card body -->
-  <rect x="4" y="4" width="314" height="144" rx="10" fill="url(#cb_m_parchment_card)" stroke="#8C651D" stroke-width="1.8"/>
-  <rect x="7.5" y="7.5" width="307" height="137" rx="7.5" fill="none" stroke="url(#cb_m_gold_rim)" stroke-width="0.9" opacity="0.85"/>
+  <rect x="4" y="4" width="314" height="144" rx="10" fill="url(#cb_m_paper_card)" stroke="#C7A65E" stroke-width="1.15"/>
+  <rect x="5" y="5" width="312" height="142" rx="9" fill="none" stroke="#FFFFFF" stroke-width="0.8" opacity="0.82"/>
 
-  <!-- Left difficulty-tinted jacket plate (x=17..140, y=16..139) -->
-  <rect x="17" y="16" width="123" height="123" rx="6" fill="url(#cb_m_jacket)" stroke="#542A02" stroke-width="1.6"/>
-  <rect x="18" y="17" width="121" height="32" rx="5" fill="url(#cb_m_sheen)"/>
-  <circle cx="96" cy="96" r="24" fill="none" stroke="#FFFFFF" stroke-width="2.6" opacity="0.18"/>
-  <circle cx="96" cy="96" r="14" fill="none" stroke="#FFFFFF" stroke-width="1.4" opacity="0.14"/>
+  <!-- Left Liquid Glass jacket plate (x=17..140, y=16..139) -->
+  <rect x="17" y="16" width="123" height="123" rx="6" fill="url(#cb_m_jacket)" stroke="#5C3105" stroke-width="1.0"/>
+  <rect x="18" y="17" width="121" height="121" rx="5" fill="none" stroke="url(#cb_m_rim)" stroke-width="1.1"/>
 
-  <!-- Tonal nested info slots (aligning with SelectScreen 0.444/0.158 & 0.362) -->
-  <text x="145" y="20" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="9" font-weight="bold" font-style="italic" fill="#6B5335">MUSIC</text>
-  <rect x="143" y="24" width="150" height="19" rx="4.5" fill="#FDF9EE" stroke="#C99B3B" stroke-width="1.0"/>
+  <!-- Debossed flat slots (aligned to SelectScreen 0.444 / 0.158 & 0.362) -->
+  <text x="145" y="20" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="8.5" font-weight="bold" letter-spacing="0.4" fill="#786A54">MUSIC</text>
+  <rect x="143" y="24" width="150" height="19" rx="4.5" fill="#FFFDF9" stroke="#DDD3BC" stroke-width="0.85"/>
 
-  <text x="145" y="51" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="9" font-weight="bold" font-style="italic" fill="#6B5335">ARTIST</text>
-  <rect x="143" y="55" width="150" height="19" rx="4.5" fill="#FDF9EE" stroke="#C99B3B" stroke-width="1.0"/>
+  <text x="145" y="51" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="8.5" font-weight="bold" letter-spacing="0.4" fill="#786A54">ARTIST</text>
+  <rect x="143" y="55" width="150" height="19" rx="4.5" fill="#FFFDF9" stroke="#DDD3BC" stroke-width="0.85"/>
 
-  <!-- Bottom difficulty label & level pill -->
-  <text x="145" y="117" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="8.5" font-weight="bold" font-style="italic" fill="#6B5335">DIFFICULTY</text>
-  <line x1="143" y1="121" x2="233" y2="121" stroke="#C99B3B" stroke-width="1.0"/>
-  <text x="145" y="137" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="14.5" font-weight="bold" fill="#A85D05">MEDIUM</text>
-  <rect x="237" y="86" width="56" height="53" rx="8" fill="#FDF9EE" fill-opacity="0.82" stroke="#C99B3B" stroke-width="1.0"/>
+  <text x="145" y="117" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="8" font-weight="bold" letter-spacing="0.4" fill="#786A54">DIFFICULTY</text>
+  <line x1="143" y1="121" x2="232" y2="121" stroke="#DDD3BC" stroke-width="0.85"/>
+  <text x="145" y="137" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-size="14" font-weight="bold" fill="#A85E0A">MEDIUM</text>
+  <rect x="237" y="86" width="56" height="53" rx="7" fill="#FFFDF9" fill-opacity="0.78" stroke="#DDD3BC" stroke-width="0.85"/>
 
-  <!-- Corner filigree & top-left inlaid gem clasp -->
-  <g transform="translate(316.00 6.00) scale(-0.850 0.850)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
-  <g transform="translate(6.00 146.00) scale(0.850 -0.850)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
-  <g transform="translate(316.00 146.00) scale(-0.850 -0.850)"><path d="M 1 1 C 10 0.5, 19 3.5, 23 11 C 25.5 15.8, 21.8 21, 16.8 19.6 C 13.4 18.6, 12.6 14.5, 15.2 12.6 C 17.4 11.1, 20 12.2, 20 14.4 C 18.4 13.5, 16.5 14.2, 16.8 16 C 17.2 18, 20.5 17.6, 21 14 C 21.8 8.2, 14.2 3.4, 3.2 2.8 Z" fill="#8C651D" stroke="none"/><path d="M 2 2 C 11 1.5, 19 4.5, 22.2 11.2" fill="none" stroke="#F5D98E" stroke-width="0.9" stroke-linecap="round" opacity="0.85"/><path d="M 23.5 9 C 29 9.8, 34 7.8, 37.5 4.2" fill="none" stroke="#8C651D" stroke-width="1.2" stroke-linecap="round"/><path d="M 7.5 14.5 C 8.5 21.5, 6.2 27.5, 3.2 31.5" fill="none" stroke="#8C651D" stroke-width="1.1" stroke-linecap="round" opacity="0.88"/><circle cx="2.5" cy="2.5" r="2.1" fill="#F5D98E" stroke="#8C651D" stroke-width="0.8"/><circle cx="38" cy="4" r="1.1" fill="#F5D98E"/></g>
-  <path d="M 16 14 C 28 6, 42 5, 52 8" fill="none" stroke="#8C651D" stroke-width="1.4" stroke-linecap="round"/>
-  <path d="M 14 16 C 6 28, 5 42, 8 52" fill="none" stroke="#8C651D" stroke-width="1.4" stroke-linecap="round"/>
-  <circle cx="15.00" cy="14.00" r="9.20" fill="url(#cb_m_bezel)" stroke="#47300A" stroke-width="0.80"/>
-<circle cx="15.00" cy="14.00" r="7.73" fill="url(#cb_m_gem)" stroke="#542A02" stroke-width="0.70"/>
-<circle cx="15.00" cy="14.00" r="6.65" fill="none" stroke="#FFE08A" stroke-width="0.70" opacity="0.48"/>
-<ellipse cx="15.00" cy="10.60" rx="4.64" ry="2.32" fill="url(#cb_m_gloss)"/>
-<ellipse cx="12.53" cy="11.06" rx="1.24" ry="0.77" transform="rotate(-28 12.53 11.06)" fill="#FFFFFF" opacity="0.92"/>
-<path d="M 10.67 18.02 A 5.56 5.56 0 0 0 19.33 18.02" fill="none" stroke="#FFE08A" stroke-width="1.00" stroke-linecap="round" opacity="0.55"/>
+  <g transform="translate(316.00 6.00) scale(-0.780 0.780)" fill="none" stroke-linecap="round"><path d="M 2 2 C 11 2, 18 5, 20.5 11.5 C 22.2 15.8, 18.8 19.2, 15.2 17.8 C 12.6 16.8, 12.6 13.4, 15 12.4 C 16.6 11.8, 18 12.6, 17.8 14.0" stroke="#C7A65E" stroke-width="1.15"/><path d="M 21 9.5 C 26 10, 31 8, 35 4.5" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><path d="M 7.5 14 C 8 20.5, 6 26, 3.5 30" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><circle cx="2.5" cy="2.5" r="1.4" fill="#E8D29B" stroke="#C7A65E" stroke-width="0.7"/></g>
+  <g transform="translate(6.00 146.00) scale(0.780 -0.780)" fill="none" stroke-linecap="round"><path d="M 2 2 C 11 2, 18 5, 20.5 11.5 C 22.2 15.8, 18.8 19.2, 15.2 17.8 C 12.6 16.8, 12.6 13.4, 15 12.4 C 16.6 11.8, 18 12.6, 17.8 14.0" stroke="#C7A65E" stroke-width="1.15"/><path d="M 21 9.5 C 26 10, 31 8, 35 4.5" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><path d="M 7.5 14 C 8 20.5, 6 26, 3.5 30" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><circle cx="2.5" cy="2.5" r="1.4" fill="#E8D29B" stroke="#C7A65E" stroke-width="0.7"/></g>
+  <g transform="translate(316.00 146.00) scale(-0.780 -0.780)" fill="none" stroke-linecap="round"><path d="M 2 2 C 11 2, 18 5, 20.5 11.5 C 22.2 15.8, 18.8 19.2, 15.2 17.8 C 12.6 16.8, 12.6 13.4, 15 12.4 C 16.6 11.8, 18 12.6, 17.8 14.0" stroke="#C7A65E" stroke-width="1.15"/><path d="M 21 9.5 C 26 10, 31 8, 35 4.5" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><path d="M 7.5 14 C 8 20.5, 6 26, 3.5 30" stroke="#C7A65E" stroke-width="0.95" opacity="0.85"/><circle cx="2.5" cy="2.5" r="1.4" fill="#E8D29B" stroke="#C7A65E" stroke-width="0.7"/></g>
+  <circle cx="14.50" cy="14.00" r="8.20" fill="url(#cb_m_gold)" stroke="#94763B" stroke-width="0.7"/>
+<circle cx="14.50" cy="14.00" r="7.30" fill="url(#cb_m_body)" stroke="#5C3105" stroke-width="0.60"/>
+<circle cx="14.50" cy="14.00" r="7.30" fill="url(#cb_m_inner)"/>
+<circle cx="14.50" cy="14.00" r="6.30" fill="none" stroke="url(#cb_m_rim)" stroke-width="1.00"/>
 </svg>

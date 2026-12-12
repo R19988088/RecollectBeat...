@@ -1,11 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 52 52">
 <defs>
-<radialGradient id="card_dif_base_m_gem" cx="0.36" cy="0.28" r="0.72"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.16" stop-color="#FFE08A"/><stop offset="0.58" stop-color="#E38D1C"/><stop offset="0.92" stop-color="#7D4204"/><stop offset="1" stop-color="#542A02"/></radialGradient><linearGradient id="card_dif_base_m_bezel" x1="0" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="#FFF9E6"/><stop offset="0.35" stop-color="#C99B3B"/><stop offset="0.7" stop-color="#8C651D"/><stop offset="1" stop-color="#C99B3B"/></linearGradient><linearGradient id="card_dif_base_m_gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.88"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.0"/></linearGradient>
+<linearGradient id="card_dif_base_m_body" x1="0.18" y1="0.06" x2="0.82" y2="0.96"><stop offset="0" stop-color="#FFD375"/><stop offset="0.52" stop-color="#DE8A1F"/><stop offset="1" stop-color="#8C4E0B"/></linearGradient><radialGradient id="card_dif_base_m_inner" cx="0.35" cy="0.30" r="0.65"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.36"/><stop offset="0.55" stop-color="#FFD375" stop-opacity="0.12"/><stop offset="1" stop-color="#8C4E0B" stop-opacity="0"/></radialGradient><linearGradient id="card_dif_base_m_rim" x1="0.15" y1="0.05" x2="0.85" y2="0.95"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.90"/><stop offset="0.40" stop-color="#FFD375" stop-opacity="0.35"/><stop offset="0.72" stop-color="#FFD375" stop-opacity="0.10"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.52"/></linearGradient><linearGradient id="card_dif_base_m_gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D29B"/><stop offset="0.55" stop-color="#C7A65E"/><stop offset="1" stop-color="#94763B"/></linearGradient>
 </defs>
-<circle cx="26.00" cy="26.00" r="23.40" fill="url(#card_dif_base_m_bezel)" stroke="#47300A" stroke-width="0.94"/>
-<circle cx="26.00" cy="26.00" r="19.66" fill="url(#card_dif_base_m_gem)" stroke="#542A02" stroke-width="0.82"/>
-<circle cx="26.00" cy="26.00" r="16.90" fill="none" stroke="#FFE08A" stroke-width="0.70" opacity="0.48"/>
-<ellipse cx="26.00" cy="17.35" rx="11.79" ry="5.90" fill="url(#card_dif_base_m_gloss)"/>
-<ellipse cx="19.71" cy="18.53" rx="3.14" ry="1.97" transform="rotate(-28 19.71 18.53)" fill="#FFFFFF" opacity="0.92"/>
-<path d="M 14.99 36.22 A 14.15 14.15 0 0 0 37.01 36.22" fill="none" stroke="#FFE08A" stroke-width="1.40" stroke-linecap="round" opacity="0.55"/>
+<circle cx="26.00" cy="26.00" r="23.40" fill="url(#card_dif_base_m_gold)" stroke="#94763B" stroke-width="0.7"/>
+<circle cx="26.00" cy="26.00" r="20.83" fill="url(#card_dif_base_m_body)" stroke="#5C3105" stroke-width="0.60"/>
+<circle cx="26.00" cy="26.00" r="20.83" fill="url(#card_dif_base_m_inner)"/>
+<circle cx="26.00" cy="26.00" r="19.83" fill="none" stroke="url(#card_dif_base_m_rim)" stroke-width="1.29"/>
 </svg>

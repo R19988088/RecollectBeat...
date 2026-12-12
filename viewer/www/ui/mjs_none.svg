@@ -1,46 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
 <defs>
-  <linearGradient id="mjs_none_parchment" x1="0" y1="0" x2="0.15" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.38" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#EFE2BE"/>
+  <linearGradient id="mjs_none_paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="0.35" stop-color="#FBF8F1"/>
+    <stop offset="1" stop-color="#F4EFE3"/>
   </linearGradient>
-  <linearGradient id="mjs_none_parchment_card" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.55" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#E3D1A0"/>
+  <linearGradient id="mjs_none_paper_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="1" stop-color="#FBF8F1"/>
   </linearGradient>
-  <linearGradient id="mjs_none_gold_rim" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.28" stop-color="#F5D98E"/>
-    <stop offset="0.56" stop-color="#8C651D"/>
-    <stop offset="0.82" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="mjs_none_gold_hair" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E8D29B"/>
+    <stop offset="0.45" stop-color="#C7A65E"/>
+    <stop offset="1" stop-color="#94763B"/>
   </linearGradient>
-  <linearGradient id="mjs_none_gold_metal" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.24" stop-color="#F5D98E"/>
-    <stop offset="0.49" stop-color="#C99B3B"/>
-    <stop offset="0.52" stop-color="#8C651D"/>
-    <stop offset="0.84" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="mjs_none_gold_smooth" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFBF0"/>
+    <stop offset="0.45" stop-color="#E8D29B"/>
+    <stop offset="1" stop-color="#C7A65E"/>
   </linearGradient>
   <linearGradient id="mjs_none_leaf" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#87CC5C"/><stop offset="1" stop-color="#27471C"/>
+    <stop offset="0" stop-color="#76C252"/><stop offset="1" stop-color="#2C4A2B"/>
   </linearGradient>
 </defs>
-  <rect width="120" height="120" rx="3.4" fill="url(#mjs_none_parchment)"/>
-  <rect x="2.26" y="2.26" width="115.47" height="115.47" rx="2.3" fill="none" stroke="#C99B3B" stroke-width="0.91"/>
+  <rect width="120" height="120" rx="3.4" fill="url(#mjs_none_paper)"/>
+  <rect x="1.70" y="1.70" width="116.60" height="116.60" rx="2.3" fill="none" stroke="#DDD3BC" stroke-width="0.62"/>
   <g transform="translate(60.0 60.0) scale(0.56604)" fill="none" stroke-linecap="round">
-    <circle r="58" stroke="#C99B3B" stroke-width="3.6" opacity="0.88"/>
-    <circle r="46" stroke="#F5D98E" stroke-width="1.5" opacity="0.72"/>
-    <path d="M 0 -58 C 34 -46, 46 -8, 34 22 C 24 46, -8 54, -30 38 C -48 25, -46 -2, -28 -12 C -14 -20, 2 -14, 4 0"
-          stroke="#8C651D" stroke-width="3.0" opacity="0.9"/>
-    <g fill="url(#mjs_none_leaf)" opacity="0.88">
+    <circle r="56" stroke="#C7A65E" stroke-width="1.8" opacity="0.72"/>
+    <circle r="44" stroke="#E8D29B" stroke-width="1.0" opacity="0.62"/>
+    <path d="M 0 -56 C 32 -44, 44 -8, 32 22 C 22 44, -8 52, -28 36 C -45 24, -44 -2, -26 -12 C -14 -19, 2 -14, 4 0"
+          stroke="#C7A65E" stroke-width="2.0" opacity="0.85"/>
+    <g fill="url(#mjs_none_leaf)" opacity="0.82">
       <path d="M 40 -52 C 58 -66, 78 -64, 88 -50 C 74 -48, 62 -40, 56 -26 C 48 -34, 42 -44, 40 -52 Z"/>
       <path d="M -46 42 C -60 56, -60 74, -46 84 C -40 70, -28 62, -14 60 C -24 52, -36 46, -46 42 Z"/>
     </g>
-    <path d="M 0.00 -14.00 L 3.60 -3.60 L 14.00 0.00 L 3.60 3.60 L 0.00 14.00 L -3.60 3.60 L -14.00 0.00 L -3.60 -3.60 Z" fill="#C99B3B" opacity="0.900" />
-    <circle r="5" fill="#FDF9EE" stroke="#8C651D" stroke-width="1.8"/>
+    <path d="M 0.00 -11.00 L 2.80 -2.80 L 11.00 0.00 L 2.80 2.80 L 0.00 11.00 L -2.80 2.80 L -11.00 0.00 L -2.80 -2.80 Z" fill="#C7A65E" opacity="0.850" />
   </g>
 </svg>

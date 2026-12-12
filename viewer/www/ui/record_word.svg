@@ -1,30 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="132" height="24" viewBox="0 0 132 24">
 <defs>
-  <linearGradient id="rec_parchment" x1="0" y1="0" x2="0.15" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.38" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#EFE2BE"/>
+  <linearGradient id="rec_paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="0.35" stop-color="#FBF8F1"/>
+    <stop offset="1" stop-color="#F4EFE3"/>
   </linearGradient>
-  <linearGradient id="rec_parchment_card" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.55" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#E3D1A0"/>
+  <linearGradient id="rec_paper_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="1" stop-color="#FBF8F1"/>
   </linearGradient>
-  <linearGradient id="rec_gold_rim" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.28" stop-color="#F5D98E"/>
-    <stop offset="0.56" stop-color="#8C651D"/>
-    <stop offset="0.82" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="rec_gold_hair" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E8D29B"/>
+    <stop offset="0.45" stop-color="#C7A65E"/>
+    <stop offset="1" stop-color="#94763B"/>
   </linearGradient>
-  <linearGradient id="rec_gold_metal" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.24" stop-color="#F5D98E"/>
-    <stop offset="0.49" stop-color="#C99B3B"/>
-    <stop offset="0.52" stop-color="#8C651D"/>
-    <stop offset="0.84" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="rec_gold_smooth" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFBF0"/>
+    <stop offset="0.45" stop-color="#E8D29B"/>
+    <stop offset="1" stop-color="#C7A65E"/>
   </linearGradient>
 </defs>
-<text x="66" y="18" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="16" letter-spacing="0.6" fill="url(#rec_gold_metal)" stroke="#47300A" stroke-width="2.6" paint-order="stroke">NEW RECORD</text>
+<text x="66" y="18" text-anchor="middle" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="15.5" letter-spacing="0.6" fill="url(#rec_gold_smooth)" stroke="#94763B" stroke-width="1.5" paint-order="stroke">NEW RECORD</text>
 </svg>

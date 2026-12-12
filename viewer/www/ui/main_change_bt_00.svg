@@ -1,35 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="102" height="20" viewBox="0 0 102 20">
 <defs>
-  <linearGradient id="mcb0_parchment" x1="0" y1="0" x2="0.15" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.38" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#EFE2BE"/>
+  <linearGradient id="mcb0_paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="0.35" stop-color="#FBF8F1"/>
+    <stop offset="1" stop-color="#F4EFE3"/>
   </linearGradient>
-  <linearGradient id="mcb0_parchment_card" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FDF9EE"/>
-    <stop offset="0.55" stop-color="#F6EED8"/>
-    <stop offset="1" stop-color="#E3D1A0"/>
+  <linearGradient id="mcb0_paper_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="1" stop-color="#FBF8F1"/>
   </linearGradient>
-  <linearGradient id="mcb0_gold_rim" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.28" stop-color="#F5D98E"/>
-    <stop offset="0.56" stop-color="#8C651D"/>
-    <stop offset="0.82" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="mcb0_gold_hair" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E8D29B"/>
+    <stop offset="0.45" stop-color="#C7A65E"/>
+    <stop offset="1" stop-color="#94763B"/>
   </linearGradient>
-  <linearGradient id="mcb0_gold_metal" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#FFF9E6"/>
-    <stop offset="0.24" stop-color="#F5D98E"/>
-    <stop offset="0.49" stop-color="#C99B3B"/>
-    <stop offset="0.52" stop-color="#8C651D"/>
-    <stop offset="0.84" stop-color="#F5D98E"/>
-    <stop offset="1" stop-color="#8C651D"/>
+  <linearGradient id="mcb0_gold_smooth" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFBF0"/>
+    <stop offset="0.45" stop-color="#E8D29B"/>
+    <stop offset="1" stop-color="#C7A65E"/>
   </linearGradient>
 </defs>
-  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb0_parchment_card)" stroke="#8C651D" stroke-width="1.2"/>
-  <rect x="2.2" y="2.2" width="97.6" height="15.6" rx="7.8" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
+  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb0_paper_card)" stroke="#C7A65E" stroke-width="0.95"/>
+  <rect x="1.8" y="1.8" width="98.4" height="16.4" rx="8.2" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
   <g transform="translate(51 10.2) scale(0.72 1) translate(-51 -10.2)">
-    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='"Noto Serif CJK JP", "Noto Serif JP", DejaVu Serif, serif' font-weight="bold" font-size="11.5"
-      fill="#65199A" stroke="#FFFFFF" stroke-width="2.4" paint-order="stroke">スキルレート表示へ切替</text>
+    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='"Noto Serif CJK JP", "Noto Serif JP", DejaVu Serif, serif' font-weight="bold" font-size="11"
+      fill="#6A23A3">スキルレート表示へ切替</text>
   </g>
 </svg>
