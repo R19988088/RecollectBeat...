@@ -10,7 +10,7 @@ import java.io.File
 private const val TAG = "RecollectBeat"
 
 /** The existing player_side preference stores a colour choice (1 red, 0 blue, 3 random).
- * Keep those values stable across upgrades. Resolve to the arcade chart half at song load. */
+ *  Keep those values stable across upgrades. Resolve to the arcade chart half at song load. */
 enum class PlayColor(val savedValue: Int, val label: String) {
     Red(1, "红侧"),
     Blue(0, "蓝侧"),
@@ -64,43 +64,43 @@ data class PlayerSettings(
     val lowLatencyAudio: Boolean = false,
     val laneGuide: Boolean = true,
     /** Procedural playfield decor (lane dividers, outer border, hit-zone tint, entry lines);
- * a project-side drawing, so it can be hidden. The base panel is the background itself,
- * not decor, and stays.
- */
+     *  a project-side drawing, so it can be hidden. The base panel is the background itself,
+     *  not decor, and stays.
+     */
     val playfieldDecor: Boolean = true,
     /** Bigbang HUD shake (the arcade's "bigbang object effect: screen shake" option): the
- * HUD swings when the local player hits a bigbang (slide) object. Renderer-only. */
+     *  HUD swings when the local player hits a bigbang (slide) object. Renderer-only. */
     val bigbangShake: Boolean = true,
     /** AutoPlay: the engine judges both halves perfectly. The result screen still plays, but
- * neither the score record nor the Just Collection progress is persisted. */
+     *  neither the score record nor the Just Collection progress is persisted. */
     val autoplay: Boolean = false,
     val dualPlay: Boolean = false,
     /** Opponent-half presentation in single play. The arcade keeps the upper CPU half, but its
- * alignment is unverified against real hardware footage (2026-12: no capture exists yet),
- * so the default hides it; dual play always shows both halves regardless. */
+     *  alignment is unverified against real hardware footage (2026-12: no capture exists yet),
+     *  so the default hides it; dual play always shows both halves regardless. */
     val showOpponent: Boolean = false,
     val debugMode: Boolean = false,
     /** Simultaneous-press connecting beam: a project extension the arcade does not have, so it
- * can be hidden; the colour is a packed Int (0xRRGGBB), default gold. */
+     *  can be hidden; the colour is a packed Int (0xRRGGBB), default gold. */
     val simBeam: Boolean = true,
- val simBeamColor: Int =,
+    val simBeamColor: Int = 0xFFC833,
     /** Skip the per-song READY panel and start playback immediately on entry. */
     val skipReadyPanel: Boolean = false,
     /** Hit sound selection: empty = synthesized defaults; otherwise a name inside
- * `files/sfx/hit/` (family directory or single file, docs/assets.md). */
+     *  `files/sfx/hit/` (family directory or single file, docs/assets.md). */
     val hitSound: String = "",
     /** Judgement caption tuning, both percent values (user request: the captions read too
- * big on phones and float too low). `judgeTextSize` scales the hand-authored base size;
- * `judgeTextPos` is the fraction inside the caption zone measured from the judgement
- * line toward the ring line: 50 = centred with equal margins. */
+     *  big on phones and float too low). `judgeTextSize` scales the hand-authored base size;
+     *  `judgeTextPos` is the fraction inside the caption zone measured from the judgement
+     *  line toward the ring line: 50 = centred with equal margins. */
     val judgeTextSize: Int = 100,
     val judgeTextPos: Int = 50,
     /** Judgement rectangle scale in percent (50..=150, 100 = the arcade rectangle). One factor
- * scales width and height together; timing windows are untouched. Product extension:
- * applied when a song loads, and a run away from 100 is marked in the record. */
+     *  scales width and height together; timing windows are untouched. Product extension:
+     *  applied when a song loads, and a run away from 100 is marked in the record. */
     val judgeAreaPercent: Int = 100,
     /** Browse difficulty of the song-select grid: every card shows this difficulty, so it is
- * the one piece of browse state persisted across navigation. */
+     *  the one piece of browse state persisted across navigation. */
     val currentDifficulty: String = "h",
 ) {
     /** Renderer scale for [noteSizeSteps]; viewer rule: scale = 1 + steps * 0.1. */
@@ -242,7 +242,7 @@ fun scanHitSounds(context: Context): List<String> {
 }
 
 /** Resolves the grade variant inside a family entry: exact stem first, `just` fallback,
- * the family's single file last. A lone file entry answers every grade itself. */
+ *  the family's single file last. A lone file entry answers every grade itself. */
 private fun hitVariant(root: File, name: String, grade: String): File? {
     val dir = File(root, name)
     if (dir.isDirectory) {
@@ -367,8 +367,8 @@ object Records {
     }
 
     /** Drops every record of [songId] at all difficulties: best score/rate/combo and the
- * matching skill-points entries. Ids are fixed four characters, so the `"<id>:"`
- * prefix cannot match another song. */
+     *  matching skill-points entries. Ids are fixed four characters, so the `"<id>:"`
+     *  prefix cannot match another song. */
     @Synchronized
     fun clearSong(context: Context, songId: String) {
         val recordPrefs = prefs(context)
@@ -388,7 +388,7 @@ object Records {
     internal data class Skill(val chart: Int?, val total: Int, val chartUp: Boolean, val totalUp: Boolean)
 
     /** retains twenty Reflesia and thirty legacy chart results. AutoPlay is machine
- * play: neither the combo nor the skill records are persisted, and the flags stay false. */
+     *  play: neither the combo nor the skill records are persisted, and the flags stay false. */
     @Synchronized
     internal fun skill(context: Context, song: SongEntry, diff: String, state: HudState): Skill {
         val skillPrefs = context.getSharedPreferences("skill_points", Context.MODE_PRIVATE)
@@ -420,7 +420,7 @@ object Records {
     }
 
     /** Judgement area percent of the run that set the best score, or null for a record taken
- * at the arcade area (100) or before areas were recorded. */
+     *  at the arcade area (100) or before areas were recorded. */
     fun bestJudgeArea(context: Context, songId: String, diff: String): Int? {
         val judgeKey = "${key(songId, diff)}:judge"
         val prefs = prefs(context)
@@ -429,8 +429,8 @@ object Records {
 
     /** updates the two records independently. Only the score gain
  * drives NEW RECORD. Old score-only records acquire a rate on replay.
- * The custom-area mark follows the best score: it is rewritten only when this run sets
- * it, and cleared when the new best was played at the arcade area. */
+     *  The custom-area mark follows the best score: it is rewritten only when this run sets
+     *  it, and cleared when the new best was played at the arcade area. */
     @Synchronized
     fun submit(
         context: Context,
@@ -482,7 +482,7 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
                 ready[sampleId]?.let { Log.d(TAG, "sfx ready: $it") }
             }
         }
-        // aapt compresses.ogg assets, so openFd cannot hand out a raw descriptor; unpack each
+        // aapt compresses .ogg assets, so openFd cannot hand out a raw descriptor; unpack each
         // sound to the cache once (content-hash not needed: assets only change with the APK).
         val unpackDir = java.io.File(context.cacheDir, "sfx").apply { mkdirs() }
         // User overrides in files/sfx/ui/<key>.<ext> win over the bundled sound

@@ -37,7 +37,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/**. Settle the column from its current drag position over 40 cabinet steps. */
+/**Settle the column from its current drag position over 40 cabinet steps. */
 internal class CardColumnFling(private val grid: LazyGridState, private val pitch: Float) : FlingBehavior {
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
         val offset = grid.firstVisibleItemScrollOffset.toFloat()
@@ -100,7 +100,7 @@ internal fun CardMovie(slot: Int, playing: Boolean, origin: Long, modifier: Modi
 internal data class CardPose(val x: Float, val y: Float, val shadow: Float)
 private val restingCard = CardPose(0f, 0f, 1f)
 
-/**. The artwork moves with card_base. Its shadow stays at (173,93). */
+/**The artwork moves with card_base. Its shadow stays at (173,93). */
 @Composable
 internal fun Modifier.cardTouch(sequence: Int): Modifier {
     val poses = MenuMovies.cardTouch
@@ -128,7 +128,7 @@ internal fun Modifier.cardTouch(sequence: Int): Modifier {
     }
 }
 
-/**. The music/card anchors are (170,90) for the base and (172,92) for the selection. */
+/**The music/card anchors are (170,90) for the base and (172,92) for the selection. */
 @Composable
 internal fun CardSelectionFrame(grid: LazyGridState, selected: String?, origin: Long) {
     val card by remember(grid, selected) {

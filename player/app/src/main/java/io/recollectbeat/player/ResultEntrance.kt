@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlin.math.roundToInt
 
-/** The movie covers the whole result panel while its own 60 Hz root plays once (/). */
+/** The movie covers the whole result panel while its own 60 Hz root plays once. */
 @Composable
 internal fun ResultEntrance(state: HudState, card: @Composable BoxScope.(Int) -> Unit) {
     val clock = remember(state.resultStartNs) { mutableIntStateOf(0) }
@@ -50,11 +50,11 @@ internal fun ResultEntrance(state: HudState, card: @Composable BoxScope.(Int) ->
         derivedStateOf { !state.entranceSkipped && clock.intValue < end }
     }
     Box(Modifier.fillMaxSize().graphicsLayer {
-        // fades the frozen field over the result in 8-bit alpha.
+        // 0x10077c20 fades the frozen field over the result in 8-bit alpha.
         val remaining = if (state.entranceSkipped) 0 else 40 - clock.intValue.coerceIn(0, 40)
         alpha = (255 - remaining * 255 / 40) / 255f
     }) {
-        // Even a target of 19 has settled after nineteen updates.
+        // Even a target of 19 has settled after nineteen updates (0x10065bb0).
         val numberTick by remember(clock, state.entranceSkipped) {
             derivedStateOf { if (state.entranceSkipped) 19 else clock.intValue.coerceAtMost(19) }
         }

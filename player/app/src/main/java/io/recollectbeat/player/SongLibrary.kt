@@ -73,7 +73,7 @@ data class SongEntry(
  * Root of the imported library; songs live in per-song subdirectories.
  *
  * Private storage on purpose: HyperOS 3 (Android 16) rejects an app writing its own
- * app-specific external dir (`Android/data/<pkg>`) with EACCES, so `getExternalFilesDir`
+ * app-specific external dir (`Android/data/<pkg>`) with EACCES, so `getExternalFilesDir()`
  * is unusable there. The private dir works on every device; SAF import below is the only
  * sanctioned way in, which also matches how the arcade data is distributed.
  */

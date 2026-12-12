@@ -54,11 +54,11 @@ internal data class ResultValues(
 
 private val serif = Typeface.create("serif", Typeface.NORMAL)
 private val bold = Typeface.create("serif", Typeface.BOLD)
-private val ink =.toInt
+private val ink = 0xff442a1d.toInt()
 private val captions = listOf("SCORE", "JUST", "GREAT", "GOOD", "KEEP", "MISS", "JUST REFLEC", "MAX COMBO", "ACHIEVEMENT RATE")
 private val countSlots = listOf("sc_ju", "sc_gr", "sc_go", "sc_ke", "sc_mi")
-private val labelInks = intArrayOf(.toInt,.toInt,.toInt,
-.toInt,.toInt,.toInt,.toInt,.toInt,.toInt)
+private val labelInks = intArrayOf(0xff9f1861.toInt(), 0xff98264d.toInt(), 0xffa4500b.toInt(),
+    0xffa43a25.toInt(), 0xff157486.toInt(), 0xff702f87.toInt(), 0xff8c325d.toInt(), 0xff315f37.toInt(), 0xff285e68.toInt())
 
 @Composable
 private fun digitImages(names: List<String>) = names.map { family ->
@@ -130,7 +130,7 @@ private fun NumberPanel(
     }
 }
 
-/**. The normal score panel has separate right-anchored number objects for
+/**The normal score panel has separate right-anchored number objects for
  * each count, for both sides of a ratio, and for each part of the percentage. */
 @Composable
 internal fun ResultNumbers(state: ResultValues, startNs: Long, tick: Int) {
@@ -151,11 +151,11 @@ internal fun ResultNumbers(state: ResultValues, startNs: Long, tick: Int) {
         if (board != null) {
             image(board, 188f, 318f, 376f, 636f)
         } else {
- paint.color =.toInt
+ paint.color = 0xffe9d8ae.toInt()
             canvas.drawRect(0f, 0f, 376f, 636f, paint)
- paint.color =.toInt
+ paint.color = 0xfff7edce.toInt()
             canvas.drawRect(13f, 310f, 363f, 606f, paint)
- paint.color =.toInt
+ paint.color = 0xffad945e.toInt()
             paint.strokeWidth = 1.2f
             for (i in 0..8) canvas.drawLine(18f, 365f + 29f * i, 358f, 365f + 29f * i, paint)
             for (i in captions.indices) {
@@ -197,7 +197,7 @@ data class ResultCollection(val just: List<Int>, val total: List<Int>, val gaine
     }
 }
 
-/**. The auxiliary card belongs only to the local player. */
+/**The auxiliary card belongs only to the local player. */
 @Composable
 internal fun CollectionNumbers(state: ResultCollection, side: Int, skill: Records.Skill, startNs: Long, tick: Int) {
     val board = uiBitmap("result_base_01", "result")?.asAndroidBitmap()
@@ -209,7 +209,7 @@ internal fun CollectionNumbers(state: ResultCollection, side: Int, skill: Record
     val description = "Just Collection, red ${state.just[0]}/${state.total[0]}, blue ${state.just[1]}/${state.total[1]}"
     NumberPanel("result_score_01", 248f, startNs, tick, families, setOf(2, 4, 6, 8), description) {
         board?.let { image(it, 188f, 124f, 376f, 248f) }
- val palette = if (side == 1).toInt else.toInt
+ val palette = if (side == 1) 0xff1872ad.toInt() else 0xffb52156.toInt()
         fun ratio(key: String, count: Int, total: Int, x: Float, y: Float, smallX: Float, smallY: Float, active: Boolean) {
             digits("sc_jc_${key}_01", count.coerceAtMost(9999), 4, x, y,
                 family = if (active) 3 else 1, color = if (active) palette else ink, stride = 16f)
@@ -231,7 +231,7 @@ internal fun CollectionNumbers(state: ResultCollection, side: Int, skill: Record
                 return
             }
             val large = if (up) 7 else 5
- val color = if (up).toInt else.toInt
+ val color = if (up) 0xffff7e98.toInt() else 0xfff9e9c2.toInt()
             digits(key, (value / 10).coerceAtMost(if (places == 3) 999 else 9999), places, 307f, y, large, color = color)
             digits("${key}s", value % 10, 1, 332f, y + 2, large + 1, color = color)
             atSlot("${key}d", 321f, y) {

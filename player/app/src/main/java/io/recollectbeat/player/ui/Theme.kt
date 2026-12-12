@@ -16,14 +16,14 @@ import io.recollectbeat.player.GameSerif
  * from the real skin colours replaces these constants with the Material 3 Expressive colour
  * system in milestone A5.
  */
-private val ParchmentGold = Color
-private val ParchmentGoldDim = Color
-private val DeepBrown = Color
-private val Walnut = Color
-private val Ink = Color
-private val MutedInk = Color
-private val Ruby = Color
-private val Sapphire = Color
+private val ParchmentGold = Color(0xFFE8C46A)
+private val ParchmentGoldDim = Color(0xFFC9A227)
+private val DeepBrown = Color(0xFF1A1612)
+private val Walnut = Color(0xFF26201A)
+private val Ink = Color(0xFFF3EAD6)
+private val MutedInk = Color(0xFFB8AB92)
+private val Ruby = Color(0xFFE4573D)
+private val Sapphire = Color(0xFF4C8DE0)
 
 private val RecollectBeatDarkScheme =
     darkColorScheme(
@@ -42,8 +42,8 @@ private val RecollectBeatDarkScheme =
         surfaceVariant = Walnut,
         onSurfaceVariant = MutedInk,
         surfaceContainer = Walnut,
- surfaceContainerHigh = Color,
- surfaceContainerHighest = Color,
+        surfaceContainerHigh = Color(0xFF312922),
+        surfaceContainerHighest = Color(0xFF3C332B),
     )
 
 /**

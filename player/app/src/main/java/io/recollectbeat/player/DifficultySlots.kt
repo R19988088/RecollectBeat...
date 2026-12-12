@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.roundToInt
 
-/**. HARD and WHITE HARD have overlapping placements. The selected family is in front. */
+/**HARD and WHITE HARD have overlapping placements. The selected family is in front. */
 @Composable
 internal fun DifficultySlots(song: SongEntry?, diff: String?, unit: Dp, skillMode: Boolean,
     onToggleSkill: () -> Unit, onSelect: (String) -> Unit) {
@@ -40,7 +40,7 @@ internal fun DifficultySlots(song: SongEntry?, diff: String?, unit: Dp, skillMod
         key(difficulty) {
             val family = difficultyFamily(difficulty)
             val x = when (difficulty) { "b" -> 306; "m" -> 375; "h" -> 444; else -> 453 }
-                //. One counter per orb is shared by both modes: switching targets it from
+                //One counter per orb is shared by both modes: switching targets it from
                 // the current level to the coefficient and back, striding like the cabinet.
                 val target = if (skillMode) skillTarget(song.skillCoefficients[difficulty])
                     else song.levels[difficulty]?.let { it - 1 }
@@ -63,7 +63,7 @@ internal fun DifficultySlots(song: SongEntry?, diff: String?, unit: Dp, skillMod
     SkillRateButton(skillMode, track, frame, unit, onToggleSkill)
 }
 
-/**. The cabinet's two-digit coefficient caps at 99. Missing coefficients hide the
+/**The cabinet's two-digit coefficient caps at 99. Missing coefficients hide the
  * digits entirely, the same treatment as an invalid level (stores -1). */
 private fun skillTarget(coefficient: Int?): Int? = coefficient?.coerceIn(1, 99)
 
@@ -87,13 +87,13 @@ private fun browseCounter(target: Int?, initial: Int): Int? {
     return shown.intValue
 }
 
-/**. Per-tick plate displacement of main_change_bt's touch label (plays it
+/**Per-tick plate displacement of main_change_bt's touch label (plays it
  * once per press): eight twentieths-increment steps down-right, then back. */
 private val changeBtTouch = listOf(
     0.2f, 0.5f, 0.8f, 1f, 1.2f, 1.5f, 1.8f, 2f, 1.6f, 1.3f, 1f, 0.7f, 0.3f, 0f, 0f,
 )
 
-/**. The plate of main_change_bt sits at (429,173) of the 752 x 270 panel, the bitmap
+/**The plate of main_change_bt sits at (429,173) of the 752 x 270 panel, the bitmap
  * quad 102 x 20 centred in its 106 x 24 scene. Purple bt_00 offers the skill-rate display
  * while levels show, green bt_01 the way back. The cabinet's invisible hit shape reaches
  * (222,162) but overlaps the orbs and DECIDE there, so the effective target is the plate. */
@@ -174,7 +174,7 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
             val coefficient = shownCoefficient
             if (coefficient != null) {
                 if (!special && coefficient < 10) {
-                    //. One-digit coefficients keep the main_difas slot with the wide
+                    //One-digit coefficients keep the main_difas slot with the wide
                     // main_skillas_a glyph; two digits move to the narrow b pair.
                     skillGlyph(occupied, 'a', coefficient, archive)?.let {
                         Image(it, "${DIFF_NAMES[occupied]} 系数 $coefficient", Modifier.fillMaxSize(),

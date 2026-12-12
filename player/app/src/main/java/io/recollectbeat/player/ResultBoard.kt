@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 
-/**. result, music_main and result_score_00 place children by their centre
+/**result, music_main and result_score_00 place children by their centre
  * in cabinet pixels. Keep this aspect ratio on short displays as well. */
 private fun frame(unit: Dp, x: Int, y: Int, w: Int, h: Int) =
     Modifier.offset(unit * (x - w / 2f), unit * (y - h / 2f)).size(unit * w, unit * h)
@@ -149,7 +149,7 @@ private fun ScoreBoard(
         At("you", 188, 39, 350, 39) {
             if (banner != null) Image(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             else BoardText(name.uppercase(), unit * 21, Color.White, Modifier.fillMaxSize().background(
- if (red) Color else Color), centered = true)
+ if (red) Color(0xFF94354B) else Color(0xFF355C85)), centered = true)
         }
         val portrait = if (rival) "characard_s_008" else "characard_s_000"
         At("characard_s", 100, 182, 160, 230) { ResultImage(portrait, Modifier.fillMaxSize(), "characard_s_00") }

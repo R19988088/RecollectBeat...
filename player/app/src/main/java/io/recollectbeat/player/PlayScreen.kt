@@ -103,8 +103,8 @@ data class JudgementFlash(
 }
 
 /** One active hold keep (long or switch-long), re-emitted by the native side on every poll
- * while the body is held successfully. The caption persists for the keep's whole lifetime
- * instead of flashing once (user requirement). */
+ *  while the body is held successfully. The caption persists for the keep's whole lifetime
+ *  instead of flashing once (user requirement). */
 data class KeepCaption(
     val note: Int,
     val x: Int,
@@ -155,7 +155,7 @@ internal data class HudState(
     val judgements: List<JudgementFlash> = emptyList(),
     val keeps: List<KeepCaption> = emptyList(),
     /** Effective judgement area scale of this load (percent); the result screen marks any
- * run away from the arcade 100. */
+     *  run away from the arcade 100. */
     val judgeAreaPercent: Int = 100,
 ) {
     companion object {
@@ -482,7 +482,7 @@ fun PlayScreen(
                         .size(34.dp)
                         .clickable { RbPlayer.nativePause() },
                     shape = androidx.compose.foundation.shape.CircleShape,
- color = Color,
+ color = Color(0xB01A1410),
                     border = androidx.compose.foundation.BorderStroke(1.5.dp, GameTheme.Gold),
                 ) {
                     // Two hand-drawn pause bars — never an emoji on UI chrome.
@@ -589,7 +589,7 @@ private fun PauseMenu(onResume: () -> Unit, onRetry: () -> Unit, onExit: () -> U
     Box(
         Modifier
             .fillMaxSize()
-.background(Color),
+.background(Color(0xA0000000)),
         contentAlignment = Alignment.Center,
     ) {
         Card {
@@ -636,7 +636,7 @@ private fun Hud(state: HudState, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
-.background(Color)
+.background(Color(0xB01A1410))
             .padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Row(
@@ -661,13 +661,13 @@ private fun ScoreBlock(state: HudState, modifier: Modifier = Modifier) {
                 state.displayScore.toString(),
                 style = MaterialTheme.typography.displayMedium,
                 fontFamily = GameSerif,
- color = Color,
+ color = Color(0xFFFF6FA8),
             )
             Text(
                 "YOUR SCORE",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = GameSerif,
- color = Color,
+ color = Color(0xCCA04070),
             )
         }
         if (!state.comboInField) {
@@ -742,7 +742,7 @@ private fun ReadyPanel(
                     label = "−",
                     onStep = { coarse ->
                         val step = if (coarse) PlayerSettings.HI_SPEED_STEP else PlayerSettings.HI_SPEED_FINE
-                        // Round to one decimal first, clamp second — chaining.coerceAtLeast
+                        // Round to one decimal first, clamp second — chaining .coerceAtLeast
                         // off the `10f` literal instead of the quotient compiles fine and is
                         // wrong, so keep the two steps in separate statements.
                         val stepped = ((settings.hiSpeed - step) * 10).toInt() / 10f
@@ -805,7 +805,7 @@ private fun ReadyPanel(
                 for (rule in GaugeRule.entries) {
                     ColorOrb(
                         label = if (rule == GaugeRule.Hard) "HP" else "CLEAR",
- color = if (rule == GaugeRule.Hard) Color else Color,
+ color = if (rule == GaugeRule.Hard) Color(0xFFE2453C) else Color(0xFF53A8FF),
                         selected = settings.gaugeRule == rule,
                     ) {
                         onSettings(settings.copy(gaugeRule = rule)); onReload()
@@ -942,7 +942,7 @@ private fun ColorOrb(label: String, color: Color, selected: Boolean, onClick: ()
                     } else {
                         Modifier.border(
                             1.dp,
- Color,
+ Color(0x66FFFFFF),
                             androidx.compose.foundation.shape.CircleShape,
                         )
                     }
@@ -1104,7 +1104,7 @@ private fun judgementColor(grade: String): Color = when (grade) {
     // parchment palette here.
     "KEEP" -> Color(0xFFB8E36B)
     "MISS" -> Color(0xFFE5B5FF)
- else -> Color
+ else -> Color(0xFFE35B5B)
 }
 
 /** Debug-mode overlay: exact chart time/frame for capture alignment, pause control, and a
@@ -1122,7 +1122,7 @@ private fun DebugOverlay(state: HudState, modifier: Modifier = Modifier) {
     ) {
         Text(
             "t=${"%.3f".format(state.t)} f=${state.frame} ${state.phase}",
- color = Color,
+ color = Color(0xFF80FF80),
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp,
         )
@@ -1154,7 +1154,7 @@ private fun DebugOverlay(state: HudState, modifier: Modifier = Modifier) {
             ) { Text("DUMP", fontSize = 12.sp) }
         }
         if (status.isNotEmpty()) {
- Text(status, color = Color, fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+ Text(status, color = Color(0xFF80FF80), fontFamily = FontFamily.Monospace, fontSize = 10.sp)
         }
     }
 }

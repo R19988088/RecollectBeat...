@@ -36,17 +36,17 @@ import androidx.compose.ui.unit.dp
  * Material screens around a game view.
  */
 object GameTheme {
- val GoldBright = Color
- val Gold = Color
- val GoldDim = Color
- val InkLight = Color
- val InkMuted = Color
- val PanelDark = Color
- val PanelDarkSolid = Color
- val LineGold = Color
+    val GoldBright = Color(0xFFF0D089)
+    val Gold = Color(0xFFD9B45C)
+    val GoldDim = Color(0xFF8F7434)
+    val InkLight = Color(0xFFF6EED8)
+    val InkMuted = Color(0xFFC9B998)
+    val PanelDark = Color(0xE614100C)
+    val PanelDarkSolid = Color(0xFF14100C)
+    val LineGold = Color(0x99D9B45C)
 
     /** Ink for text painted on the light parchment textures (cards, detail panel). */
- val ArcadeInk = Color
+    val ArcadeInk = Color(0xFF2A231A)
 }
 
 /** Serif display face for the whole UI: a bundled subset of LXGW Neo ZhiSong (霞鹜新致宋,

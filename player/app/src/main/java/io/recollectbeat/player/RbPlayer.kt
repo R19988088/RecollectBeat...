@@ -30,16 +30,16 @@ object RbPlayer {
     external fun nativeSkipResultEntrance()
 
     /**
- * Installs the note/judgement skin from raw PNG + manifest JSON bytes (the renderer decodes
- * nothing itself). Returns `{"ok":true,"width":...,"height":...}` or `{"ok":false,"error"}`.
- */
+     * Installs the note/judgement skin from raw PNG + manifest JSON bytes (the renderer decodes
+     * nothing itself). Returns `{"ok":true,"width":...,"height":...}` or `{"ok":false,"error"}`.
+     */
     external fun nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String
     external fun nativeLoadAnimations(directory: String): String
 
     /**
- * Loads a song directory (`song.json` + chart + audio). Blocking: decode happens here, so
- * call from a background thread. Returns `{"ok":true,...}` or `{"ok":false,"error":...}`.
- */
+     * Loads a song directory (`song.json` + chart + audio). Blocking: decode happens here, so
+     * call from a background thread. Returns `{"ok":true,...}` or `{"ok":false,"error":...}`.
+     */
     external fun nativeLoadSong(dir: String, difficulty: String, playerSide: Int, hiSpeed: Float, recordsDir: String, justCollection: Boolean, gaugeMode: String, showOpponent: Boolean, autoplay: Boolean, judgeAreaPercent: Int): String
 
     /** Starts from the beginning (from Ready/Ended) or resumes from Paused. */
@@ -49,15 +49,15 @@ object RbPlayer {
     external fun nativeSetAudioOffset(offsetMs: Int)
 
     /**
- * Installs decoded judgement sounds. [keys] and [paths] are parallel arrays; each path is a
- * readable device file decoded on the calling thread. Returns `{"ok":true,"installed":[...]}`.
- */
+     * Installs decoded judgement sounds. [keys] and [paths] are parallel arrays; each path is a
+     * readable device file decoded on the calling thread. Returns `{"ok":true,"installed":[...]}`.
+     */
     external fun nativeInstallHitSfx(keys: Array<String>, paths: Array<String>): String
 
     /** Judgement sound levels in percent (0-100); zero mutes the graded hit or 正解音 layer. */
     external fun nativeSetHitSfxConfig(hitVolume: Int, correctVolume: Int)
 
-    /** Renderer note scale (`1 + steps * 0.1`, MINI -3.. MAX +1); never affects judgement. */
+    /** Renderer note scale (`1 + steps * 0.1`, MINI -3 .. MAX +1); never affects judgement. */
     external fun nativeSetObjectScale(scale: Float)
     external fun nativeSetCaptionLayout(scale: Float, position: Float)
 
