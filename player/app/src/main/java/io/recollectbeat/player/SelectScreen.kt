@@ -461,6 +461,59 @@ fun SelectScreen(
     val lib = library
     val all = lib?.allSongs.orEmpty()
     val browseSong = state.browsePath?.let { path -> all.firstOrNull { it.dir.absolutePath == path } }
+
+    // Audition playback: selecting a song plays its recorded preview point (the arcade
+    // cut offset) for up to ten seconds, or the head of the audio when no offset is
+    // recorded. prepareAsync callbacks are tagged with the song path so a late
+    // completion for a superseded selection never starts playback.
+    val previewPlayer = androidx.compose.runtime.remember { android.media.MediaPlayer() }
+    val previewHandler = androidx.compose.runtime.remember {
+        android.os.Handler(android.os.Looper.getMainLooper())
+    }
+    val previewPath = androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
+    val previewStop = androidx.compose.runtime.remember {
+        object : Runnable {
+            override fun run() {
+                runCatching { if (previewPlayer.isPlaying) previewPlayer.pause() }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(previewPlayer) {
+        onDispose {
+            previewPlayer.setOnPreparedListener(null)
+            runCatching { previewPlayer.release() }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(browseSong?.dir?.absolutePath) {
+        val song = browseSong
+        val file = song?.audioFile
+        previewHandler.removeCallbacks(previewStop)
+        if (file == null) {
+            runCatching { previewPlayer.reset() }
+            previewPath.value = null
+        } else {
+            val path = file.absolutePath
+            previewPath.value = path
+            runCatching {
+                previewPlayer.reset()
+                previewPlayer.setDataSource(path)
+                previewPlayer.setOnPreparedListener { player ->
+                    if (previewPath.value == path) {
+                        val startMs = ((song.previewStart ?: 0.0) * 1000).toInt()
+                        if (startMs > 0) player.seekTo(startMs)
+                        player.start()
+                        previewHandler.removeCallbacks(previewStop)
+                        previewHandler.postDelayed(previewStop, 10_000)
+                    }
+                }
+                previewPlayer.prepareAsync()
+            }
+        }
+    }
+    fun stopPreview() {
+        previewHandler.removeCallbacks(previewStop)
+        runCatching { if (previewPlayer.isPlaying) previewPlayer.pause() }
+    }
     // One browse difficulty for the whole grid, persisted in settings: every card shows it.
     val activeDiff = settings.currentDifficulty
     // Folder of each package by path, for search-result badges outside their folder.
@@ -716,6 +769,7 @@ fun SelectScreen(
                         val song = browseSong
                         if (song != null && activeDiff in song.charts) {
                             sfx?.play("decide")
+                            stopPreview()
                             onDecide(song, activeDiff)
                         }
                     },

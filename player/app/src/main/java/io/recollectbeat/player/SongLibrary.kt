@@ -40,6 +40,8 @@ data class SongEntry(
     val type4: Map<String, Boolean>,
     val coverFile: File?,
     val hasAudio: Boolean,
+    /** Resolved audio file inside [dir] when it exists; the audition source. */
+    val audioFile: File? = null,
     /** Song genre index 0..6, or -1 when the package carries none (docs/chart-format.md §2.6). */
     val genreId: Int = -1,
     /** Resolved genre name (package text, else the taxonomy table), "" when unknown. */
@@ -247,6 +249,10 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
         ?.let { File(dir, it) }
         ?.takeIf { it.isFile }
     val audioName = if (json.isNull("audio")) null else json.optString("audio")
+    val audioFile = audioName
+        ?.takeIf { it.isNotBlank() && !it.contains('/') && !it.contains("..") }
+        ?.let { File(dir, it) }
+        ?.takeIf { it.isFile }
     val genreId = json.optInt("genre_id", -1)
     val genre = json.optString("genre", "")
         .takeIf { it.isNotBlank() }
@@ -277,7 +283,8 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
         skillCoefficients = json.levelMap("skill_coefficients"),
         type4 = json.boolMap("type4"),
         coverFile = coverFile,
-        hasAudio = audioName != null && File(dir, audioName).isFile,
+        hasAudio = audioFile != null,
+        audioFile = audioFile,
         genreId = genreId,
         genre = genre,
         bpm = bpm,
