@@ -1385,7 +1385,7 @@ private fun SettingsDialog(
                 // together); timing windows are untouched. Applies to the next song loaded;
                 // a run away from 100% is marked on the result screen and in the record.
                 SettingsLabel("判定区域 ${settings.judgeAreaPercent}%")
-                SettingsHint("点击范围按此比例缩放（100% 为原版）；游玩场地装饰开启时，判定线上各车道与判定环上会画出判定区域（金色实线为普通音符，细虚线为长条与滑动横条）")
+                SettingsHint("点击范围按此比例缩放（100% 为原版）；开启「判定区域显示」后，判定线上各车道与判定环上会画出判定范围（金色角标为普通音符，白色为长条，青色为滑动）")
                 Slider(
                     value = settings.judgeAreaPercent.toFloat(),
                     onValueChange = { raw ->
@@ -1493,13 +1493,13 @@ private fun SettingsDialog(
                 SettingsHint("提前在判定槽位亮起光柱，预告有音符将落到该处")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("游玩场地装饰", Modifier.weight(1f))
+                    SettingsLabel("判定区域显示", Modifier.weight(1f))
                     Switch(
-                        checked = settings.playfieldDecor,
-                        onCheckedChange = { onChange(settings.copy(playfieldDecor = it)) },
+                        checked = settings.judgeAreaOverlay,
+                        onCheckedChange = { onChange(settings.copy(judgeAreaOverlay = it)) },
                     )
                 }
-                SettingsHint("程序绘制的场地装饰：车道分隔线、白色外框、入场线，以及判定区域（金色实线：普通音符，各车道在判定线上、TOP 音符在判定环上；白色细虚线：长条；青色细虚线：滑动横条；均随判定区域设置缩放）；关闭后只剩纯色场地与判定线")
+                SettingsHint("在判定范围的四角画小角标标出「点在这里才算点中」：金色为普通音符（各车道在判定线上、TOP 音符在判定环上），白色为长条，青色为滑动，均随判定区域设置缩放；默认关闭，关闭后不显示这些角标")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SettingsLabel("同押连线", Modifier.weight(1f))

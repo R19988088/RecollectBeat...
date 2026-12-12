@@ -476,6 +476,12 @@ impl Viewer {
         self.render();
     }
 
+    /// Judgement-area overlay (corner brackets on the judgement zones); default off.
+    pub fn set_judge_area_overlay(&mut self, enabled: bool) {
+        self.renderer.set_judge_area_overlay(enabled);
+        self.render();
+    }
+
     /// Simultaneous-hit ring style (同時押しエフェクト): false is the flat gold ring
     /// (スタンダード), true the radiating flare ring (クラシック).
     pub fn set_multi_fx_classic(&mut self, classic: bool) {

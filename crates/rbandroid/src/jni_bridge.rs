@@ -421,15 +421,15 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetLaneGuide<'loc
     shell::send(Command::SetLaneGuide(enabled));
 }
 
-/// Procedural playfield decor: lane dividers, the outer border, the hit-zone tint and the
-/// entry lines. The base panel is not decor.
+/// Judgement-area overlay: corner brackets marking where taps are judged (default off).
+/// The procedural field furniture (lane dividers, border, entry lines) is always drawn.
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetPlayfieldDecor<'local>(
+extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetJudgeAreaOverlay<'local>(
     _env: EnvUnowned<'local>,
     _this: JObject<'local>,
     enabled: jboolean,
 ) {
-    shell::send(Command::SetPlayfieldDecor(enabled));
+    shell::send(Command::SetJudgeAreaOverlay(enabled));
 }
 
 /// Switch of the bigbang HUD shake (the arcade's customize page 4 option).

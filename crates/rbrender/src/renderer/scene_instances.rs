@@ -128,107 +128,47 @@ impl SceneInstanceBuilder {
     }
 }
 
-/// Fill and edge colour of a judgement zone box.
-const ZONE_FILL: [f32; 4] = [1.0, 0.78, 0.20, 0.05];
-const ZONE_EDGE: [f32; 4] = [1.0, 0.78, 0.20, 0.85];
+/// Corner-bracket colour, stroke and arm length of a judgement zone box.
+const ZONE_EDGE: [f32; 4] = [1.0, 0.78, 0.20, 0.5];
+const ZONE_WIDTH: f32 = 2.0;
+const ZONE_ARM: f32 = 20.0;
 
-/// One fixed touch-judgement zone (`Scene::judge_zones`, inclusive pixels `[x0, x1, y0, y1]`):
-/// a faint fill with a gold edge, drawn under the notes. Neighbouring lane zones overlap by
-/// design, so their edges cross and up to five fills stack at 150 %; the fill stays faint so the
-/// HUD underneath (CLEAR GAUGE, captions) stays readable. Product extension — the arcade never
-/// draws these zones. Each box is the judgement's own rectangle for an ordinary tap on its
-/// arrival point (`rbsim::judge_zones`); it is not the rectangle of a long note or a slide.
-fn push_judge_zone(out: &mut Vec<Instance>, rect: [i32; 4], surface_srgb: bool) {
-    let [x0, x1, y0, y1] = rect;
-    let (x0, x1, y0, y1) = (x0 as f32, x1 as f32, y0 as f32, y1 as f32);
-    let (cx, cy, w, h) = (
-        (x0 + x1) * 0.5,
-        (y0 + y1) * 0.5,
-        x1 - x0 + 1.0,
-        y1 - y0 + 1.0,
-    );
-    push_rect(out, cx, cy, w, h, 0.0, ZONE_FILL, surface_srgb);
-    let edge = 3.0;
-    push_rect(
-        out,
-        cx,
-        y0 + edge * 0.5,
-        w,
-        edge,
-        0.0,
-        ZONE_EDGE,
-        surface_srgb,
-    );
-    push_rect(
-        out,
-        cx,
-        y1 - edge * 0.5,
-        w,
-        edge,
-        0.0,
-        ZONE_EDGE,
-        surface_srgb,
-    );
-    push_rect(
-        out,
-        x0 + edge * 0.5,
-        cy,
-        edge,
-        h,
-        0.0,
-        ZONE_EDGE,
-        surface_srgb,
-    );
-    push_rect(
-        out,
-        x1 - edge * 0.5,
-        cy,
-        edge,
-        h,
-        0.0,
-        ZONE_EDGE,
-        surface_srgb,
-    );
-}
-
-/// Colour and stroke of the dashed outlines: a long note's rectangle, a slide's.
-const OUTLINE_LONG: [f32; 4] = [1.0, 1.0, 1.0, 0.6];
-const OUTLINE_SLIDE: [f32; 4] = [0.62, 0.86, 1.0, 0.6];
-const OUTLINE_WIDTH: f32 = 2.0;
-const OUTLINE_DASH: f32 = 12.0;
-const OUTLINE_GAP: f32 = 9.0;
-
-/// A thin dashed line along an axis-aligned edge from `from` to `to`: whole dashes with equal
-/// gaps, the first and the last flush with the ends of the edge.
-fn push_dashes(
+/// The four corner brackets of a rectangle (`[x0, x1, y0, y1]`): two short ticks per corner
+/// marking the exact extents with a fraction of the ink of a full outline. Neighbouring lane
+/// zones overlap by design; full box edges would cross the whole field in a gold grid, while
+/// the corners still show every rectangle's size and position at a glance.
+fn push_corners(
     out: &mut Vec<Instance>,
-    from: [f32; 2],
-    to: [f32; 2],
+    rect: [f32; 4],
     color: [f32; 4],
+    width: f32,
+    arm: f32,
     surface_srgb: bool,
 ) {
-    let [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-    let length = dx.hypot(dy);
-    if length <= 0.0 {
-        return;
-    }
-    let [ux, uy] = [dx / length, dy / length];
-    let count = ((length + OUTLINE_GAP) / (OUTLINE_DASH + OUTLINE_GAP))
-        .floor()
-        .max(1.0) as usize;
-    let pitch = if count > 1 {
-        (length - OUTLINE_DASH) / (count - 1) as f32
-    } else {
-        0.0
-    };
-    for index in 0..count {
-        let middle = index as f32 * pitch + OUTLINE_DASH * 0.5;
+    let [x0, x1, y0, y1] = rect;
+    let (hw, ha) = (width * 0.5, arm * 0.5);
+    for (x, y, dx, dy) in [
+        (x0, y0, 1.0, 1.0),
+        (x1, y0, -1.0, 1.0),
+        (x0, y1, 1.0, -1.0),
+        (x1, y1, -1.0, -1.0),
+    ] {
         push_rect(
             out,
-            from[0] + ux * middle,
-            from[1] + uy * middle,
-            (ux * OUTLINE_DASH).abs().max(OUTLINE_WIDTH),
-            (uy * OUTLINE_DASH).abs().max(OUTLINE_WIDTH),
+            x + dx * ha,
+            y + dy * hw,
+            arm,
+            width,
+            0.0,
+            color,
+            surface_srgb,
+        );
+        push_rect(
+            out,
+            x + dx * hw,
+            y + dy * ha,
+            width,
+            arm,
             0.0,
             color,
             surface_srgb,
@@ -236,10 +176,34 @@ fn push_dashes(
     }
 }
 
-/// One dashed outline (`Scene::judge_outlines`): the rectangle a press is judged in for a long
-/// note or a slide standing on its arrival point. A long note's box is drawn whole. A slide is
-/// as tall as an ordinary tap, so its top and bottom edges lie under the solid zone edges and
-/// only its two side edges are drawn. Product extension — the arcade never draws these;
+/// One fixed touch-judgement zone (`Scene::judge_zones`, inclusive pixels `[x0, x1, y0, y1]`):
+/// gold corner brackets at the rectangle's corners, drawn under the notes. Product
+/// extension — the arcade never draws these zones. Each rectangle is the judgement's own
+/// rectangle for an ordinary tap on its arrival point (`rbsim::judge_zones`); it is not the
+/// rectangle of a long note or a slide.
+fn push_judge_zone(out: &mut Vec<Instance>, rect: [i32; 4], surface_srgb: bool) {
+    let [x0, x1, y0, y1] = rect;
+    let (x0, x1, y0, y1) = (x0 as f32, x1 as f32, y0 as f32, y1 as f32);
+    let arm = ZONE_ARM.min((x1 - x0) * 0.3).min((y1 - y0) * 0.3).max(0.0);
+    push_corners(
+        out,
+        [x0, x1, y0, y1],
+        ZONE_EDGE,
+        ZONE_WIDTH,
+        arm,
+        surface_srgb,
+    );
+}
+
+/// Colour, stroke and arm length of the outline brackets: a long note's rectangle, a slide's.
+const OUTLINE_LONG: [f32; 4] = [1.0, 1.0, 1.0, 0.35];
+const OUTLINE_SLIDE: [f32; 4] = [0.62, 0.86, 1.0, 0.35];
+const OUTLINE_WIDTH: f32 = 1.5;
+const OUTLINE_ARM: f32 = 16.0;
+
+/// One bracketed outline (`Scene::judge_outlines`): the rectangle a press is judged in for a
+/// long note or a slide standing on its arrival point, marked with corner brackets in the
+/// same quiet style as the tap zones. Product extension — the arcade never draws these;
 /// `rbsim::judge_outlines` derives each from the judgement.
 fn push_judge_outline(out: &mut Vec<Instance>, outline: &SceneJudgeOutline, surface_srgb: bool) {
     let [x0, x1, y0, y1] = outline.rect;
@@ -249,12 +213,18 @@ fn push_judge_outline(out: &mut Vec<Instance>, outline: &SceneJudgeOutline, surf
     } else {
         OUTLINE_SLIDE
     };
-    if outline.long {
-        push_dashes(out, [x0, y0], [x1, y0], color, surface_srgb);
-        push_dashes(out, [x0, y1], [x1, y1], color, surface_srgb);
-    }
-    push_dashes(out, [x0, y0], [x0, y1], color, surface_srgb);
-    push_dashes(out, [x1, y0], [x1, y1], color, surface_srgb);
+    let arm = OUTLINE_ARM
+        .min((x1 - x0) * 0.3)
+        .min((y1 - y0) * 0.3)
+        .max(0.0);
+    push_corners(
+        out,
+        [x0, x1, y0, y1],
+        color,
+        OUTLINE_WIDTH,
+        arm,
+        surface_srgb,
+    );
 }
 
 fn push_lane_guides(
@@ -498,31 +468,50 @@ mod tests {
     fn judge_zone_outline_covers_the_reported_pixels() {
         let mut out = Vec::new();
         push_judge_zone(&mut out, [100, 360, 900, 1100], false);
-        // One fill plus four edges.
-        assert_eq!(out.len(), 5);
-        assert_eq!(out[0].center, [230.0, 1000.0]);
-        assert_eq!(out[0].half, [130.5, 100.5]);
-        // Edge centres sit on the rectangle's boundary rows and columns.
-        assert_eq!(out[1].center, [230.0, 901.5]);
-        assert_eq!(out[2].center, [230.0, 1098.5]);
-        assert_eq!(out[3].center, [101.5, 1000.0]);
-        assert_eq!(out[4].center, [358.5, 1000.0]);
-        assert_eq!(out[1].half, [130.5, 1.5]);
+        // Two ticks per corner, and the ticks' extents are the reported rectangle.
+        assert_eq!(out.len(), 8);
+        assert!(out.iter().all(|instance| instance.color == ZONE_EDGE));
+        let bounds = out
+            .iter()
+            .map(|i| {
+                let [cx, cy] = i.center;
+                let [hx, hy] = i.half;
+                [cx - hx, cx + hx, cy - hy, cy + hy]
+            })
+            .fold(
+                [
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                ],
+                |acc, r| {
+                    [
+                        acc[0].min(r[0]),
+                        acc[1].max(r[1]),
+                        acc[2].min(r[2]),
+                        acc[3].max(r[3]),
+                    ]
+                },
+            );
+        assert_eq!(bounds, [100.0, 360.0, 900.0, 1100.0]);
+        // The first tick is the top-left corner's horizontal arm.
+        assert_eq!(out[0].center, [110.0, 901.0]);
+        assert_eq!(out[0].half, [10.0, 1.0]);
     }
 
     #[test]
-    fn judge_zones_are_one_box_each_centred_where_the_player_aims() {
+    fn judge_zones_are_corner_brackets_at_the_aim_points() {
         // Product extension: at the arcade area scale the centre lane zone is centred on the
         // judgement line and the centre ring zone on the judgement ring.
         let mut out = Vec::new();
         for rect in [[254, 514, 893, 1303], [254, 514, 774, 968]] {
             push_judge_zone(&mut out, rect, false);
         }
-        assert_eq!(out.len(), 10, "a fill and four edges per zone");
-        assert_eq!(out[0].center, [384.0, 1098.0]);
-        assert_eq!(out[0].half, [130.5, 205.5]);
-        assert_eq!(out[5].center, [384.0, 871.0]);
-        assert_eq!(out[5].half, [130.5, 97.5]);
+        assert_eq!(out.len(), 16, "eight ticks per zone");
+        assert_eq!(out[0].center, [264.0, 894.0]);
+        assert_eq!(out[0].half, [10.0, 1.0]);
+        assert_eq!(out[8].center, [264.0, 775.0]);
     }
 
     #[test]
@@ -578,37 +567,29 @@ mod tests {
         let on = build(true);
         assert_eq!(
             on.iter()
-                .filter(|instance| instance.color == ZONE_FILL)
-                .count(),
-            2,
-            "one fill per zone"
-        );
-        assert_eq!(
-            on.iter()
                 .filter(|instance| instance.color == ZONE_EDGE)
                 .count(),
-            8,
-            "four edges per zone"
+            16,
+            "eight ticks per zone"
         );
         assert_eq!(
             on.iter()
                 .filter(|instance| instance.color == OUTLINE_LONG)
                 .count(),
-            2 * 14 + 2 * 21,
+            8,
             "the long outline follows the switch"
         );
         assert_eq!(
             on.iter()
                 .filter(|instance| instance.color == OUTLINE_SLIDE)
                 .count(),
-            2 * 19,
+            8,
             "the slide outline follows the switch"
         );
         let off = build(false);
         assert!(
             off.iter().all(|instance| {
-                instance.color != ZONE_FILL
-                    && instance.color != ZONE_EDGE
+                instance.color != ZONE_EDGE
                     && instance.color != OUTLINE_LONG
                     && instance.color != OUTLINE_SLIDE
             }),
@@ -617,10 +598,9 @@ mod tests {
     }
 
     #[test]
-    fn judge_outlines_are_thin_dashed_boxes() {
-        // Product extension: a long note's outline, 288 x 432 px at the arcade scale. Each
-        // edge carries whole 12 px dashes with equal gaps, the first and the last flush with
-        // the ends of the edge: 14 along 288 px, 21 along 432 px.
+    fn judge_outlines_are_corner_brackets() {
+        // Product extension: a long note's rectangle, 288 x 432 px at the arcade scale,
+        // marked by eight corner ticks (16 px arms, 1.5 px stroke).
         let mut out = Vec::new();
         push_judge_outline(
             &mut out,
@@ -630,16 +610,11 @@ mod tests {
             },
             false,
         );
-        assert_eq!(out.len(), 2 * 14 + 2 * 21);
-        assert_eq!(out[0].center, [246.0, 882.0]);
-        assert_eq!(out[0].half, [6.0, 1.0]);
-        assert_eq!(out[13].center, [522.0, 882.0]);
-        assert_eq!(out[28].center, [240.0, 888.0]);
-        assert_eq!(out[28].half, [1.0, 6.0]);
-        assert_eq!(out[48].center, [240.0, 1308.0]);
+        assert_eq!(out.len(), 8);
+        assert_eq!(out[0].center, [248.0, 882.75]);
+        assert_eq!(out[0].half, [8.0, 0.75]);
         assert!(out.iter().all(|instance| instance.color == OUTLINE_LONG));
 
-        // A slide is as tall as a tap: only its two side edges are drawn, 19 dashes each.
         let mut out = Vec::new();
         push_judge_outline(
             &mut out,
@@ -649,13 +624,9 @@ mod tests {
             },
             false,
         );
-        assert_eq!(out.len(), 2 * 19);
-        assert!(out
-            .iter()
-            .all(|instance| instance.color == OUTLINE_SLIDE && instance.half[0] == 1.0));
-        assert_eq!(out[0].center, [520.0, 899.0]);
-        assert_eq!(out[18].center, [520.0, 1297.0]);
-        assert_eq!(out[19].center, [760.0, 899.0]);
+        assert_eq!(out.len(), 8);
+        assert!(out.iter().all(|instance| instance.color == OUTLINE_SLIDE));
+        assert_eq!(out[0].center, [528.0, 893.75]);
     }
 
     #[test]

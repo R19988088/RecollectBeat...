@@ -75,8 +75,8 @@ object RbPlayer {
     /** Lane-guide beams announcing incoming objects per judgement slot. */
     external fun nativeSetLaneGuide(enabled: Boolean)
 
-    /** Procedural playfield decor: lane dividers, outer border, hit-zone tint, entry lines. */
-    external fun nativeSetPlayfieldDecor(enabled: Boolean)
+    /** Judgement-area overlay (taps judged corner brackets); default off. */
+    external fun nativeSetJudgeAreaOverlay(enabled: Boolean)
 
     /** Switch of the bigbang HUD shake (the arcade's customize page 4 option). */
     external fun nativeSetBigbangShake(enabled: Boolean)

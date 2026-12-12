@@ -65,11 +65,11 @@ data class PlayerSettings(
     val correctSfxEnabled: Boolean = true,
     val correctSfxVolume: Int = 70,
     val laneGuide: Boolean = true,
-    /** Procedural playfield decor (lane dividers, outer border, hit-zone tint, entry lines);
-     *  a project-side drawing, so it can be hidden. The base panel is the background itself,
-     *  not decor, and stays.
+    /** Judgement-area overlay: faint corner brackets where taps are judged (gold = tap,
+     *  white = long, cyan = slide). Off by default; the procedural field furniture
+     *  (lane dividers, border, entry lines) is always drawn and not part of this switch.
      */
-    val playfieldDecor: Boolean = true,
+    val judgeAreaOverlay: Boolean = false,
     /** Bigbang HUD shake (the arcade's "bigbang object effect: screen shake" option): the
      *  HUD swings when the local player hits a bigbang (slide) object. Renderer-only. */
     val bigbangShake: Boolean = true,
@@ -155,7 +155,7 @@ data class PlayerSettings(
                 correctSfxVolume = prefs.getInt("correct_sfx_volume", 70)
                     .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
                 laneGuide = prefs.getBoolean("lane_guide", true),
-                playfieldDecor = prefs.getBoolean("playfield_decor", true),
+                judgeAreaOverlay = prefs.getBoolean("judge_area_overlay", false),
                 bigbangShake = prefs.getBoolean("bigbang_shake", true),
                 autoplay = prefs.getBoolean("autoplay", false),
                 dualPlay = prefs.getBoolean("dual_play", false),
@@ -199,7 +199,7 @@ data class PlayerSettings(
             .putBoolean("correct_sfx_enabled", correctSfxEnabled)
             .putInt("correct_sfx_volume", correctSfxVolume)
             .putBoolean("lane_guide", laneGuide)
-            .putBoolean("playfield_decor", playfieldDecor)
+            .putBoolean("judge_area_overlay", judgeAreaOverlay)
             .putBoolean("bigbang_shake", bigbangShake)
             .putBoolean("autoplay", autoplay)
             .putBoolean("dual_play", dualPlay)

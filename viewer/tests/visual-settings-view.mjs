@@ -39,9 +39,11 @@ const frameStyle = control();
 frameStyle.value = '0';
 const backgroundStyleHint = { textContent: '', hidden: true };
 const frameStyleHint = { textContent: '', hidden: true };
+const judgeAreaOverlay = control();
+judgeAreaOverlay.checked = false;
 const controls = {
   objectSize, objectSizeValue, backgroundStyle, frameStyle, hitStyleLower, hitStyleUpper,
-  backgroundStyleHint, frameStyleHint,
+  backgroundStyleHint, frameStyleHint, judgeAreaOverlay,
 };
 const viewerCalls = [];
 const view = new VisualSettingsView({
@@ -52,6 +54,7 @@ const view = new VisualSettingsView({
     setHitStyles: (lower, upper) => viewerCalls.push(['hits', lower, upper]),
     setBackgroundStyle: (style) => viewerCalls.push(['background', style]),
     setFrameStyle: (style) => viewerCalls.push(['frame', style]),
+    setJudgeAreaOverlay: (enabled) => viewerCalls.push(['judge', enabled]),
   }),
   documentRef: {
     querySelectorAll() {
@@ -93,6 +96,14 @@ assert.equal(backgroundStyleHint.hidden, false);
 assert.equal(frameStyleHint.hidden, false);
 assert.match(backgroundStyleHint.textContent, /gmbg_00/);
 assert.deepEqual(viewerCalls.at(-1), ['frame', -1]);
+
+// The judgement-area overlay is opt-in and starts off.
+judgeAreaOverlay.checked = true;
+judgeAreaOverlay.dispatch('change');
+assert.deepEqual(viewerCalls.at(-1), ['judge', true]);
+judgeAreaOverlay.checked = false;
+judgeAreaOverlay.dispatch('change');
+assert.deepEqual(viewerCalls.at(-1), ['judge', false]);
 objectSize.dispatch('input');
 assert.equal(objectSizeValue.textContent, '-2');
 assert.deepEqual(viewerCalls.at(-1), ['scale', 0.8]);

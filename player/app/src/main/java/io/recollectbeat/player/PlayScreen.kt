@@ -353,8 +353,8 @@ fun PlayScreen(
     LaunchedEffect(songReady, settings.laneGuide) {
         if (songReady) RbPlayer.nativeSetLaneGuide(settings.laneGuide)
     }
-    LaunchedEffect(songReady, settings.playfieldDecor) {
-        if (songReady) RbPlayer.nativeSetPlayfieldDecor(settings.playfieldDecor)
+    LaunchedEffect(songReady, settings.judgeAreaOverlay) {
+        if (songReady) RbPlayer.nativeSetJudgeAreaOverlay(settings.judgeAreaOverlay)
     }
     LaunchedEffect(songReady, settings.bigbangShake) {
         if (songReady) RbPlayer.nativeSetBigbangShake(settings.bigbangShake)

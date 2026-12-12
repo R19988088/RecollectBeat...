@@ -265,12 +265,12 @@ pub struct Renderer {
     background_style: u32,
     frame_style: u32,
     lane_guide: bool,
-    /// Procedural playfield decor (lane dividers, outer border, hit-zone tint, entry
-    /// lines); the base panel stays because it is the background itself, not decor.
+    /// Procedural playfield furniture (lane dividers, outer border, hit-zone tint, entry
+    /// lines); the base panel stays because it is the background itself. Both clients keep
+    /// this on permanently — the player-facing switch is the judgement-zone overlay below.
     playfield_decor: bool,
-    /// Draw the fixed touch-judgement zones. Kept separate from `playfield_decor` here so the
-    /// web viewer can leave it off; the Android shell drives it from the decor switch.
-    /// Defaults to off.
+    /// Draw the fixed touch-judgement zones as faint corner brackets. Separate from
+    /// `playfield_decor`: a player option in both clients ("判定区域显示"), default off.
     judge_area_overlay: bool,
     fit: Fit,
     /// X positions of the judgement-point rings on the auxiliary line. BASIC/MEDIUM use the

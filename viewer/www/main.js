@@ -309,6 +309,7 @@ const visualSettingsView = new VisualSettingsView({
     frameStyle: $('frameStyle'),
     backgroundStyleHint: $('backgroundStyleHint'),
     frameStyleHint: $('frameStyleHint'),
+    judgeAreaOverlay: $('judgeAreaOverlay'),
     hitStyleLower: $('hitStyleLower'),
     hitStyleUpper: $('hitStyleUpper'),
   },

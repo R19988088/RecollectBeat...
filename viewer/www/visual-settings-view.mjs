@@ -55,6 +55,12 @@ export class VisualSettingsView {
     const applyFrame = () => this.getViewer()?.setFrameStyle(Number(frameStyle.value));
     frameStyle.addEventListener('change', applyFrame);
     applyFrame();
+    const judgeAreaOverlay = this.controls.judgeAreaOverlay;
+    const applyJudgeOverlay = () => {
+      this.getViewer()?.setJudgeAreaOverlay(judgeAreaOverlay?.checked ?? false);
+    };
+    judgeAreaOverlay?.addEventListener('change', applyJudgeOverlay);
+    applyJudgeOverlay();
     const { hitStyleLower, hitStyleUpper } = this.controls;
     const applyHits = () => this.getViewer()?.setHitStyles(
       hitStyleLower.value === '1', hitStyleUpper.value === '1',

@@ -183,6 +183,10 @@ export class ViewerBridge {
     this.raw.set_frame_style(style >>> 0);
   }
 
+  setJudgeAreaOverlay(enabled) {
+    this.raw.set_judge_area_overlay(enabled);
+  }
+
   setRingXs(xs) {
     this.raw.set_ring_xs(Float32Array.from(xs));
   }
