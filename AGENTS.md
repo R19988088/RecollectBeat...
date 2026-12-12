@@ -103,3 +103,20 @@ viewer/scripts/dev.sh # 本地服务 http://127.0.0.1:8787/
 
 - 每完成一个可独立验收的功能板块即单独提交；提交前必须跑 `cargo fmt --check`、`clippy`、`test`。
 - 一个提交只做一件事；`docs/` 与代码同步更新，本地工作记录留在 `.agents/workfile` 不进提交。
+
+## 发版
+
+- 版本号只在 `player/app/build.gradle.kts`：`versionCode` 递增 1，`versionName` 与 tag 去掉 `v` 后一致；
+ Cargo workspace 的 `version` 不随发版变动。
+- `CHANGELOG.md` 顶部加一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号内与 tag 逐字相同；CI 用
+ `player/scripts/extract-changelog.py` 按 tag 精确匹配该节作为 Release 正文，缺节直接失败。
+- 发布顺序：功能与文档先各自提交 → 单独一个 `chore(player): bump to vX.Y.Z with the changelog`
+ 提交（只含 `CHANGELOG.md` 与 `build.gradle.kts`）→ 在要发布的默认分支提交上打 annotated tag
+ （`git tag -a vX.Y.Z -m "vX.Y.Z: <一句话>"`）→ push 分支与 tag。
+- push tag 触发 `.github/workflows/android-release.yml`：构建 Rust JNI 库 → 产出 debug 与 release
+ APK → 校验 release 包签名 → 按 tag 提取 CHANGELOG 节 → 发布 GitHub Release（APK 附件，非草稿）。
+ 签名 secrets 见 `player/AGENTS.md`；缺任一 secret 时 CI 失败，不发布未签名包。
+- 重跑：`workflow_dispatch` 输入已存在的 tag，从默认分支重新构建并发布同名 Release。
+- 本地预检：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test`；
+ `python3 player/scripts/extract-changelog.py vX.Y.Z /tmp/body.md` 能提取正文；素材改动需重跑
+ 生成脚本后工作区干净（见 `docs/assets.md`）。
