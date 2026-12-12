@@ -554,6 +554,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
             }
         }
 
+        let mut touched = false;
         loop {
             match rx.try_recv() {
                 Ok(Command::SetSurface(Some(window))) => {
@@ -748,6 +749,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     }
                 }
                 Ok(Command::Touch(raw)) => {
+                    touched = true;
                     if let Some(active) = session.as_mut() {
                         active.push_touch(raw);
                     }
@@ -942,6 +944,15 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     info!("shell dropped; render thread exits");
                     return;
                 }
+            }
+        }
+
+        // A drained touch sounds its judgement now instead of waiting for the next
+        // vsync: stepping the simulation to the current clock fires the hit sound
+        // right away, and presentation below still happens on the frame schedule.
+        if touched {
+            if let Some(active) = session.as_mut() {
+                active.advance(monotonic.now_ns());
             }
         }
 

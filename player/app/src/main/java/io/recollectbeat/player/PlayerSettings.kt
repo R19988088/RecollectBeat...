@@ -40,8 +40,8 @@ enum class GaugeRule(val savedValue: Int, val label: String, val nativeName: Str
 /**
  * Player-facing settings, persisted in SharedPreferences. `hiSpeed` is the arcade HI-SPEED
  * multiplier validated by the core (1.0..=3.0, 0.1 steps). Audio offset and the hit/correct sound levels are applied
- * by the play screen; note size and multi-FX style are renderer-only. `lowLatencyAudio` is
- * persisted for a future audio-layer change and is not consumed by Rust yet.
+ * by the play screen; note size and multi-FX style are renderer-only. The audio output always
+ * runs the low-latency path (fixed small callback on Android); there is no toggle for it.
  */
 data class PlayerSettings(
     val hiSpeed: Float = 1.5f,
@@ -61,7 +61,6 @@ data class PlayerSettings(
     val hitSfxVolume: Int = 70,
     val correctSfxEnabled: Boolean = true,
     val correctSfxVolume: Int = 70,
-    val lowLatencyAudio: Boolean = false,
     val laneGuide: Boolean = true,
     /** Procedural playfield decor (lane dividers, outer border, hit-zone tint, entry lines);
      *  a project-side drawing, so it can be hidden. The base panel is the background itself,
@@ -148,7 +147,6 @@ data class PlayerSettings(
                 correctSfxEnabled = prefs.getBoolean("correct_sfx_enabled", true),
                 correctSfxVolume = prefs.getInt("correct_sfx_volume", 70)
                     .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
-                lowLatencyAudio = prefs.getBoolean("low_latency_audio", false),
                 laneGuide = prefs.getBoolean("lane_guide", true),
                 playfieldDecor = prefs.getBoolean("playfield_decor", true),
                 bigbangShake = prefs.getBoolean("bigbang_shake", true),
@@ -193,7 +191,6 @@ data class PlayerSettings(
             .putInt("hit_sfx_volume", hitSfxVolume)
             .putBoolean("correct_sfx_enabled", correctSfxEnabled)
             .putInt("correct_sfx_volume", correctSfxVolume)
-            .putBoolean("low_latency_audio", lowLatencyAudio)
             .putBoolean("lane_guide", laneGuide)
             .putBoolean("playfield_decor", playfieldDecor)
             .putBoolean("bigbang_shake", bigbangShake)

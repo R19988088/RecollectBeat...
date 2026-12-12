@@ -14,3 +14,9 @@ symphonia = { version = "=0.5.4", default-features = false, features = [
     "wav",
     "pcm",
 ] }
+
+# Android: cpal's AAudio backend only requests the low-latency performance mode
+# when its `realtime` feature is enabled; the default dynamic buffer tuning
+# otherwise queues several bursts and touch-triggered hit sounds lag audibly.
+[target.'cfg(target_os = "android")'.dependencies]
+cpal = { version = "=0.18.2", features = ["realtime"] }

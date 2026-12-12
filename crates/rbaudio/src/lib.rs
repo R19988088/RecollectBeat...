@@ -4,11 +4,13 @@
 //! crate only decodes files, mixes them into a fixed output format, and exposes the cpal stream
 //! anchor that the clock model consumes. It does not read the wall clock itself.
 //!
-//! Latency and AAudio performance mode: cpal does not expose AAudio's performance mode, so A1
-//! does not request a low-latency stream and the exact device latency is **unknown / pending A3**.
-//! [`Output::latency_frames`] reports the callback-to-playback prediction cpal exposes, when the
-//! backend provides it. The stream anchor is passed through as `CLOCK_MONOTONIC` nanoseconds;
-//! converting cpal's backend timestamp into that domain is the backend's responsibility.
+//! Latency: on Android the stream requests AAudio's low-latency performance mode (cpal's
+//! `realtime` feature, enabled for that target in `Cargo.toml`) with a fixed ~5 ms callback,
+//! because a rhythm game's touch-to-sound delay is its core feedback. Other backends keep
+//! cpal's default buffer. [`Output::latency_frames`] reports the callback-to-playback
+//! prediction cpal exposes, when the backend provides it. The stream anchor is passed
+//! through as `CLOCK_MONOTONIC` nanoseconds; converting cpal's backend timestamp into that
+//! domain is the backend's responsibility.
 //!
 //! Decoding supports OGG/Vorbis and PCM WAV, the two formats the play screen needs. Any channel
 //! count is preserved by [`decode_file`]. The mixer owns all format conversion, so the audio

@@ -31,7 +31,13 @@ export class AudioEngine {
     if (!this.context) {
       const Context = this.contextFactory();
       if (!Context) return null;
-      this.context = new Context();
+      // Interactive latency hint: hit sounds must land as close to the tap as the
+      // browser allows; fall back to the default context where the hint is rejected.
+      try {
+        this.context = new Context({ latencyHint: 'interactive' });
+      } catch {
+        this.context = new Context();
+      }
       this.masterGain = this.context.createGain();
       this.masterGain.gain.value = this.volume;
       this.masterGain.connect(this.context.destination);

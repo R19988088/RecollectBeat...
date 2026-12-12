@@ -41,7 +41,8 @@ class FakeSource {
 }
 
 class FakeContext {
-  constructor() {
+  constructor(options) {
+    this.options = options;
     this.state = 'running';
     this.currentTime = 10;
     this.destination = { type: 'destination' };
@@ -105,6 +106,7 @@ async function playbackLifecycle() {
     onDecodeError: (label, error) => errors.push(['decode', label, error]),
   });
   assert.equal(errors.length, 0);
+  assert.deepEqual(engine.context.options, { latencyHint: 'interactive' });
   assert.deepEqual(engine.snapshot(true, false), {
     kind: 'file',
     src: null,

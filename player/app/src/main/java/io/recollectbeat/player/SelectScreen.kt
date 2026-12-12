@@ -1614,14 +1614,6 @@ private fun SettingsDialog(
                     )
                 }
 
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("低延迟音频", Modifier.weight(1f))
-                    Switch(
-                        checked = settings.lowLatencyAudio,
-                        onCheckedChange = { onChange(settings.copy(lowLatencyAudio = it)) },
-                    )
-                }
-                SettingsHint("实验：重启歌曲生效")
                 }
 
                 if (page == 3) {
