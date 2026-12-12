@@ -67,6 +67,8 @@
 ## 构建与测试
 
 环境用 direnv + guix 管理（`.envrc` / `.denv`），进入目录后 `direnv allow` 一次即可。
+内置音效（`assets/sfx/**` 的 wav/ogg）在 Git LFS 里，克隆后先 `git lfs pull` 拉取，
+否则 APK 会把指针文件当音效打包。
 
 ```sh
 cargo fmt --check

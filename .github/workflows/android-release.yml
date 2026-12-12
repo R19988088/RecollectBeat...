@@ -21,6 +21,9 @@ jobs:
       BUILD_TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Bundled sfx audio is in Git LFS; without this the APK would ship pointers.
+          lfs: true
 
       - name: set up jdk 17
         uses: actions/setup-java@v4
