@@ -6,6 +6,8 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.util.Log
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 private const val TAG = "RecollectBeat"
 
@@ -580,6 +582,8 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
 object HitSfxPlayer {
     private var pool: SoundPool? = null
     private val ids = HashMap<String, Int>()
+    private val loadTracker = SoundPoolLoadTracker()
+    private val installLock = Any()
 
     private fun pool(): SoundPool = pool ?: SoundPool.Builder()
         .setMaxStreams(24)
@@ -590,20 +594,44 @@ object HitSfxPlayer {
                 .build(),
         )
         .build()
-        .also { pool = it }
+        .also { soundPool ->
+            soundPool.setOnLoadCompleteListener { _, sampleId, status ->
+                loadTracker.complete(sampleId, status)
+            }
+            pool = soundPool
+        }
 
     /** Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call
-     *  this while the song is still loading — early plays fall back to the mixer. */
-    @Synchronized
+     *  this while the song is still loading. */
     fun loadSounds(keys: Array<String>, paths: Array<String>) {
-        val soundPool = pool()
-        keys.indices.forEach { index ->
-            val id = soundPool.load(paths[index], 1)
-            ids[keys[index]]?.let { old ->
-                soundPool.stop(old)
-                soundPool.unload(old)
+        synchronized(installLock) {
+            val soundPool = synchronized(this) { pool() }
+            val nextIds = HashMap<String, Int>(keys.size)
+            val pendingLoads = ArrayList<CountDownLatch>(keys.size)
+            keys.indices.forEach { index ->
+                val id = soundPool.load(paths[index], 1)
+                nextIds[keys[index]] = id
+                if (id != 0) {
+                    pendingLoads += loadTracker.register(id)
+                }
             }
-            ids[keys[index]] = id
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+            for (latch in pendingLoads) {
+                val remaining = deadline - System.nanoTime()
+                if (remaining <= 0 || !latch.await(remaining, TimeUnit.NANOSECONDS)) break
+            }
+
+            synchronized(this) {
+                val previousIds = ids.values.toSet()
+                val nextIdSet = nextIds.values.toSet()
+                ids.clear()
+                ids.putAll(nextIds)
+                for (old in previousIds - nextIdSet) {
+                    loadTracker.remove(old)
+                    soundPool.stop(old)
+                    soundPool.unload(old)
+                }
+            }
         }
     }
 
@@ -613,6 +641,7 @@ object HitSfxPlayer {
         val g = gain.coerceIn(0f, 1f)
         if (g <= 0f) return false
         val id = ids[key] ?: return false
+        if (!loadTracker.isReady(id)) return false
         val priority = if (key == "rival") 0 else 1
         return (pool ?: return false).play(id, g, g, priority, 0, 1f) != 0
     }
