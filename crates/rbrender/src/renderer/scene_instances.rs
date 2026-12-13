@@ -41,18 +41,24 @@ impl SceneInstanceBuilder {
         for &flash in &scene.wall_reflections {
             clips.wall_reflection(out, flash);
         }
-        self.visible_notes.clear();
-        self.visible_notes.extend(
-            scene
-                .notes
-                .iter()
-                .enumerate()
-                .map(|(index, note)| (note.index, index)),
-        );
         if style.lane_guide {
             push_lane_guides(out, scene, surface_srgb, skin, clips);
         }
-        push_chain_links(out, scene, surface_srgb, skin, &self.visible_notes);
+        if scene
+            .notes
+            .iter()
+            .any(|note| note.chain_next_index().is_some())
+        {
+            self.visible_notes.clear();
+            self.visible_notes.extend(
+                scene
+                    .notes
+                    .iter()
+                    .enumerate()
+                    .map(|(index, note)| (note.index, index)),
+            );
+            push_chain_links(out, scene, surface_srgb, skin, &self.visible_notes);
+        }
         clips.reflec_flights(out, scene, skin, surface_srgb);
 
         if let Some(beam_rgb) = style.beam_color {

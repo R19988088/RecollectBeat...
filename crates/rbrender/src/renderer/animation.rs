@@ -204,8 +204,9 @@ impl AnimationLayer {
         colors: (bool, bool),
         difficulty: rbviewer_core::Difficulty,
     ) {
-        pass.set_vertex_buffer(0, self.vertices.slice(..));
         let mut blend = Blend::Normal;
+        let mut active = None;
+        let mut pending = 0..0;
         for draw in &self.draws[self.frames.sample(tick)] {
             let texture = if let Some(slot) = draw.frame_slot {
                 let Some(i) = slot.variant(colors, difficulty) else {
@@ -218,9 +219,29 @@ impl AnimationLayer {
             if !matches!(draw.blend, Blend::KeepPrevious) {
                 blend = draw.blend;
             }
-            pass.set_pipeline(&pipelines[blend as usize]);
-            pass.set_bind_group(0, &self.textures[texture], &[]);
-            pass.draw(draw.vertices.clone(), 0..1);
+            let state = (blend as usize, texture);
+            if active == Some(state) && pending.end == draw.vertices.start {
+                pending.end = draw.vertices.end;
+                continue;
+            }
+            if let Some((pipeline, image)) = active {
+                pass.draw(pending, 0..1);
+                if pipeline != state.0 {
+                    pass.set_pipeline(&pipelines[state.0]);
+                }
+                if image != texture {
+                    pass.set_bind_group(0, &self.textures[texture], &[]);
+                }
+            } else {
+                pass.set_vertex_buffer(0, self.vertices.slice(..));
+                pass.set_pipeline(&pipelines[state.0]);
+                pass.set_bind_group(0, &self.textures[texture], &[]);
+            }
+            active = Some(state);
+            pending = draw.vertices.clone();
+        }
+        if active.is_some() {
+            pass.draw(pending, 0..1);
         }
     }
 }
