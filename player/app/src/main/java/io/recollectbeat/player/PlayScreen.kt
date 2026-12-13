@@ -275,6 +275,8 @@ fun PlayScreen(
     // Retrying from the pause menu reloads the chart and starts it straight away, skipping
     // the READY panel regardless of the "don't remind" setting.
     var retryAutoPlay by remember { mutableStateOf(false) }
+    var requestedPlay by remember { mutableStateOf(false) }
+    var installedHitSound by remember { mutableStateOf<String?>(null) }
 
     var reloadId by remember { mutableIntStateOf(0) }
     // Read the same settings that Compose displays. A READY button can change
@@ -304,11 +306,13 @@ fun PlayScreen(
 
     // Native hit-sound decoding is not free; unpack/install on IO before the chart can start.
     LaunchedEffect(settings.hitSound) {
+        installedHitSound = null
         val reply = withContext(Dispatchers.IO) {
             runCatching { installHitSfx(context, settings.hitSound) }
                 .getOrElse { "{\"ok\":false,\"error\":\"${it.message}\"}" }
         }
         Log.i(TAG, "installHitSfx: $reply")
+        installedHitSound = settings.hitSound
     }
 
     // Volumes double as switches: zero mutes. Rust keeps this config for future sessions too.
@@ -323,11 +327,23 @@ fun PlayScreen(
 
     // Renderer/session commands only land once the song is loaded; re-run when values change.
     val songReady = load is LoadState.Ready
+    val hitSoundsReady = installedHitSound == settings.hitSound
     // "下次不再提醒" for the READY panel: once the chart is loaded, start playback immediately.
     // `retryAutoPlay` stays set until native reports PLAYING, which keeps the READY panel from
     // flashing during the polls in between.
-    LaunchedEffect(songReady, settings.skipReadyPanel, hud?.phase, retryAutoPlay) {
-        if (songReady && (settings.skipReadyPanel || retryAutoPlay) && hud?.phase == Phase.READY) {
+    LaunchedEffect(
+        songReady,
+        hitSoundsReady,
+        settings.skipReadyPanel,
+        hud?.phase,
+        retryAutoPlay,
+    ) {
+        if (
+            songReady && hitSoundsReady &&
+            (settings.skipReadyPanel || retryAutoPlay || requestedPlay) &&
+            hud?.phase == Phase.READY
+        ) {
+            requestedPlay = false
             sfx?.play("countdown")
             RbPlayer.nativePlay()
         }
@@ -541,7 +557,14 @@ fun PlayScreen(
                         settings = settings,
                         onSettings = onSettings,
                         onReload = { reloadId++ },
-                        onPlay = { sfx?.play("countdown"); RbPlayer.nativePlay() },
+                        onPlay = {
+                            if (hitSoundsReady) {
+                                sfx?.play("countdown")
+                                RbPlayer.nativePlay()
+                            } else {
+                                requestedPlay = true
+                            }
+                        },
                         modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
                     )
                 }
