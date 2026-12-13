@@ -698,8 +698,7 @@ impl Session {
         self.sound_new_judgements();
         let failed_out = self
             .playback
-            .scene()
-            .failed_age
+            .failed_age()
             .is_some_and(|age| age >= FAILED_SHUTTER_FRAMES);
         if t >= self.playback.end_time() || failed_out {
             self.phase = Phase::Ended;

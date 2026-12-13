@@ -116,6 +116,19 @@ impl Playback {
         })
     }
 
+    pub fn failed_age(&self) -> Option<i32> {
+        if !self.options.gauge_mode.is_hard() {
+            return None;
+        }
+        let players = self.engine.players()?;
+        let failed = if self.options.player_side == 2 {
+            players.iter().filter_map(|side| side.failed_frame).min()?
+        } else {
+            players[0].failed_frame?
+        };
+        Some(self.frame() - failed)
+    }
+
     /// Current visible scene. In game mode this is the real object list; in preview mode it is the
     /// chart-reader list.
     pub fn scene(&self) -> Scene {
@@ -124,7 +137,7 @@ impl Playback {
 
     /// The phone maps TOP and ordinary captions to the same three user-positioned slots.
     pub fn scene_with_caption_rows(&self, merge_rows: bool) -> Scene {
-        let mut notes = Vec::new();
+        let mut notes = Vec::with_capacity(self.engine.actors().len());
         let players = self.engine.players();
         let game_mode = players.is_some();
         let opponent_gauge = players.map_or(0, |players| players[1].gauge);
@@ -213,16 +226,7 @@ impl Playback {
             life: players.map_or([Life::default(); 2], |p| [p[0].life, p[1].life]),
             // Single play fails on the local life only; dual play is one round for both
             // players, so the first zero ends it.
-            failed_age: players
-                .filter(|_| self.options.gauge_mode.is_hard())
-                .and_then(|p| {
-                    if self.options.player_side == 2 {
-                        p.iter().filter_map(|side| side.failed_frame).min()
-                    } else {
-                        p[0].failed_frame
-                    }
-                })
-                .map(|failed| frame - failed),
+            failed_age: self.failed_age(),
             bigbang_hit_age: self
                 .impact_pool
                 .bigbang_hit
