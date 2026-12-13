@@ -20,6 +20,24 @@ cd "$ROOT"
 # shellcheck disable=SC1091
 [[ -f "$ROOT/.agents/workfile/toolchain/env.sh" ]] && source "$ROOT/.agents/workfile/toolchain/env.sh"
 
+# Pin JAVA_HOME to a JDK with javac: in a bare shell Gradle's toolchain
+# auto-detection can pick a JRE-only install from PATH and then fail
+# compileReleaseJavaWithJavac ("does not provide JAVA_COMPILER").
+if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME}/bin/javac" ]]; then
+    java_bin="$(command -v java || true)"
+    candidates=()
+    [[ -n "$java_bin" ]] && candidates+=("$(dirname "$(dirname "$(readlink -f "$java_bin")")")")
+    for d in /gnu/store/*-jdk*/ /usr/lib/jvm/*/; do
+        [[ -d "$d" ]] && candidates+=("${d%/}")
+    done
+    for cand in "${candidates[@]}"; do
+        if [[ -x "$cand/bin/javac" ]]; then
+            export JAVA_HOME="$cand"
+            break
+        fi
+    done
+fi
+
 prop_from() {
     grep -E "^$1=" "$2" 2>/dev/null | tail -1 | cut -d= -f2- || true
 }

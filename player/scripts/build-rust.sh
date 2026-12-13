@@ -46,7 +46,15 @@ for target in $TARGETS; do
     x86_64-linux-android) abi=x86_64 ;;
     *) echo "unsupported target: $target" >&2; exit 2 ;;
   esac
-  cargo build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
+  # Host build-script binaries link libgcc_s from the Guix home profile on this
+  # machine; bare shells may not have it on the loader path yet. Scoped to the
+  # cargo invocation only — exporting it would leak into clang/Gradle children.
+  if [[ -d "$HOME/.guix-home/profile/lib" ]]; then
+    LD_LIBRARY_PATH="$HOME/.guix-home/profile/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+      cargo build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
+  else
+    cargo build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
+  fi
   mkdir -p "$OUT/$abi"
   "$TOOLCHAIN/llvm-strip" "$ROOT/target/$target/$PROFILE/librecollectbeat_player.so" \
     -o "$OUT/$abi/librecollectbeat_player.so"
