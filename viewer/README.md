@@ -217,7 +217,9 @@ RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=5 RB_BENCH_RAF=300 node tests
 `RB_BENCH_MODE` 可选 `preview`（默认）、`auto`、`game`（无触摸）。不设 `RB_BENCH_DENSE` 时可用
 `RB_BENCH_CHARTS` 和 `RB_BENCH_CHART` 指定本地目录与谱面。`playback` 统计同步调用耗时与吞吐量，
 每次推进约 1/60 秒，最多 `RB_BENCH_CALLS` 次（默认 600），曲终即停。`raf` 单独统计实际播放时的
-浏览器回调间隔（默认关闭），`over_25_ms` 统计超过 25 毫秒的样本数。两者都不测触屏到屏幕或扬声器的延迟。
+浏览器回调间隔（默认关闭），采样前先播放最多 60 个回调并回到起点。`over_25_ms` 统计超过 25 毫秒的样本数。
+基准默认使用空曲库，避免隐式加载本机素材。要评估带动画的负载，请在对照两端显式指定同一个 `RB_DATA_DIR`
+或 `RB_LIBRARY_DIR`，并保持 `RB_SKIN_DIR`、`RB_SFX_DIR` 等覆盖项一致。两种计时都不测触屏到屏幕或扬声器的延迟。
 `determinism` 始终用固定参数在 Game 模式跑完全曲，便于跨版本核对。
 
 ## 目录

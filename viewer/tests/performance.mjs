@@ -67,7 +67,10 @@ async function main() {
   requireBuild();
   checkBenchmarkInputs();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rbviewer-perf-'));
-  const { child: server, port } = await startServer(CHARTS, process.env.RB_SKIN_DIR);
+  const library = process.env.RB_LIBRARY_DIR || process.env.RB_DATA_DIR;
+  const { child: server, port } = await startServer(
+    CHARTS, process.env.RB_SKIN_DIR, library ? path.resolve(library) : path.join(profile, 'empty-library'),
+  );
   const { child: chrome, wsUrl } = await startChrome(profile, 'gl');
   const cdp = new Cdp(wsUrl);
 
@@ -100,6 +103,10 @@ async function main() {
         const intervals = [];
         if (${RAF}) {
           const next = () => new Promise(resolve => requestAnimationFrame(resolve));
+          viewer.setTime(${START_TIME});
+          viewer.play();
+          for (let warmup = 0; warmup < 60 && viewer.transport().playing; warmup += 1) await next();
+          viewer.pause();
           viewer.setTime(${START_TIME});
           await next();
           viewer.play();
@@ -137,7 +144,9 @@ async function main() {
         await window.__rbViewer.setOptions('0x6b04d9dc', 0, true, 'game');
         const determinism = window.__rbViewer.runToEnd();
         return {
-          schema: 2,
+          schema: 3,
+          external_library: ${Boolean(library)},
+          sfx_loaded: viewer.audio().sfxLoaded,
           chart: ${JSON.stringify(DENSE ? 'dense.json' : CHART)},
           mode: playbackState.options.mode,
           start_time: ${START_TIME},
