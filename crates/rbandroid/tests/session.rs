@@ -44,6 +44,34 @@ fn state(session: &Session) -> serde_json::Value {
     serde_json::from_str(&session.state_json()).unwrap()
 }
 
+#[test]
+fn render_scene_reuses_buffers_without_changing_the_snapshot() {
+    let dir = write_song_dir("render-scene-buffer-reuse");
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        true,
+        100,
+        30,
+        |_| Box::new(SilentSink::new(48_000)),
+    )
+    .unwrap();
+
+    let expected = session.scene();
+    assert_eq!(session.render_scene(), &expected);
+    session.play(0);
+    for now_ns in [0, 100_000_000, 1_000_000_000, 5_000_000_000, 11_000_000_000] {
+        session.advance(now_ns);
+        let expected = session.scene();
+        assert_eq!(session.render_scene(), &expected, "at {now_ns}ns");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 type SoundLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32)>>>;
 type ScheduleLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32, u64)>>>;
 

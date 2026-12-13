@@ -200,6 +200,7 @@ pub struct Session {
     /// Chart time from the clock model, including the lead-in that lies before the playable
     /// span (`Playback::advance_to` clamps its own cursor, so it cannot report this).
     chart_t: Option<f64>,
+    render_scene: Option<Scene>,
     telemetry: TouchTelemetry,
     sfx_telemetry: SfxTelemetry,
     sfx: SfxConfig,
@@ -502,6 +503,7 @@ impl Session {
             result: None,
             surface: (1, 1),
             chart_t: None,
+            render_scene: None,
             telemetry: TouchTelemetry::default(),
             sfx_telemetry: SfxTelemetry::default(),
             sfx: SfxConfig::default(),
@@ -957,6 +959,21 @@ impl Session {
             scene.judge_line_glow_percent = 100;
         }
         scene
+    }
+
+    pub fn render_scene(&mut self) -> &Scene {
+        let previous = self.render_scene.take();
+        let mut scene = self
+            .playback
+            .scene_with_caption_rows_reusing(true, previous);
+        if self.phase == Phase::Ready {
+            scene.ready_tick = None;
+            scene.background_alpha_percent = 100;
+            scene.judge_line_center_percent = 100;
+            scene.judge_line_glow_percent = 100;
+        }
+        self.render_scene = Some(scene);
+        self.render_scene.as_ref().expect("render scene was stored")
     }
 
     /// The result timeline keeps its own 60 Hz clock after chart playback stops.

@@ -12,7 +12,7 @@ pub const fn is_red_chart_side(side: u8) -> bool {
 
 /// One visible object. Positions are the game's rounded pixel coordinates in the 768x1360
 /// playfield (`x` right, `y` down), exactly the values in the object record's `+0x64/+0x68`.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SceneNote {
     /// Index into the chart's note array.
     pub index: u32,
@@ -133,7 +133,7 @@ pub struct SceneNote {
     pub body_angle: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SwitchRing {
     pub position: (f32, f32),
     pub diagonal: bool,
@@ -198,7 +198,7 @@ impl SceneNote {
 /// level model then moves the upper half by `e4c`, the lower border by `e48`, and extends the
 /// shared runway to `822 + e4c`. The renderer must read the lines from here instead of
 /// hardcoding them.
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct SceneGeo {
     pub hi_speed: f32,
     /// `e50`: lower ordinary-caption inset, `min(14*s, 140)`.
@@ -250,7 +250,7 @@ pub enum ImpactKind {
 }
 
 /// A judgement effect persists independently of the actor that triggered it.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SceneImpact {
     pub kind: ImpactKind,
     pub age: i32,
@@ -299,7 +299,7 @@ impl TopAssist {
 }
 
 /// One of the six caption actors on a screen half.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SceneCaption {
     pub grade: Grade,
     pub note: usize,
@@ -342,7 +342,7 @@ pub struct NoMissEffect {
     pub beams: [(i32, i32); 5],
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReflecFlight {
     pub x: i32,
     pub y: i32,
@@ -352,7 +352,7 @@ pub struct ReflecFlight {
     pub top: bool,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ReflecParticle {
     pub x: i32,
     pub y: i32,
@@ -362,7 +362,7 @@ pub struct ReflecParticle {
 }
 
 /// One player’s ordinary-mode HUD counters.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScoreReadout {
     pub score: u32,
     pub combo: u32,
@@ -417,7 +417,7 @@ impl From<rbsim::JudgeOutline> for SceneJudgeOutline {
 }
 
 /// Everything a renderer needs for one frame.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Scene {
     pub frame: i32,
     #[serde(skip_serializing)]

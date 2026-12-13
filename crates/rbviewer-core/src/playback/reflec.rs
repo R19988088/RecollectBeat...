@@ -78,14 +78,17 @@ impl ReflecPool {
         }
     }
 
-    pub fn flights(&self) -> Vec<ReflecFlight> {
-        self.slots.iter().filter_map(|s| s.flight).collect()
+    pub fn flights_into(&self, flights: &mut Vec<ReflecFlight>) {
+        flights.clear();
+        flights.extend(self.slots.iter().filter_map(|slot| slot.flight));
     }
 
-    pub fn particles(&self) -> Vec<ReflecParticle> {
-        self.slots
-            .iter()
-            .flat_map(|s| s.particles.iter().copied())
-            .collect()
+    pub fn particles_into(&self, particles: &mut Vec<ReflecParticle>) {
+        particles.clear();
+        particles.extend(
+            self.slots
+                .iter()
+                .flat_map(|slot| slot.particles.iter().copied()),
+        );
     }
 }

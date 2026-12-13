@@ -679,7 +679,11 @@ impl Viewer {
     }
 
     fn render(&mut self) {
-        self.last_scene = self.playback.as_ref().map(|p| p.scene());
+        let previous = self.last_scene.take();
+        self.last_scene = self
+            .playback
+            .as_ref()
+            .map(|playback| playback.scene_with_caption_rows_reusing(false, previous));
         // Preview mode always shows both halves, so both judgement lines are visible even though
         // the "show opponent" product option is off.
         let show_opponent = self.options.shows_opponent();

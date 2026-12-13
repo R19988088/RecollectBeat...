@@ -53,6 +53,8 @@ pub struct Playback {
     point_events: HashMap<usize, Vec<(bool, i32)>>,
     point_event_cursor: usize,
     impact_pool: scene::ImpactPool,
+    judge_zones: Vec<crate::scene::SceneJudgeZone>,
+    judge_outlines: Vec<crate::scene::SceneJudgeOutline>,
     difficulty: rbchart::Difficulty,
     finish_beams: [[(i32, i32); 5]; 2],
 }
@@ -91,6 +93,16 @@ impl Playback {
             options.gauge_mode,
             options.judge_area(),
         );
+        let judge_zones = engine
+            .judge_zones()
+            .into_iter()
+            .map(crate::scene::SceneJudgeZone::from)
+            .collect();
+        let judge_outlines = engine
+            .judge_outlines()
+            .into_iter()
+            .map(crate::scene::SceneJudgeOutline::from)
+            .collect();
         let finish_beams = scene::finish_beam_positions(&runtime);
 
         let mut playback = Playback {
@@ -109,6 +121,8 @@ impl Playback {
             point_events: HashMap::new(),
             point_event_cursor: 0,
             impact_pool: Default::default(),
+            judge_zones,
+            judge_outlines,
             difficulty: rbchart::Difficulty::Basic,
             finish_beams,
         };
@@ -143,6 +157,18 @@ impl Playback {
         if let Engine::Game(sim) = &mut self.engine {
             sim.set_difficulty(difficulty);
         }
+        self.judge_zones = self
+            .engine
+            .judge_zones()
+            .into_iter()
+            .map(crate::scene::SceneJudgeZone::from)
+            .collect();
+        self.judge_outlines = self
+            .engine
+            .judge_outlines()
+            .into_iter()
+            .map(crate::scene::SceneJudgeOutline::from)
+            .collect();
     }
 
     /// The READY component finishes before the chart clock leaves -150.
@@ -502,13 +528,16 @@ mod tests {
                 for frame in note.start_frames + 1..note.arrival() {
                     actor.advance(frame, bpm, false);
                     let head = scene_render::scene_note(
-                        &actor,
-                        &visual,
-                        note,
-                        &MotionHistory::default(),
-                        frame,
-                        Some(&[]),
-                        0.0,
+                        None,
+                        scene_render::SceneNoteInput {
+                            actor: &actor,
+                            visual: &visual,
+                            note,
+                            motion: &MotionHistory::default(),
+                            frame,
+                            point_events: Some(&[]),
+                            step_fraction: 0.0,
+                        },
                     );
                     let (vx, vy) = actor.velocity();
                     let expected = if note.top {
@@ -588,8 +617,18 @@ mod tests {
             actor.advance(frame, runtime.bpm_at(note.arrival()), false);
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if let Some((c0, head, tail)) = samples.next_if(|row| row.0 == actor.c0) {
-                let actual =
-                    scene_render::scene_note(&actor, &visual, note, &motion, frame, Some(&[]), 0.0);
+                let actual = scene_render::scene_note(
+                    None,
+                    scene_render::SceneNoteInput {
+                        actor: &actor,
+                        visual: &visual,
+                        note,
+                        motion: &motion,
+                        frame,
+                        point_events: Some(&[]),
+                        step_fraction: 0.0,
+                    },
+                );
                 assert_eq!(
                     ((actual.x, actual.y), actual.tail_pos),
                     (head, tail),
@@ -635,8 +674,18 @@ mod tests {
             }
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if let Some((_, y, tail_y)) = samples.next_if(|row| row.0 == frame) {
-                let head =
-                    scene_render::scene_note(&actor, &visual, note, &motion, frame, Some(&[]), 0.0);
+                let head = scene_render::scene_note(
+                    None,
+                    scene_render::SceneNoteInput {
+                        actor: &actor,
+                        visual: &visual,
+                        note,
+                        motion: &motion,
+                        frame,
+                        point_events: Some(&[]),
+                        step_fraction: 0.0,
+                    },
+                );
                 assert_eq!(
                     (head.y, head.tail_pos),
                     (y as f32, Some((192.0, tail_y as f32))),
@@ -666,14 +715,35 @@ mod tests {
             actor.advance(frame, runtime.bpm_at(note.arrival()), false);
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if actor.c0 == 0 {
-                let head =
-                    scene_render::scene_note(&actor, &visual, note, &motion, frame, Some(&[]), 0.0);
+                let head = scene_render::scene_note(
+                    None,
+                    scene_render::SceneNoteInput {
+                        actor: &actor,
+                        visual: &visual,
+                        note,
+                        motion: &motion,
+                        frame,
+                        point_events: Some(&[]),
+                        step_fraction: 0.0,
+                    },
+                );
                 assert_eq!(head.tail_pos, Some((87.0, 735.0)));
             }
         }
         // The non-atomic snap has c0=-56 but shrinking-state age 55 and
         // remaining=45. Compare the pose at that state age.
-        let head = scene_render::scene_note(&actor, &visual, note, &motion, 920, Some(&[]), 0.0);
+        let head = scene_render::scene_note(
+            None,
+            scene_render::SceneNoteInput {
+                actor: &actor,
+                visual: &visual,
+                note,
+                motion: &motion,
+                frame: 920,
+                point_events: Some(&[]),
+                step_fraction: 0.0,
+            },
+        );
         assert_eq!((head.c0, head.x, head.y), (-55, 192.0, 1098.0));
         assert_eq!(head.body_window_steps, 73.0);
         assert_eq!(head.tail_pos, Some((146.0, 937.0)));
@@ -754,5 +824,29 @@ mod tests {
         .unwrap();
         auto.advance_to(time_at_frame(400));
         assert_eq!(auto.scene().life[0], rbsim::Life::default());
+    }
+
+    #[test]
+    fn reusing_scene_buffers_preserves_fresh_snapshot_values_across_seek_and_play() {
+        let chart = Chart::from_json(include_str!(
+            "../../../viewer/tests/fixtures/synthetic.json"
+        ))
+        .unwrap();
+        let options = Options {
+            mode: Mode::Auto,
+            ..Options::default()
+        };
+        let mut reused = Playback::new(chart.clone(), options).unwrap();
+        let mut fresh = Playback::new(chart, options).unwrap();
+        let mut previous = None;
+
+        for time in [-4.0, -0.1, 0.5, 1.2, 3.0, 2.0, 8.0, 1.0] {
+            reused.advance_to(time);
+            fresh.advance_to(time);
+            let expected = fresh.scene_with_caption_rows(true);
+            let actual = reused.scene_with_caption_rows_reusing(true, previous);
+            assert_eq!(actual, expected, "snapshot differs at {time}s");
+            previous = Some(actual);
+        }
     }
 }

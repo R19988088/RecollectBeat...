@@ -971,10 +971,12 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 // Frame time and DAC anchors share CLOCK_MONOTONIC. Sampling the
                 // looper after dispatch can cross a 60 Hz boundary.
                 active.advance(frame_time);
-                let scene = active.scene();
+                let shows_opponent = active.shows_opponent();
+                let scene = active.render_scene();
+                let difficulty = scene.difficulty;
                 let rows = scene.score_readouts[0]
                     .map_or((false, false), |v| current.renderer.score_rows(v.unbroken));
-                current.render(Some(&scene), active.shows_opponent());
+                current.render(Some(scene), shows_opponent);
                 let mut available = [false; ENTRANCE];
                 let mut entrance_frames = 0;
                 if let Some((rank, tick)) = active.result_animation(frame_time) {
@@ -1008,7 +1010,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                                 frame,
                                 window.width().max(1) as u32,
                                 window.height().max(1) as u32,
-                                scene.difficulty,
+                                difficulty,
                             ) {
                                 error!("result movie {slot}: {e}");
                                 current.movie_failed[slot] = true;

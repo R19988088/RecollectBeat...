@@ -53,7 +53,7 @@ impl ImpactPool {
     }
 }
 
-use super::scene_render::{preview_visible, scene_note};
+use super::scene_render::{preview_visible, scene_note, SceneNoteBuffers, SceneNoteInput};
 use super::Playback;
 
 /// visits file records backwards, keeping the first five slots
@@ -137,13 +137,67 @@ impl Playback {
 
     /// The phone maps TOP and ordinary captions to the same three user-positioned slots.
     pub fn scene_with_caption_rows(&self, merge_rows: bool) -> Scene {
-        let mut notes = Vec::with_capacity(self.engine.actors().len());
+        self.scene_with_caption_rows_reusing(merge_rows, None)
+    }
+
+    /// Build the next snapshot using the preceding snapshot's vector capacities where possible.
+    pub fn scene_with_caption_rows_reusing(
+        &self,
+        merge_rows: bool,
+        previous: Option<Scene>,
+    ) -> Scene {
+        let mut previous = previous;
+        let mut notes = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.notes))
+            .unwrap_or_default();
+        let mut impacts = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.impacts))
+            .unwrap_or_default();
+        let mut reflec_flights = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.reflec_flights))
+            .unwrap_or_default();
+        let mut reflec_particles = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.reflec_particles))
+            .unwrap_or_default();
+        let mut wall_reflections = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.wall_reflections))
+            .unwrap_or_default();
+        let mut top_assists = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.top_assists))
+            .unwrap_or_default();
+        let mut captions = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.captions))
+            .unwrap_or_default();
+        let mut judge_zones = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.judge_zones))
+            .unwrap_or_default();
+        let mut judge_outlines = previous
+            .as_mut()
+            .map(|scene| std::mem::take(&mut scene.judge_outlines))
+            .unwrap_or_default();
+        impacts.clear();
+        reflec_flights.clear();
+        reflec_particles.clear();
+        wall_reflections.clear();
+        top_assists.clear();
+        captions.clear();
+        judge_zones.clear();
+        judge_outlines.clear();
         let players = self.engine.players();
         let game_mode = players.is_some();
         let opponent_gauge = players.map_or(0, |players| players[1].gauge);
         let frame = self.frame();
         let step_fraction = self.step_fraction();
         let show_opponent = self.options.shows_opponent();
+        let mut notes_written = 0;
         for actor in self.engine.actors() {
             let note = self.runtime.note(actor.note_index);
             let visual = &self.visuals[actor.note_index];
@@ -164,16 +218,31 @@ impl Playback {
             } else {
                 None
             };
-            notes.push(scene_note(
-                actor,
-                visual,
-                note,
-                &self.motion,
-                frame,
-                point_events,
-                step_fraction,
-            ));
+            let previous_note = if notes_written < notes.len() {
+                Some(SceneNoteBuffers::take(&mut notes[notes_written]))
+            } else {
+                None
+            };
+            let note = scene_note(
+                previous_note,
+                SceneNoteInput {
+                    actor,
+                    visual,
+                    note,
+                    motion: &self.motion,
+                    frame,
+                    point_events,
+                    step_fraction,
+                },
+            );
+            if notes_written < notes.len() {
+                notes[notes_written] = note;
+            } else {
+                notes.push(note);
+            }
+            notes_written += 1;
         }
+        notes.truncate(notes_written);
         let line_entry = self.judge_line_entry_percent();
         let stage_tick = self.stage_tick();
         Scene {
@@ -191,8 +260,14 @@ impl Playback {
             } else {
                 100
             },
-            reflec_flights: self.motion.reflec.flights(),
-            reflec_particles: self.motion.reflec.particles(),
+            reflec_flights: {
+                self.motion.reflec.flights_into(&mut reflec_flights);
+                reflec_flights
+            },
+            reflec_particles: {
+                self.motion.reflec.particles_into(&mut reflec_particles);
+                reflec_particles
+            },
             ready_tick: self.ready_tick(),
             time_s: self.time_s,
             bpm: self.runtime.field_bpm_at(frame),
@@ -253,46 +328,49 @@ impl Playback {
                 )
             }),
             notes,
-            impacts: self.impacts(frame),
-            top_assists: self
-                .motion
-                .assist_due
-                .iter()
-                .enumerate()
-                .flat_map(|(half, due)| {
-                    due.iter()
-                        .enumerate()
-                        .filter_map(move |(column, &arrival)| {
-                            TopAssist::from_countdown(arrival? - frame, column, half == 0)
+            impacts: {
+                self.impacts_into(&mut impacts, frame);
+                impacts
+            },
+            top_assists: {
+                top_assists.extend(self.motion.assist_due.iter().enumerate().flat_map(
+                    |(half, due)| {
+                        due.iter()
+                            .enumerate()
+                            .filter_map(move |(column, &arrival)| {
+                                TopAssist::from_countdown(arrival? - frame, column, half == 0)
+                            })
+                    },
+                ));
+                top_assists
+            },
+            wall_reflections: {
+                wall_reflections.extend(self.motion.reflections.iter().filter_map(
+                    |(&(side, slot), &(start, index))| {
+                        let note = self.runtime.note(index);
+                        if !note.is_local() && !show_opponent {
+                            return None;
+                        }
+                        let (x, y) = note.geo.slot_point(slot, side, -1);
+                        let x = match slot {
+                            0..=8 | 16..=24 if x < rbsim::SCREEN_W / 2 => 0,
+                            0..=8 | 16..=24 => rbsim::SCREEN_W,
+                            _ => x,
+                        };
+                        Some(WallReflection {
+                            x,
+                            y,
+                            red: is_red_chart_side(note.side),
+                            age: frame - start,
                         })
-                })
-                .collect(),
-            wall_reflections: self
-                .motion
-                .reflections
-                .iter()
-                .filter_map(|(&(side, slot), &(start, index))| {
-                    let note = self.runtime.note(index);
-                    if !note.is_local() && !show_opponent {
-                        return None;
-                    }
-                    // puts lateral sway slots on the outer edge, one note
-                    // radius beyond the route corner. The slot determines y on either half.
-                    let (x, y) = note.geo.slot_point(slot, side, -1);
-                    let x = match slot {
-                        0..=8 | 16..=24 if x < rbsim::SCREEN_W / 2 => 0,
-                        0..=8 | 16..=24 => rbsim::SCREEN_W,
-                        _ => x,
-                    };
-                    Some(WallReflection {
-                        x,
-                        y,
-                        red: is_red_chart_side(note.side),
-                        age: frame - start,
-                    })
-                })
-                .collect(),
-            captions: self.captions(merge_rows).collect(),
+                    },
+                ));
+                wall_reflections
+            },
+            captions: {
+                captions.extend(self.captions(merge_rows));
+                captions
+            },
             stage_damage: self.impact_pool.field_miss.map(|index| {
                 index.map(|i| {
                     let event = &self.engine.judgement_events()[i];
@@ -302,58 +380,48 @@ impl Playback {
                     }
                 })
             }),
-            judge_zones: self
-                .engine
-                .judge_zones()
-                .into_iter()
-                .map(crate::scene::SceneJudgeZone::from)
-                .collect(),
-            judge_outlines: self
-                .engine
-                .judge_outlines()
-                .into_iter()
-                .map(crate::scene::SceneJudgeOutline::from)
-                .collect(),
+            judge_zones: {
+                judge_zones.extend_from_slice(&self.judge_zones);
+                judge_zones
+            },
+            judge_outlines: {
+                judge_outlines.extend_from_slice(&self.judge_outlines);
+                judge_outlines
+            },
         }
     }
-    fn impacts(&self, frame: i32) -> Vec<SceneImpact> {
+    fn impacts_into(&self, impacts: &mut Vec<SceneImpact>, frame: i32) {
         let events = self.engine.judgement_events();
-        let mut indexes: Vec<_> = self
-            .impact_pool
-            .slots
-            .iter()
-            .flatten()
-            .flatten()
-            .flatten()
-            .copied()
-            .collect();
-        indexes.sort_unstable();
-        indexes
-            .into_iter()
-            .map(|index| {
-                let event = &events[index];
-                let note = self.runtime.note(event.note_index);
-                let kind = match (event.grade, note.kind) {
-                    (Grade::Miss, _) => ImpactKind::Damage,
-                    (_, rbchart::Kind::Slide) => ImpactKind::Slide,
-                    (Grade::Keep, _) => ImpactKind::Keep,
-                    _ => ImpactKind::Hit,
-                };
-                // requests slots 0/1 of for damage.
-                let upper = note.route_side == 0;
-                let y = match (kind, upper) {
-                    (ImpactKind::Damage, true) => self.runtime.geo().border_line(1),
-                    (ImpactKind::Damage, false) => self.runtime.geo().border_line(0),
-                    _ => event.impact_position.1,
-                };
-                SceneImpact {
-                    kind,
-                    age: frame - event.frame,
-                    x: event.impact_position.0,
-                    y,
-                    upper,
-                }
-            })
-            .collect()
+        let mut indexes = [usize::MAX; 100];
+        let mut count = 0;
+        for index in self.impact_pool.slots.iter().flatten().flatten().flatten() {
+            indexes[count] = *index;
+            count += 1;
+        }
+        indexes[..count].sort_unstable();
+        impacts.clear();
+        impacts.extend(indexes[..count].iter().map(|&index| {
+            let event = &events[index];
+            let note = self.runtime.note(event.note_index);
+            let kind = match (event.grade, note.kind) {
+                (Grade::Miss, _) => ImpactKind::Damage,
+                (_, rbchart::Kind::Slide) => ImpactKind::Slide,
+                (Grade::Keep, _) => ImpactKind::Keep,
+                _ => ImpactKind::Hit,
+            };
+            let upper = note.route_side == 0;
+            let y = match (kind, upper) {
+                (ImpactKind::Damage, true) => self.runtime.geo().border_line(1),
+                (ImpactKind::Damage, false) => self.runtime.geo().border_line(0),
+                _ => event.impact_position.1,
+            };
+            SceneImpact {
+                kind,
+                age: frame - event.frame,
+                x: event.impact_position.0,
+                y,
+                upper,
+            }
+        }));
     }
 }

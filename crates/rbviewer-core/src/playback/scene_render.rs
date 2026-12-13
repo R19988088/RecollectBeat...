@@ -312,15 +312,61 @@ impl MotionHistory {
     }
 }
 
+#[derive(Default)]
+pub(super) struct SceneNoteBuffers {
+    collection_points: Vec<((f32, f32), i32)>,
+    switch_chain: Vec<(f32, f32)>,
+    switch_marks: Vec<Option<(f32, f32)>>,
+    switch_rings: Vec<crate::scene::SwitchRing>,
+    switch_point_kept: Vec<Option<bool>>,
+}
+
+impl SceneNoteBuffers {
+    pub(super) fn take(note: &mut SceneNote) -> Self {
+        Self {
+            collection_points: std::mem::take(&mut note.collection_points),
+            switch_chain: std::mem::take(&mut note.switch_chain),
+            switch_marks: std::mem::take(&mut note.switch_marks),
+            switch_rings: std::mem::take(&mut note.switch_rings),
+            switch_point_kept: std::mem::take(&mut note.switch_point_kept),
+        }
+    }
+}
+
+pub(super) struct SceneNoteInput<'a> {
+    pub(super) actor: &'a Actor,
+    pub(super) visual: &'a NoteVisual,
+    pub(super) note: &'a rbsim::RuntimeNote,
+    pub(super) motion: &'a MotionHistory,
+    pub(super) frame: i32,
+    pub(super) point_events: Option<&'a [(bool, i32)]>,
+    pub(super) step_fraction: f32,
+}
+
 pub(super) fn scene_note(
-    actor: &Actor,
-    visual: &NoteVisual,
-    note: &rbsim::RuntimeNote,
-    motion: &MotionHistory,
-    frame: i32,
-    point_events: Option<&[(bool, i32)]>,
-    step_fraction: f32,
+    previous: Option<SceneNoteBuffers>,
+    input: SceneNoteInput<'_>,
 ) -> SceneNote {
+    let SceneNoteInput {
+        actor,
+        visual,
+        note,
+        motion,
+        frame,
+        point_events,
+        step_fraction,
+    } = input;
+    let mut previous = previous.unwrap_or_default();
+    previous.collection_points.clear();
+    previous.switch_chain.clear();
+    previous.switch_marks.clear();
+    previous.switch_rings.clear();
+    previous.switch_point_kept.clear();
+    let mut collection_points = previous.collection_points;
+    let mut switch_chain = previous.switch_chain;
+    let mut switch_marks = previous.switch_marks;
+    let mut switch_rings = previous.switch_rings;
+    let mut switch_point_kept = previous.switch_point_kept;
     // only allocates bodies for playable records. Preview exposes
     // both complete chart parts.
     let playable_art = visual.local || point_events.is_none();
@@ -409,11 +455,6 @@ pub(super) fn scene_note(
             }
         }
     }
-    let mut switch_chain = Vec::new();
-    let mut switch_marks = Vec::new();
-    let mut switch_rings = Vec::new();
-    let mut switch_point_kept = Vec::new();
-    let mut collection_points = Vec::new();
     if playable_art && visual.kind == Kind::SwitchLong {
         let origin = motion.switches.get(&note.index).and_then(|b| b.origin);
         let display_steps = note.switch_markers.last().map_or(0, |p| p.offset.max(0));
