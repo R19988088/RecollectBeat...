@@ -12,8 +12,10 @@ function clocks() {
   );
   assert.deepEqual(
     advanceClock({ time: 1, lastNow: 1000, now: 1100, speed: 2, audioTime: 1.125 }),
-    { time: 1.125, lastNow: 1000 },
+    { time: 1.125, lastNow: 1100 },
   );
+  const songEnd = advanceClock({ time: 10, lastNow: 100, now: 10100, speed: 1, audioTime: 10.5 });
+  assert.equal(advanceClock({ ...songEnd, now: 10116, speed: 1 }).time, 10.516);
 }
 
 function boundaries() {

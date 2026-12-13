@@ -127,7 +127,7 @@ async function playbackLifecycle() {
   engine.setOffset(0.25);
   engine.startAt(1, 2);
   assert.equal(engine.isPlaying(), true);
-  assert.deepEqual(engine.context.sources[0].startCalls, [[0, 0.75]]);
+  assert.deepEqual(engine.context.sources[0].startCalls, [[10, 0.75]]);
   engine.context.currentTime = 10.5;
   assert.equal(engine.clockTime(0, 2), 2);
 
@@ -137,9 +137,33 @@ async function playbackLifecycle() {
   assert.equal(engine.snapshot(false, false).startOffset, 1.75);
   engine.startAt(-1, 1);
   assert.equal(engine.isPending(), true);
+  const scheduled = engine.context.sources.at(-1);
+  assert.deepEqual(scheduled.startCalls, [[11.75, 0]]);
+  assert.equal(engine.clockTime(0, 1), -1);
+  engine.context.currentTime = 11.8;
+  assert.equal(engine.isPending(), false);
+  assert.ok(Math.abs(engine.clockTime(0, 1) - 0.3) < 1e-9);
   engine.startAt(0.5, 1);
+  assert.equal(scheduled.stopCalls, 1);
   assert.equal(engine.isPending(), false);
   assert.equal(engine.context.sources.at(-1).startCalls[0][1], 0.25);
+  engine.context.currentTime = 12;
+  engine.setOffset(-0.25);
+  engine.seek(-1.25, true, 2);
+  const fast = engine.context.sources.at(-1);
+  assert.deepEqual(fast.startCalls, [[12.5, 0]]);
+  assert.equal(engine.clockTime(0, 2), -1.25);
+  engine.seek(-0.5, false, 1);
+  assert.equal(fast.stopCalls, 1);
+  assert.equal(engine.isPending(), false);
+  engine.startAt(4, 1);
+  assert.equal(engine.isPlaying(), false);
+  await engine.loadFile(file('late.ogg', 3), {
+    getPlayback: () => ({ time: -0.75, speed: 0.5, playing: true }),
+  });
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[13, 0]]);
+  engine.clear();
+  assert.equal(engine.isPending(), false);
 }
 
 async function songAndStaleFileRequests() {

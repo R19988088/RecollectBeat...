@@ -9,7 +9,7 @@ const MAX_WALL_CLOCK_STEP = 0.25;
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
 export function advanceClock({ time, lastNow, now, speed, audioTime = null }) {
-  if (audioTime != null) return { time: audioTime, lastNow };
+  if (audioTime != null) return { time: audioTime, lastNow: now };
   const previous = lastNow || now;
   const elapsed = clamp((now - previous) / 1000, 0, MAX_WALL_CLOCK_STEP);
   return { time: time + elapsed * speed, lastNow: now };

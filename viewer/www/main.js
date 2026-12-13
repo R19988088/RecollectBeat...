@@ -565,10 +565,6 @@ function stepFrame(now) {
     state.time = clock.time;
     state.lastNow = clock.lastNow;
 
-    if (audio.isPending() && audio.hasBuffer() && state.time >= 0) {
-      audio.startAt(state.time, state.speed);
-    }
-
     const boundary = resolveBoundary({
       time: state.time,
       first: state.first,
@@ -627,7 +623,7 @@ function stepFrame(now) {
 }
 
 function sampleClock(now) {
-  const audioTime = audio.hasBuffer() && audio.isPlaying() && state.time >= 0
+  const audioTime = audio.isPlaying()
     ? audio.clockTime(state.time, state.speed) : null;
   return advanceClock({ time: state.time, lastNow: state.lastNow, now, speed: state.speed, audioTime });
 }
@@ -1059,9 +1055,7 @@ function setAbLoop(a, b) {
 
 function loadAudioFile(file) {
   return audio.loadFile(file, {
-    time: state.time,
-    speed: state.speed,
-    playing: state.playing,
+    getPlayback: () => state,
     onReadError: (error) => setStatus('临时音频读取失败：' + errorText(error), true),
     onDecodeError: (label, error) =>
       setStatus(`${label} 音频解码失败，使用墙钟：${errorText(error)}`, true),
@@ -1071,9 +1065,7 @@ function loadAudioFile(file) {
 function loadSongAudio(song) {
   if (!state.useSongAudio || !song?.audio || !song.dir) return null;
   return audio.loadSong(song, {
-    time: state.time,
-    speed: state.speed,
-    playing: state.playing,
+    getPlayback: () => state,
     onReadError: (error) => {
       setStatus(`${song.title} 曲目音频加载失败，使用墙钟`, true);
       console.warn('song audio:', error);

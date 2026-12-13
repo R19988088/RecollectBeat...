@@ -15,7 +15,6 @@ export class AudioEngine {
     this.kind = null;
     this.src = null;
     this.ok = false;
-    this.pending = false;
     this.token = 0;
     this.startOffset = 0;
     this.startContext = 0;
@@ -61,7 +60,7 @@ export class AudioEngine {
   }
 
   isPending() {
-    return this.pending;
+    return this.isPlaying() && this.context.currentTime < this.startContext;
   }
 
   kindName() {
@@ -132,10 +131,8 @@ export class AudioEngine {
       this.kind = kind;
       this.src = src;
       this.ok = true;
-      this.pending = false;
-      this.startOffset = Math.max(0, Math.min(options.time, buffer.duration));
-      this.startContext = context.currentTime;
-      if (options.playing) this.startAt(options.time, options.speed);
+      const playback = options.getPlayback?.() ?? options;
+      this.seek(playback.time, playback.playing, playback.speed);
     } catch (error) {
       if (token === this.token) {
         this.ok = false;
@@ -146,16 +143,12 @@ export class AudioEngine {
 
   seek(time, playing, speed) {
     if (!this.buffer) return;
-    if (time < 0) {
-      this.stopSource();
-      this.pending = playing;
-    } else if (playing) {
+    if (playing) {
       this.startAt(time, speed);
     } else {
       this.stopSource();
       this.startOffset = Math.max(0, Math.min(time - this.offset, this.buffer.duration));
       this.startContext = this.context ? this.context.currentTime : 0;
-      this.pending = false;
     }
   }
 
@@ -163,11 +156,9 @@ export class AudioEngine {
     const context = this.ensureContext();
     if (!context || !this.buffer) return;
     this.stopSource();
-    if (time < 0) {
-      this.pending = true;
-      return;
-    }
-    const offset = Math.max(0, Math.min(time - this.offset, this.buffer.duration));
+    const position = time - this.offset;
+    if (position >= this.buffer.duration) return;
+    const offset = Math.max(0, position);
     const source = context.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = speed;
@@ -175,11 +166,12 @@ export class AudioEngine {
     source.onended = () => {
       if (this.source === source) this.source = null;
     };
-    source.start(0, offset);
+    const now = context.currentTime;
+    const start = now + Math.max(0, -position) / speed;
+    source.start(start, offset);
     this.source = source;
     this.startOffset = offset;
-    this.startContext = context.currentTime;
-    this.pending = false;
+    this.startContext = start;
   }
 
   stopSource() {
@@ -202,7 +194,6 @@ export class AudioEngine {
     this.src = null;
     this.kind = null;
     this.ok = false;
-    this.pending = false;
   }
 
   async loadSfxSet(set, manifest) {
@@ -272,8 +263,8 @@ export class AudioEngine {
       kind: this.kind,
       src: this.src,
       ok: this.ok,
-      pending: this.pending,
-      playing: this.isPlaying(),
+      pending: this.isPending(),
+      playing: this.isPlaying() && !this.isPending(),
       duration: this.buffer?.duration ?? null,
       startOffset: this.startOffset,
       context: this.context?.state ?? null,
