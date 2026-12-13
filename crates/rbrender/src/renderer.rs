@@ -76,64 +76,15 @@ struct Instance {
     flags: u32,
     rotation_sin: f32,
     rotation_cos: f32,
-    animation_id: u32,
-    animation_tick: i32,
     // Projected atlas quads store their two numerator axes in half and the
     // rotation pair. These coefficients give the depth change along each axis.
     perspective: [f32; 2],
+    animation_id: u32,
+    animation_tick: i32,
 }
 
-const INSTANCE_ATTRS: [wgpu::VertexAttribute; 10] = [
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 0,
-        shader_location: 0,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 8,
-        shader_location: 1,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x4,
-        offset: 16,
-        shader_location: 2,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
-        offset: 32,
-        shader_location: 3,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 36,
-        shader_location: 4,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: 44,
-        shader_location: 5,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Uint32,
-        offset: 52,
-        shader_location: 6,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
-        offset: 56,
-        shader_location: 7,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32,
-        offset: 60,
-        shader_location: 8,
-    },
-    wgpu::VertexAttribute {
-        format: wgpu::VertexFormat::Float32x2,
-        offset: std::mem::offset_of!(Instance, perspective) as u64,
-        shader_location: 9,
-    },
+const INSTANCE_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
+    0 => Float32x4, 1 => Float32x4, 2 => Float32, 3 => Float32x4, 4 => Uint32, 5 => Float32x4
 ];
 
 /// Visual-style bundle handed to the scene instance builder every frame: the user's customize

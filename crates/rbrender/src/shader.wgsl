@@ -33,17 +33,18 @@ struct VertexOut {
 @vertex
 fn vs_main(
     @builtin(vertex_index) vertex_index: u32,
-    @location(0) center: vec2<f32>,
-    @location(1) half_size: vec2<f32>,
-    @location(2) color: vec4<f32>,
-    @location(3) radius: f32,
-    @location(4) uv_min: vec2<f32>,
-    @location(5) uv_max: vec2<f32>,
-    @location(6) flags: u32,
-    @location(7) rotation_sin: f32,
-    @location(8) rotation_cos: f32,
-    @location(9) perspective: vec2<f32>,
+    @location(0) placement: vec4<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) radius: f32,
+    @location(3) bounds: vec4<f32>,
+    @location(4) flags: u32,
+    @location(5) transform: vec4<f32>,
 ) -> VertexOut {
+    let center = placement.xy;
+    let half_size = placement.zw;
+    let rotation_sin = transform.x;
+    let rotation_cos = transform.y;
+    let perspective = transform.zw;
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(-1.0, -1.0),
         vec2<f32>(1.0, -1.0),
@@ -72,9 +73,9 @@ fn vs_main(
     out.half_size = half_size;
     out.radius = min(radius, min(half_size.x, half_size.y));
     out.color = color;
-    out.uv = mix(uv_min, uv_max, (corner + vec2<f32>(1.0, 1.0)) * 0.5);
+    out.uv = mix(bounds.xy, bounds.zw, (corner + vec2<f32>(1.0, 1.0)) * 0.5);
     out.flags = flags;
-    out.sprite_bounds = vec4<f32>(uv_min, uv_max);
+    out.sprite_bounds = bounds;
     return out;
 }
 

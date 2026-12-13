@@ -279,13 +279,12 @@ pub(super) fn pipelines(renderer: &super::Renderer) -> Pipelines {
         let fragment = if matches!(mode, Blend::Multiply) { "fs_multiply" } else { "fs_main" };
         let buffers = [
             Some(VertexBufferLayout { array_stride: size_of::<Vertex>() as u64, step_mode: VertexStepMode::Vertex,
-                attributes: &vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 8 => Float32] }),
+                attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32] }),
             Some(VertexBufferLayout { array_stride: size_of::<super::Instance>() as u64, step_mode: VertexStepMode::Instance,
                 attributes: &[
-                    VertexAttribute { shader_location: 4, offset: 0, format: VertexFormat::Float32x2 },
-                    VertexAttribute { shader_location: 5, offset: 8, format: VertexFormat::Float32x2 },
-                    VertexAttribute { shader_location: 6, offset: 16, format: VertexFormat::Float32x4 },
-                    VertexAttribute { shader_location: 7, offset: 56, format: VertexFormat::Float32x2 },
+                    VertexAttribute { shader_location: 4, offset: std::mem::offset_of!(super::Instance, center) as u64, format: VertexFormat::Float32x4 },
+                    VertexAttribute { shader_location: 5, offset: std::mem::offset_of!(super::Instance, color) as u64, format: VertexFormat::Float32x4 },
+                    VertexAttribute { shader_location: 6, offset: std::mem::offset_of!(super::Instance, rotation_sin) as u64, format: VertexFormat::Float32x2 },
                 ] }),
         ];
         device.create_render_pipeline(&RenderPipelineDescriptor {
