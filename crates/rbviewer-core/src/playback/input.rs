@@ -10,7 +10,7 @@
 //! Contact sets are iterated by pointer id, so the same event stream yields the same touch list
 //! and therefore the same judgement log, regardless of hash-map iteration order.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use rbsim::Touch;
 
@@ -57,6 +57,7 @@ impl PointerEvent {
 pub struct PointerTracker {
     pending: Vec<PointerEvent>,
     contacts: BTreeMap<u32, Touch>,
+    touches: Vec<Touch>,
 }
 
 impl PointerTracker {
@@ -79,26 +80,22 @@ impl PointerTracker {
     pub fn reset(&mut self) {
         self.pending.clear();
         self.contacts.clear();
+        self.touches.clear();
     }
 
     /// The touches active during the logic step that enters `frame`: every event due at or before
     /// `frame` is applied first. Pointers that went down in this step are new presses; the rest
     /// are holds.
     pub fn touches_for_step(&mut self, frame: i32) -> Vec<Touch> {
-        let mut due = Vec::new();
-        let mut later = Vec::new();
-        for event in self.pending.drain(..) {
-            if event.due_frame() <= frame {
-                due.push(event);
-            } else {
-                later.push(event);
-            }
-        }
-        self.pending = later;
+        self.step_touches(frame).to_vec()
+    }
 
-        let mut pressed_this_step = BTreeSet::new();
-        let mut taps = Vec::new();
-        for event in due {
+    pub(super) fn step_touches(&mut self, frame: i32) -> &[Touch] {
+        self.touches.clear();
+        self.pending.retain(|event| {
+            if event.due_frame() > frame {
+                return true;
+            }
             match event.action {
                 PointerAction::Down => {
                     let mut touch = Touch::new_press(event.x, event.y);
@@ -107,7 +104,6 @@ impl PointerTracker {
                     let lifetime = (u64::from(event.pointer) << 32) | u64::from(frame as u32);
                     touch.contact = Some((lifetime, event.x, event.y));
                     self.contacts.insert(event.pointer, touch);
-                    pressed_this_step.insert(event.pointer);
                 }
                 PointerAction::Move => {
                     if let Some(touch) = self.contacts.get_mut(&event.pointer) {
@@ -115,24 +111,24 @@ impl PointerTracker {
                     }
                 }
                 PointerAction::Up => {
-                    self.contacts.remove(&event.pointer);
-                    if pressed_this_step.remove(&event.pointer) {
-                        taps.push(Touch::new_press(event.x, event.y));
+                    if self
+                        .contacts
+                        .remove(&event.pointer)
+                        .is_some_and(|contact| contact.is_new)
+                    {
+                        self.touches.push(Touch::new_press(event.x, event.y));
                     }
                 }
             }
+            false
+        });
+        let taps = self.touches.len();
+        for touch in self.contacts.values_mut() {
+            self.touches.push(*touch);
+            touch.is_new = false;
         }
-
-        let mut touches: Vec<Touch> = self
-            .contacts
-            .iter()
-            .map(|(pointer, touch)| Touch {
-                is_new: pressed_this_step.contains(pointer),
-                ..*touch
-            })
-            .collect();
-        touches.extend(taps);
-        touches
+        self.touches.rotate_left(taps);
+        &self.touches
     }
 }
 
@@ -222,6 +218,20 @@ mod tests {
         b.push(event(3, PointerAction::Down, 30, 30, 1.0));
         b.push(event(9, PointerAction::Down, 90, 90, 1.0));
         assert_eq!(a.touches_for_step(60), b.touches_for_step(60));
+    }
+
+    #[test]
+    fn recycled_contact_precedes_completed_taps_and_turns_into_a_hold() {
+        let mut tracker = PointerTracker::new();
+        tracker.push(event(1, PointerAction::Down, 9, 0, 2.0));
+        tracker.push(event(2, PointerAction::Down, 1, 0, 1.0));
+        tracker.push(event(2, PointerAction::Up, 2, 0, 1.0));
+        tracker.push(event(2, PointerAction::Down, 3, 0, 1.0));
+        let touches = tracker.step_touches(60);
+        assert_eq!(kinds(touches), [true, true]);
+        assert_eq!((touches[0].x, touches[1].x), (3, 2));
+        assert_eq!(kinds(tracker.step_touches(61)), [false]);
+        assert_eq!(kinds(tracker.step_touches(120)), [true, false]);
     }
 
     #[test]

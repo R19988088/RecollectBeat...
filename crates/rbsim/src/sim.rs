@@ -53,6 +53,7 @@ pub struct Sim {
     /// Scheduled automatic judgements. In normal play only the opponent's objects are scheduled;
     /// in AutoPlay every object of both halves is.
     schedule: JudgementSchedule,
+    used_touches: Vec<bool>,
     /// AutoPlay: judge every object of both halves at its arrival with JUST and keep every long /
     /// switch-long body, without touch input.
     autoplay: bool,
@@ -128,6 +129,7 @@ impl Sim {
             log: JudgementLog::default(),
             opponent,
             schedule: JudgementSchedule::default(),
+            used_touches: Vec::new(),
             autoplay,
             spawn_order,
             spawn_cursor: 0,
@@ -226,26 +228,32 @@ impl Sim {
         // Local side: every live object of the local chart half reacts to the touches. A press
         // claims at most one object; the object order is the spawn order. AutoPlay ignores the
         // touches: its hits are scheduled when the objects spawn and applied below.
-        let mut used = vec![false; touches.len()];
         let count = self.actors.len();
         if !self.autoplay {
+            let mut used = std::mem::take(&mut self.used_touches);
+            used.clear();
+            used.resize(touches.len(), false);
             for i in 0..count {
                 if self.actors[i].alive {
                     report.events += self.judge_actor(i, frame, touches, &mut used);
                 }
             }
+            self.used_touches = used;
         }
 
         // Apply the scheduled judgements of this frame (the opponent in normal play, both halves
         // in AutoPlay).
         let scheduled = self.schedule.take_for_frame(frame);
-        for entry in scheduled.due {
+        if !scheduled.is_empty() {
+            let carried = self.schedule.pending_len();
             // `scheduled_judge` can spawn reflection targets, and `spawn_note` appends their own
             // scheduled hit to the queue. The schedule keeps those new entries ahead of the
             // carried-over future entries when this frame finishes.
-            report.events += self.scheduled_judge(entry.note_index, entry.grade);
+            for entry in &scheduled {
+                report.events += self.scheduled_judge(entry.note_index, entry.grade);
+            }
+            self.schedule.finish_frame(scheduled, carried);
         }
-        self.schedule.finish_frame(scheduled.future);
 
         // Long-note bodies. In AutoPlay every body of both halves is kept; in normal play only
         // the opponent's bodies are driven here (the local body needs touch contact).

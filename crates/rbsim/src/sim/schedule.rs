@@ -16,15 +16,13 @@ pub(super) struct ScheduledJudgement {
 #[derive(Debug, Default)]
 pub(super) struct JudgementSchedule {
     entries: Vec<ScheduledJudgement>,
-}
-
-pub(super) struct FrameSchedule {
-    pub(super) due: Vec<ScheduledJudgement>,
-    pub(super) future: Vec<ScheduledJudgement>,
+    due: Vec<ScheduledJudgement>,
+    next_frame: Option<i32>,
 }
 
 impl JudgementSchedule {
     pub(super) fn push(&mut self, frame: i32, note_index: usize, grade: Grade) {
+        self.next_frame = Some(self.next_frame.map_or(frame, |next| next.min(frame)));
         self.entries.push(ScheduledJudgement {
             frame,
             note_index,
@@ -33,26 +31,41 @@ impl JudgementSchedule {
     }
 
     /// Remove the current frame's entries and discard entries that are already late.
-    ///
-    /// The simulation applies `due` before appending `future` back to the queue. Any entries
-    /// created while applying `due` therefore stay ahead of the carried-over future entries, which
-    /// matches the previous frame loop's ordering.
-    pub(super) fn take_for_frame(&mut self, frame: i32) -> FrameSchedule {
-        let entries = std::mem::take(&mut self.entries);
-        let mut due = Vec::new();
-        let mut future = Vec::with_capacity(entries.len());
-        for entry in entries {
-            if entry.frame == frame {
-                due.push(entry);
-            } else if entry.frame > frame {
-                future.push(entry);
-            }
+    pub(super) fn take_for_frame(&mut self, frame: i32) -> Vec<ScheduledJudgement> {
+        if self.next_frame.is_none_or(|next| next > frame) {
+            return Vec::new();
         }
-        FrameSchedule { due, future }
+        self.next_frame = None;
+        self.entries.retain(|entry| {
+            if entry.frame == frame {
+                self.due.push(*entry);
+            }
+            if entry.frame <= frame {
+                return false;
+            }
+            self.next_frame = Some(
+                self.next_frame
+                    .map_or(entry.frame, |next| next.min(entry.frame)),
+            );
+            true
+        });
+        if self.due.is_empty() {
+            Vec::new()
+        } else {
+            std::mem::take(&mut self.due)
+        }
     }
 
-    pub(super) fn finish_frame(&mut self, future: Vec<ScheduledJudgement>) {
-        self.entries.extend(future);
+    pub(super) fn pending_len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub(super) fn finish_frame(&mut self, mut due: Vec<ScheduledJudgement>, carried: usize) {
+        if self.entries.len() > carried {
+            self.entries.rotate_left(carried);
+        }
+        due.clear();
+        self.due = due;
     }
 
     pub(super) fn cancel_note(&mut self, note_index: usize) {
@@ -71,14 +84,21 @@ mod tests {
         schedule.push(4, 11, Grade::Great);
 
         let frame = schedule.take_for_frame(3);
-        assert_eq!(frame.due[0].note_index, 10);
+        assert_eq!(frame[0].note_index, 10);
 
-        schedule.push(3, 12, Grade::Good);
-        schedule.finish_frame(frame.future);
+        let carried = schedule.pending_len();
+        schedule.push(4, 12, Grade::Good);
+        schedule.push(4, 13, Grade::Good);
+        schedule.finish_frame(frame, carried);
 
         let next = schedule.take_for_frame(4);
-        assert_eq!(next.due[0].note_index, 11);
-        assert!(schedule.take_for_frame(5).due.is_empty());
+        assert_eq!(
+            next.iter()
+                .map(|event| event.note_index)
+                .collect::<Vec<_>>(),
+            [12, 13, 11]
+        );
+        assert!(schedule.take_for_frame(5).is_empty());
     }
 
     #[test]
@@ -90,8 +110,8 @@ mod tests {
         schedule.cancel_note(10);
 
         let frame = schedule.take_for_frame(5);
-        assert_eq!(frame.due[0].note_index, 11);
-        assert!(frame.future.is_empty());
+        assert_eq!(frame[0].note_index, 11);
+        assert!(schedule.entries.is_empty());
     }
 
     #[test]
@@ -101,7 +121,7 @@ mod tests {
         schedule.push(4, 11, Grade::Great);
 
         let frame = schedule.take_for_frame(3);
-        assert!(frame.due.is_empty());
-        assert_eq!(frame.future[0].note_index, 11);
+        assert!(frame.is_empty());
+        assert_eq!(schedule.entries[0].note_index, 11);
     }
 }

@@ -106,12 +106,10 @@ impl Engine {
             Engine::Game(sim) => {
                 while sim.frame() < target {
                     let touches = match input.as_deref_mut() {
-                        Some(tracker) if !sim.autoplay() => {
-                            tracker.touches_for_step(sim.frame() + 1)
-                        }
-                        _ => Vec::new(),
+                        Some(tracker) if !sim.autoplay() => tracker.step_touches(sim.frame() + 1),
+                        _ => &[],
                     };
-                    sim.step(&touches);
+                    sim.step(touches);
                     trails.record(sim.frame(), sim.actors(), runtime);
                     sim.compact_dead_actors();
                 }
