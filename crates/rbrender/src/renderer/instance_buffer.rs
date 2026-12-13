@@ -37,6 +37,10 @@ impl InstanceBuffer {
         self.data.len()
     }
 
+    pub(super) fn capacity(&self) -> usize {
+        self.capacity
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.data.is_empty()
     }

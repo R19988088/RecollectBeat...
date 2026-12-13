@@ -56,7 +56,12 @@ impl DiagnosticsHandle {
         }
     }
 
-    pub(super) fn json(&self) -> String {
+    pub(super) fn json(
+        &self,
+        frame_instances: usize,
+        peak_frame_instances: usize,
+        instance_capacity: usize,
+    ) -> String {
         let Ok(diagnostics) = self.state.lock() else {
             return serde_json::json!({"error": "diagnostics lock poisoned"}).to_string();
         };
@@ -67,6 +72,9 @@ impl DiagnosticsHandle {
             "last_uncaptured_error": diagnostics.last_uncaptured_error,
             "device_lost": diagnostics.device_lost,
             "device_lost_message": diagnostics.device_lost_message,
+            "frame_instances": frame_instances,
+            "peak_frame_instances": peak_frame_instances,
+            "instance_capacity": instance_capacity,
         })
         .to_string()
     }

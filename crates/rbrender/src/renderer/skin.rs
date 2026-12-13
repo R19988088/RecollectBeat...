@@ -45,7 +45,7 @@ pub(super) struct SkinManifest {
 
 pub(super) struct Skin {
     pub(super) sprites: HashMap<String, Sprite>,
-    pub(super) roles: HashMap<String, String>,
+    pub(super) roles: HashMap<String, Sprite>,
     pub(super) has_counter_row: bool,
     pub(super) score_panel: super::score::ScorePanel,
     pub(super) atlas_w: u32,
@@ -57,9 +57,10 @@ impl Skin {
     pub(super) fn builtin() -> Self {
         let manifest: SkinManifest =
             serde_json::from_str(include_str!("../../../../assets/skin/atlas.json")).unwrap();
+        let roles = resolve_roles(manifest.roles, &manifest.sprites);
         Self {
             sprites: manifest.sprites,
-            roles: manifest.roles,
+            roles,
             atlas_w: manifest.atlas.width,
             atlas_h: manifest.atlas.height,
             has_counter_row: false,
@@ -68,12 +69,20 @@ impl Skin {
     }
 
     pub(super) fn role(&self, role: &str) -> Option<&Sprite> {
-        self.roles
-            .get(role)
-            .and_then(|name| self.sprites.get(name.as_str()))
+        self.roles.get(role)
     }
 
     pub(super) fn role_or(&self, role: &str, fallback_name: &str) -> Option<&Sprite> {
         self.role(role).or_else(|| self.sprites.get(fallback_name))
     }
+}
+
+pub(super) fn resolve_roles(
+    roles: HashMap<String, String>,
+    sprites: &HashMap<String, Sprite>,
+) -> HashMap<String, Sprite> {
+    roles
+        .into_iter()
+        .filter_map(|(role, name)| sprites.get(&name).copied().map(|sprite| (role, sprite)))
+        .collect()
 }

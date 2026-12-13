@@ -60,31 +60,32 @@ mod tests {
 
     #[test]
     fn only_the_default_ordinary_hit_stretches_columns_above_the_contact() {
+        let sprites = HashMap::from([
+            (
+                "spark".into(),
+                Sprite {
+                    x: 0,
+                    y: 0,
+                    w: 720,
+                    h: 228,
+                },
+            ),
+            (
+                "beam".into(),
+                Sprite {
+                    x: 800,
+                    y: 0,
+                    w: 64,
+                    h: 106,
+                },
+            ),
+        ]);
         let skin = Skin {
             roles: HashMap::from([
-                ("hit_sparks".into(), "spark".into()),
-                ("hit_column".into(), "beam".into()),
+                ("hit_sparks".into(), *sprites.get("spark").unwrap()),
+                ("hit_column".into(), *sprites.get("beam").unwrap()),
             ]),
-            sprites: HashMap::from([
-                (
-                    "spark".into(),
-                    Sprite {
-                        x: 0,
-                        y: 0,
-                        w: 720,
-                        h: 228,
-                    },
-                ),
-                (
-                    "beam".into(),
-                    Sprite {
-                        x: 800,
-                        y: 0,
-                        w: 64,
-                        h: 106,
-                    },
-                ),
-            ]),
+            sprites,
             atlas_w: 1024,
             atlas_h: 256,
             score_panel: Default::default(),

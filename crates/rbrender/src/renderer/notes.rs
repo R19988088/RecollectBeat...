@@ -663,15 +663,16 @@ mod tests {
         note.gold = false;
         note.waiting = false;
         let rect = |x, w, h| Sprite { x, y: 0, w, h };
+        let sprites = HashMap::from([
+            ("obj_bigbang_big_red".into(), rect(0, 360, 72)),
+            ("obj_bigbang_small_blue".into(), rect(360, 240, 72)),
+            ("obj_normal_blue".into(), rect(600, 72, 72)),
+            ("spark".into(), rect(0, 640, 144)),
+            ("eff_bt_59".into(), rect(800, 92, 30)),
+        ]);
         let skin = Skin {
-            roles: HashMap::from([("slide_sparks".into(), "spark".into())]),
-            sprites: HashMap::from([
-                ("obj_bigbang_big_red".into(), rect(0, 360, 72)),
-                ("obj_bigbang_small_blue".into(), rect(360, 240, 72)),
-                ("obj_normal_blue".into(), rect(600, 72, 72)),
-                ("spark".into(), rect(0, 640, 144)),
-                ("eff_bt_59".into(), rect(800, 92, 30)),
-            ]),
+            roles: HashMap::from([("slide_sparks".into(), *sprites.get("spark").unwrap())]),
+            sprites,
             atlas_w: 1024,
             atlas_h: 256,
             has_counter_row: false,

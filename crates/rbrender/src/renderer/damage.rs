@@ -154,7 +154,7 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::renderer::skin::SkinManifest;
+    use crate::renderer::skin::{resolve_roles, SkinManifest};
     use rbviewer_core::layout::{BORDER_BOTTOM, BORDER_TOP};
     use rbviewer_core::scene::ImpactKind;
 
@@ -200,10 +200,11 @@ mod tests {
     fn both_edges_sample_opposite_halves_of_the_same_spark_cell() {
         let manifest: SkinManifest =
             serde_json::from_str(include_str!("../../../../assets/skin/atlas.json")).unwrap();
+        let roles = resolve_roles(manifest.roles, &manifest.sprites);
         let skin = Skin {
             atlas_w: manifest.atlas.width,
             atlas_h: manifest.atlas.height,
-            roles: manifest.roles,
+            roles,
             sprites: manifest.sprites,
             score_panel: Default::default(),
             has_counter_row: false,

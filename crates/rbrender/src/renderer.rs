@@ -87,6 +87,8 @@ const INSTANCE_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32, 3 => Float32x4, 4 => Uint32, 5 => Float32x4
 ];
 
+const INITIAL_INSTANCE_CAPACITY: usize = 2048;
+
 /// Visual-style bundle handed to the scene instance builder every frame: the user's customize
 /// choices that affect drawing but never judgement.
 #[derive(Clone, Copy)]
@@ -202,6 +204,7 @@ pub struct Renderer {
     globals: wgpu::Buffer,
     sampler: wgpu::Sampler,
     instance_buffer: InstanceBuffer,
+    peak_frame_instances: usize,
     background_cache: BackgroundCache,
     scene_instances: SceneInstanceBuilder,
     skin: Option<Skin>,
@@ -464,7 +467,7 @@ impl Renderer {
             &ready_view,
             &lettering,
         );
-        let instance_buffer = InstanceBuffer::new(&device, 1024);
+        let instance_buffer = InstanceBuffer::new(&device, INITIAL_INSTANCE_CAPACITY);
 
         Ok(Renderer {
             surface,
@@ -489,6 +492,7 @@ impl Renderer {
             globals,
             sampler,
             instance_buffer,
+            peak_frame_instances: 0,
             background_cache: BackgroundCache::new(),
             scene_instances: SceneInstanceBuilder::new(),
             skin: None,
@@ -719,11 +723,12 @@ impl Renderer {
         let sprite_count = manifest.sprites.len();
         let role_count = manifest.roles.len();
         self.background_cache.invalidate();
+        let roles = skin::resolve_roles(manifest.roles, &manifest.sprites);
         let mut skin = Skin {
             score_panel: Default::default(),
             has_counter_row: false,
             sprites: manifest.sprites,
-            roles: manifest.roles,
+            roles,
             atlas_w: width,
             atlas_h: height,
         };
@@ -996,6 +1001,7 @@ impl Renderer {
             }
         }
 
+        self.peak_frame_instances = self.peak_frame_instances.max(self.instance_buffer.len());
         if self.instance_buffer.ensure_capacity(&self.device) {
             self.background_cache.invalidate_upload();
         }
@@ -1142,7 +1148,11 @@ impl Renderer {
     }
 
     pub fn diagnostics_json(&self) -> String {
-        self.diagnostics.json()
+        self.diagnostics.json(
+            self.instance_buffer.len(),
+            self.peak_frame_instances,
+            self.instance_buffer.capacity(),
+        )
     }
 }
 

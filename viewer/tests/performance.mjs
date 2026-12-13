@@ -107,10 +107,14 @@ async function main() {
           samples.sort((left, right) => left - right);
           const percentile = fraction => samples[Math.ceil(samples.length * fraction) - 1];
           return { samples: samples.length, p50_ms: percentile(.5), p95_ms: percentile(.95),
-            p99_ms: percentile(.99), max_ms: samples.at(-1), over_25_ms: samples.filter(ms => ms > 25).length };
+            p99_ms: percentile(.99), max_ms: samples.at(-1),
+            over_1920_fps_budget: samples.filter(ms => ms > 1000 / 1920).length,
+            over_240_fps_budget: samples.filter(ms => ms > 1000 / 240).length,
+            over_25_ms: samples.filter(ms => ms > 25).length };
         };
         const intervals = [];
         const slowRaf = [];
+        let rafDiagnostics = null;
         if (${RAF}) {
           const next = () => new Promise(resolve => requestAnimationFrame(resolve));
           viewer.setTime(${START_TIME});
@@ -125,12 +129,13 @@ async function main() {
             const now = await next();
             const elapsed = now - previous;
             intervals.push(elapsed);
-            if (${UNPACED} && elapsed > 4.17) {
+            if (${UNPACED} && elapsed > 1000 / 240) {
               slowRaf.push({ time: viewer.transport().time, ms: elapsed });
             }
             previous = now;
           }
           viewer.pause();
+          rafDiagnostics = viewer.diagnostics();
         }
         const durations = [];
         const slowTicks = [];
@@ -152,7 +157,7 @@ async function main() {
           const tick = viewer.tick(base + i * (1000 / 60));
           const elapsed = performance.now() - before;
           durations.push(elapsed);
-          if (elapsed > 4.17) slowTicks.push({ time: tick.transport.time, ms: elapsed });
+          if (elapsed > 1000 / 240) slowTicks.push({ time: tick.transport.time, ms: elapsed });
           if (!tick.transport.playing) break;
         }
         const playbackMs = performance.now() - playbackStart;
@@ -174,6 +179,7 @@ async function main() {
           slow_ticks: slowTicks.slice(0, 10),
           slow_raf: slowRaf.slice(0, 10),
           raf: intervals.length ? stats(intervals) : null,
+          raf_diagnostics: rafDiagnostics,
           state: {
             frame: playbackState.frame,
             time: playbackState.time,

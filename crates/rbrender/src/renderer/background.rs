@@ -200,27 +200,29 @@ mod tests {
     #[test]
     fn partial_atlas_keeps_both_judge_line_layers() {
         // Only the red centre and the blue band are supplied by the skin.
+        let red = Sprite {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 8,
+        };
+        let blue = Sprite {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 8,
+        };
         let skin = Skin {
             score_panel: Default::default(),
             has_counter_row: false,
             atlas_w: 16,
             atlas_h: 8,
-            sprites: ["red", "blue"]
-                .map(|name| {
-                    (
-                        name.into(),
-                        Sprite {
-                            x: 0,
-                            y: 0,
-                            w: 16,
-                            h: 8,
-                        },
-                    )
-                })
+            sprites: [("red", red), ("blue", blue)]
+                .map(|(name, sprite)| (name.into(), sprite))
                 .into(),
             roles: [
-                ("judge_line_local".into(), "red".into()),
-                ("judge_bg_opponent".into(), "blue".into()),
+                ("judge_line_local".into(), red),
+                ("judge_bg_opponent".into(), blue),
             ]
             .into(),
         };
