@@ -210,6 +210,9 @@ RB_FIXTURE_DIR=/path/to/fixtures cargo test -p rbviewer-core --test arcade_run1 
 node tests/browser.mjs
 ```
 
+网页 Game 模式在浏览器提供 `getCoalescedEvents()` 时按时间戳转交合并的移动采样，供尚未执行的逻辑步使用。
+浏览器不支持该接口或返回空列表时，使用普通 `pointermove` 的位置。已完成的判定不会因迟到的采样回滚。
+
 浏览器端性能基线在 `viewer/` 下运行。以下命令用合成谱面在内存中生成 2000 个对象，开启对手，从第 5 秒开始测量。
 
 ```sh

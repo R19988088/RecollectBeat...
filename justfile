@@ -82,6 +82,7 @@ viewer-tests:
     cd viewer && node tests/playback-view.mjs
     cd viewer && node tests/skin-view.mjs
     cd viewer && node tests/playback-controls-view.mjs
+    cd viewer && node tests/playfield-input.mjs
     cd viewer && node tests/visual-settings-view.mjs
     cd viewer && node tests/importer.mjs
     cd viewer && node tests/import-store.mjs

@@ -1,14 +1,20 @@
 // Pointer capture keeps each touch paired with its release across the canvas edge.
 export function bindPlayfieldInput(canvas, viewer, chartTime) {
   const active = new Map();
-  function sample(event, kind) {
+  function sample(event, kind, rect) {
     const time = chartTime(event.timeStamp);
     if (time == null) return false;
-    const rect = canvas.getBoundingClientRect();
-    const point = [(event.clientX - rect.left) * canvas.width / rect.width,
-      (event.clientY - rect.top) * canvas.height / rect.height];
-    if (!viewer.pointer(event.pointerId, kind, ...point, time)) return false;
-    active.set(event.pointerId, point);
+    rect ??= canvas.getBoundingClientRect();
+    const pixelX = (event.clientX - rect.left) * canvas.width / rect.width;
+    const pixelY = (event.clientY - rect.top) * canvas.height / rect.height;
+    if (!viewer.pointer(event.pointerId, kind, pixelX, pixelY, time)) return false;
+    const point = active.get(event.pointerId);
+    if (point) {
+      point[0] = pixelX;
+      point[1] = pixelY;
+    } else {
+      active.set(event.pointerId, [pixelX, pixelY]);
+    }
     return true;
   }
   function finish(event) {
@@ -25,7 +31,19 @@ export function bindPlayfieldInput(canvas, viewer, chartTime) {
   });
   canvas.addEventListener('pointermove', event => {
     if (!active.has(event.pointerId)) return;
-    if (!(event.buttons & 1) || !sample(event, 'move')) finish(event);
+    if (!(event.buttons & 1)) return finish(event);
+    const samples = event.getCoalescedEvents?.();
+    if (!samples?.length) {
+      if (!sample(event, 'move')) finish(event);
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    for (const move of samples) {
+      if (!sample(move, 'move', rect)) {
+        finish(move);
+        break;
+      }
+    }
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(type, finish);
