@@ -890,10 +890,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     if let Some(current) = presenter.as_mut() {
                         install_skin(current);
                         // No continuous scene needed: the skin shows at the next frame.
-                        current.render(
-                            None,
-                            session.as_ref().map_or(false, Session::shows_opponent),
-                        );
+                        current.render(None, session.as_ref().is_some_and(Session::shows_opponent));
                     }
                 }
                 Ok(Command::DebugDump(reply)) => {

@@ -506,7 +506,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetJudgeAreaOverl
 
 /// Switch of the bigbang HUD shake (the arcade's customize page 4 option).
 #[unsafe(no_mangle)]
-extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetBigbangShake<'local>(
+extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetBigbangShake(
     _env: EnvUnowned<'_>,
     _this: JObject<'_>,
     enabled: jboolean,
