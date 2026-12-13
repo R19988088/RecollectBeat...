@@ -389,83 +389,100 @@ impl Mixer {
             Err(poisoned) => poisoned.into_inner(),
         };
 
+        let end_frame = start_frame.saturating_add(frames as u64);
         for frame in 0..frames {
             let position = start_frame.saturating_add(frame as u64);
+            let output_start = frame * channels;
+            for channel in 0..channels {
+                out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
+                    if position < song.lead_frames {
+                        return 0.0;
+                    }
+                    let song_frame = position - song.lead_frames;
+                    if song_frame < song.frames as u64 {
+                        song.sample(song_frame as usize, channel)
+                    } else {
+                        0.0
+                    }
+                });
+            }
+        }
+
+        let mut segment_start = start_frame;
+        while segment_start < end_frame {
             while queue.next < queue.pending.len() {
                 let Some(voice) = queue.pending[queue.next].as_ref() else {
                     queue.next += 1;
                     continue;
                 };
-                if voice.start_frame > position {
+                if voice.start_frame > segment_start {
                     break;
                 }
                 let next = queue.next;
                 let voice = queue.pending[next].take().unwrap();
                 queue.next = next + 1;
                 if voice.loop_key.is_empty()
-                    && position.saturating_sub(voice.start_frame) >= voice.frames as u64
+                    && segment_start.saturating_sub(voice.start_frame) >= voice.frames as u64
                 {
                     continue;
                 }
                 queue.activate(voice);
             }
-            for voice in queue.active.iter_mut() {
-                if voice
-                    .release_frame
-                    .is_some_and(|release| position >= release)
-                {
-                    voice.release_after_loop = true;
-                    if voice.release_end_frame.is_none() && voice.frames > 0 {
-                        let relative = position.saturating_sub(voice.start_frame);
-                        voice.release_end_frame = Some(
-                            voice.start_frame
-                                + (relative / voice.frames as u64 + 1) * voice.frames as u64,
-                        );
-                    }
+
+            let segment_end = queue.pending[queue.next..]
+                .iter()
+                .flatten()
+                .next()
+                .map_or(end_frame, |voice| voice.start_frame.min(end_frame));
+            for voice in &mut queue.active {
+                if voice.frames == 0 {
+                    continue;
                 }
-            }
-            let output_start = frame * channels;
-            for channel in 0..channels {
-                let mut mixed = 0.0;
-                if let Some(song) = song.as_ref() {
-                    if position >= song.lead_frames {
-                        let song_frame = position - song.lead_frames;
-                        if song_frame < song.frames as u64 {
-                            mixed += song.sample(song_frame as usize, channel);
+                let voice_start = segment_start.max(voice.start_frame);
+                if let Some(release) = voice.release_frame {
+                    let release_position = segment_start.max(voice.start_frame).max(release);
+                    if release_position < segment_end {
+                        voice.release_after_loop = true;
+                        if voice.release_end_frame.is_none() {
+                            let relative = release_position.saturating_sub(voice.start_frame);
+                            voice.release_end_frame = Some(
+                                voice.start_frame
+                                    + (relative / voice.frames as u64 + 1) * voice.frames as u64,
+                            );
                         }
                     }
                 }
-                out[output_start + channel] = mixed;
-            }
-            for voice in queue.active.iter() {
-                let Some(relative) = position.checked_sub(voice.start_frame) else {
-                    continue;
-                };
-                if voice.release_after_loop
-                    && voice.release_end_frame.is_some_and(|end| position >= end)
-                {
-                    continue;
-                }
-                let sample_frame = if voice.loop_key.is_empty() {
-                    if relative >= voice.frames as u64 {
-                        continue;
+                let mut voice_end = segment_end;
+                if voice.loop_key.is_empty() {
+                    voice_end = voice_end.min(voice.start_frame + voice.frames as u64);
+                } else if voice.release_after_loop {
+                    if let Some(release_end) = voice.release_end_frame {
+                        voice_end = voice_end.min(release_end);
                     }
-                    relative as usize
-                } else {
-                    relative as usize % voice.frames
-                };
-                let sample_start = sample_frame * channels;
-                for channel in 0..channels {
-                    out[output_start + channel] +=
-                        voice.samples[sample_start + channel] * voice.gain;
+                }
+                for position in voice_start..voice_end {
+                    let relative = (position - voice.start_frame) as usize;
+                    let sample_frame = if voice.loop_key.is_empty() {
+                        relative
+                    } else {
+                        relative % voice.frames
+                    };
+                    let output_start = ((position - start_frame) as usize) * channels;
+                    let sample_start = sample_frame * channels;
+                    for channel in 0..channels {
+                        out[output_start + channel] +=
+                            voice.samples[sample_start + channel] * voice.gain;
+                    }
                 }
             }
-            for channel in 0..channels {
-                out[output_start + channel] = soft_clip(out[output_start + channel]);
-            }
+            segment_start = segment_end;
         }
 
-        let end_position = start_frame.saturating_add(frames as u64);
+        for sample in out[..frames * channels].iter_mut() {
+            *sample = soft_clip(*sample);
+        }
+
+        let end_position = end_frame;
         queue.active.retain(|voice| {
             if voice.loop_key.is_empty() {
                 end_position < voice.start_frame.saturating_add(voice.frames as u64)
@@ -675,6 +692,42 @@ mod tests {
         assert!(out[..5].iter().all(|sample| *sample == 0.0));
         assert!(out[5..8].iter().all(|sample| *sample > 0.5));
         assert!(out[8..].iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn one_shot_due_on_the_last_callback_frame_is_not_dropped() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 16]), 0.0);
+        mixer.play();
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.25]), 1.0, 9);
+
+        let mut out = [0.0f32; 10];
+        mixer.render(&mut out);
+        assert!(out[..9].iter().all(|sample| *sample == 0.0));
+        assert!((out[9] - 0.25f32.tanh()).abs() < 1.0e-6);
+    }
+
+    #[test]
+    #[ignore = "release-mode mixer microbenchmark"]
+    fn dense_loop_callback_benchmark() {
+        let mixer = Mixer::new(48_000, 2);
+        mixer.set_song(pcm(48_000, 2, vec![0.0; 48_000 * 2]), 0.0);
+        mixer.play();
+        let loop_pcm = pcm(48_000, 2, vec![0.01; 256 * 2]);
+        for index in 0..32 {
+            mixer.schedule_loop_at(&format!("keep{index}"), Arc::clone(&loop_pcm), 0.5, 0);
+        }
+        let mut out = [0.0f32; 480];
+        let started = std::time::Instant::now();
+        for _ in 0..5000 {
+            mixer.render(&mut out);
+        }
+        let elapsed = started.elapsed();
+        println!(
+            "5000 callbacks, 32 active loops: {:.2} us/callback",
+            elapsed.as_secs_f64() * 1_000_000.0 / 5000.0
+        );
+        assert!(out.iter().all(|sample| sample.is_finite()));
     }
 
     #[test]
