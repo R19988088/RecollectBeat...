@@ -43,8 +43,13 @@ build-rust profile="release" abi="":
     {{env_setup}}RB_ANDROID_PROFILE="{{profile}}" {{ if abi != "" { "RB_ANDROID_ABIS='" + abi + "'" } else { "" } }} player/scripts/build-rust.sh
 
 # Compile Kotlin only (fast type check for player changes).
-kotlin:
+build-kotlin:
     {{env_setup}}cd player && ./gradlew :app:compileDebugKotlin -q
+
+# Build an installable signed release APK (player/scripts/build-apk.sh:
+# release key when present, otherwise a generated local signing identity).
+build-apk:
+    player/scripts/build-apk.sh
 
 # Build the web viewer wasm bundle into viewer/www/pkg/ (not committed).
 viewer-build:
