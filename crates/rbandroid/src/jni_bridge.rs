@@ -391,8 +391,9 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInstallHitSfx<'lo
     json_string(&mut env, &reply)
 }
 
-/// Registers the Kotlin `HitSfxPlayer` singleton the render thread calls back into
-/// for one-shot judgement sounds (SoundPool low-latency path; see `play_hit_via_pool`).
+/// Registers the Kotlin `HitSfxPlayer` singleton the hit-sound thread calls back
+/// into for one-shot judgement sounds (SoundPool low-latency path; see
+/// `queue_hit_via_pool`). Registration also starts that thread.
 #[unsafe(no_mangle)]
 extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'local>(
     mut env: EnvUnowned<'local>,
@@ -407,44 +408,114 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'
             if let Ok(mut slot) = HIT_SFX_PLAYER.lock() {
                 *slot = Some(global);
             }
+            hit_queue();
         }
         Outcome::Err(error) => log::error!("hit sfx player registration failed: {error}"),
         Outcome::Panic(_) => std::process::abort(),
     }
 }
 
-/// Plays one tap sound through the registered SoundPool player. Returns false when
-/// no player is registered, the slot is not loaded yet, or the upcall failed — the
-/// caller then falls back to the mixer bank so a hit never goes silent.
-pub fn play_hit_via_pool(key: &str, gain: f32) -> bool {
+/// One queued tap sound. `fallback` is the mixer bank entry, played by the hit
+/// thread when SoundPool has no loaded slot or the upcall fails, so a hit never
+/// goes silent because the fast path missed it.
+struct HitPlayJob {
+    key: String,
+    gain: f32,
+    fallback: Option<(Arc<rbaudio::Mixer>, Arc<rbaudio::Pcm>)>,
+}
+
+static HIT_QUEUE: std::sync::OnceLock<std::sync::mpsc::SyncSender<HitPlayJob>> =
+    std::sync::OnceLock::new();
+
+/// The job sender, starting the hit-sound thread on first use. The thread owns
+/// the JVM attachment and every SoundPool upcall: doing those synchronously on
+/// the render thread (attach checks, method lookup, SoundPool's binder call)
+/// stalls the frame exactly on hits, which reads as tap stutter.
+fn hit_queue() -> &'static std::sync::mpsc::SyncSender<HitPlayJob> {
+    HIT_QUEUE.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::sync_channel::<HitPlayJob>(256);
+        if let Err(error) = std::thread::Builder::new()
+            .name("rb-hit-sfx".into())
+            .spawn(move || hit_sfx_thread(rx))
+        {
+            log::warn!("hit sfx thread spawn failed ({error}); taps stay on the mixer");
+        }
+        tx
+    })
+}
+
+fn hit_sfx_thread(rx: std::sync::mpsc::Receiver<HitPlayJob>) {
     let Some(vm) = JAVA_VM.get() else {
-        return false;
+        return;
     };
+    // One permanent attachment for the thread's life; the callback ends only
+    // when every sender is gone (processshutdown), which never happens here.
+    let _ = vm.attach_current_thread(|env| -> Result<(), jni::errors::Error> {
+        while let Ok(job) = rx.recv() {
+            play_hit_job(env, &job);
+        }
+        Ok(())
+    });
+}
+
+fn play_hit_job(env: &mut jni::Env, job: &HitPlayJob) {
+    let sounded = hit_sfx_player_sounded(env, job);
+    if !sounded {
+        if let Some((mixer, pcm)) = &job.fallback {
+            mixer.trigger_gain(Arc::clone(pcm), job.gain);
+        }
+    }
+}
+
+fn hit_sfx_player_sounded(env: &mut jni::Env, job: &HitPlayJob) -> bool {
     let Ok(slot) = HIT_SFX_PLAYER.lock() else {
         return false;
     };
     let Some(player) = slot.as_ref() else {
         return false;
     };
-    let result = vm.attach_current_thread(|env| -> Result<bool, jni::errors::Error> {
-        let key_string = env.new_string(key)?;
-        let value = env.call_method(
-            player.as_ref(),
-            jni::jni_str!("playHit"),
-            jni::jni_sig!("(Ljava/lang/String;F)Z"),
-            &[JValue::Object(&key_string), JValue::Float(gain)],
-        )?;
-        value.z()
-    });
-    match result {
-        Ok(sounded) => sounded,
-        Err(error) => {
-            if !HIT_POOL_UPCALL_FAILED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                log::warn!("hit sfx SoundPool upcall failed ({error}); mixing taps instead");
+    env.with_local_frame(16, |env| -> Result<bool, jni::errors::Error> {
+        let result = (|| -> Result<bool, jni::errors::Error> {
+            let key_string = env.new_string(&job.key)?;
+            let value = env.call_method(
+                player,
+                jni::jni_str!("playHit"),
+                jni::jni_sig!("(Ljava/lang/String;F)Z"),
+                &[JValue::Object(&key_string), JValue::Float(job.gain)],
+            )?;
+            value.z()
+        })();
+        match result {
+            Ok(sounded) => Ok(sounded),
+            Err(error) => {
+                if env.exception_check() {
+                    env.exception_clear();
+                }
+                if !HIT_POOL_UPCALL_FAILED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                    log::warn!("hit sfx SoundPool upcall failed ({error}); mixing taps instead");
+                }
+                Ok(false)
             }
-            false
         }
-    }
+    })
+    .unwrap_or(false)
+}
+
+/// Queues one tap sound for the hit-sound thread without blocking the caller.
+/// Returns false when the queue is unavailable or full — the caller then plays
+/// through the mixer bank directly so a hit never goes silently missing.
+pub fn queue_hit_via_pool(
+    key: &str,
+    gain: f32,
+    fallback: Option<(Arc<rbaudio::Mixer>, Arc<rbaudio::Pcm>)>,
+) -> bool {
+    hit_queue()
+        .try_send(HitPlayJob {
+            key: key.to_owned(),
+            gain,
+            fallback,
+        })
+        .is_ok()
 }
 
 /// Judgement sound volumes in percent (0-100). `hit` drives the graded tap sounds,

@@ -68,18 +68,25 @@ impl Sink {
 impl AudioSink for Sink {
     fn trigger_sfx(&self, key: &str, gain: f32) -> bool {
         // A bank lock poisoned by a failed install must not silence every later hit.
-        let bank = self
-            .sfx_bank
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let Some(pcm) = bank.get(key).cloned() else {
+        // The guard is scoped to the lookup only — queueing must not hold it.
+        let pcm = {
+            let bank = self
+                .sfx_bank
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            bank.get(key).cloned()
+        };
+        let Some(pcm) = pcm else {
             return false;
         };
         // One-shots go through SoundPool when registered: a mixer voice would queue
         // behind the song stream's whole output buffer (the tap lags on devices
-        // whose AAudio path stays on the legacy, deep-buffer route). The mixer is
-        // the fallback for slots SoundPool has not loaded yet.
-        if crate::jni_bridge::play_hit_via_pool(key, gain) {
+        // whose AAudio path stays on the legacy, deep-buffer route). Queueing is
+        // non-blocking — the JNI upcall runs on the hit-sound thread, never on
+        // this (render) thread. The mixer entry rides along as the fallback for
+        // slots SoundPool has not loaded yet.
+        let fallback = Some((Arc::clone(&self.mixer), Arc::clone(&pcm)));
+        if crate::jni_bridge::queue_hit_via_pool(key, gain, fallback) {
             return true;
         }
         self.mixer.trigger_gain(pcm, gain);

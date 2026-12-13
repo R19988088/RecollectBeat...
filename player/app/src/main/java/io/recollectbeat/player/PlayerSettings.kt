@@ -567,7 +567,7 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
  * buffer — on devices stuck on AAudio's legacy path that queue alone is a tenth of a
  * second or more, which reads as the tap sound lagging the finger. SoundPool streams are
  * tuned for exactly these sub-second samples, so the judgement sound lands with the tap.
- * The native session calls [playHit] from the render thread (JNI upcall) and falls back
+ * The native session queues taps to its hit-sound thread, which calls [playHit] (JNI upcall) and falls back
  * to the mixer bank when this returns false (not loaded yet, or muted by gain). Keyed
  * long-note loops stay in the mixer: their attack (`long_on`) is a one-shot here, the
  * loop tail's start latency is inaudible.
@@ -602,7 +602,7 @@ object HitSfxPlayer {
         }
     }
 
-    /** JNI entry from the Rust render thread. Returns true when the tap sounded. */
+    /** JNI entry from the Rust hit-sound thread. Returns true when the tap sounded. */
     @Synchronized
     fun playHit(key: String, gain: Float): Boolean {
         val g = gain.coerceIn(0f, 1f)
