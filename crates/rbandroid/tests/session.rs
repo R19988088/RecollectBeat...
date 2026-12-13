@@ -625,6 +625,146 @@ fn touches_are_mapped_through_the_width_first_fit_and_judged_in_their_step() {
 }
 
 #[test]
+fn dual_play_tap_requests_one_hit_sound_when_correct_layer_is_muted() {
+    let dir = write_song_dir("dual_play_tap_requests_one_hit_sound");
+    let (sounds, _, sink) = recorder(&LOCAL_BANK);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        2,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    let clock = FakeClock(AtomicU64::new(0));
+    session.play(clock.now_ns());
+    let index = session.first_local_note().unwrap();
+    let (x, y) = session.target_point(index);
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: arrival_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: arrival_ns + 8_000_000,
+    });
+    session.advance(arrival_ns as u128 + 100_000_000);
+    let sounds = sounds.lock().unwrap().clone();
+    let hit_sounds: Vec<_> = sounds
+        .iter()
+        .filter(|(key, _)| key.starts_with("hit_"))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(state(&session)["just"], 1, "the tap judges exactly once");
+    assert_eq!(hit_sounds, ["hit_just"], "one tap requests one hit sample");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn single_play_tap_near_a_scheduled_rival_hit_requests_one_local_hit_sound() {
+    let dir = write_song_dir("single_play_tap_near_scheduled_rival_hit");
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (sounds, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        1,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    let clock = FakeClock(AtomicU64::new(0));
+    session.play(clock.now_ns());
+
+    let first_local_note = session.first_local_note().unwrap();
+    let local_time_ns =
+        ((session::LEAD_S + session.arrival_time_s(first_local_note)) * 1e9).round() as i64;
+    let local_stream_frame =
+        ((session::LEAD_S + session.arrival_time_s(first_local_note)) * 48_000.0).round() as u64;
+    let rival_frames: Vec<_> = scheduled
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(key, _, _)| key == "rival")
+        .map(|(_, _, frame)| *frame)
+        .collect();
+    assert!(
+        !rival_frames.is_empty(),
+        "CPU rival hits are scheduled ahead"
+    );
+    let nearest_rival_delta = rival_frames
+        .iter()
+        .map(|frame| frame.abs_diff(local_stream_frame))
+        .min()
+        .unwrap();
+    assert!(
+        nearest_rival_delta <= 4_800,
+        "fixture places a CPU hit within 100 ms of the local tap: {nearest_rival_delta} frames"
+    );
+
+    // Pre-scheduled entries are logged during play setup; isolate live touch-triggered requests.
+    sounds.lock().unwrap().clear();
+    let (x, y) = session.target_point(first_local_note);
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: local_time_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: local_time_ns + 8_000_000,
+    });
+    session.advance(local_time_ns as u128 + 20_000_000);
+
+    let sounds = sounds.lock().unwrap().clone();
+    let hit_sounds: Vec<_> = sounds
+        .iter()
+        .filter(|(key, _)| key.starts_with("hit_"))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(state(&session)["just"], 1, "the local tap judges once");
+    assert_eq!(
+        hit_sounds,
+        ["hit_just"],
+        "the touch requests one local hit sample"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn clock_correction_during_a_hold_preserves_contact_and_animation() {
     let dir = write_song_dir("hold_clock_correction");
     let loaded = song::load_dir(&dir, "m").unwrap();
