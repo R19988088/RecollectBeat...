@@ -11,6 +11,8 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 - 打击音效延迟：判定打击音改走 SoundPool 低延迟通道（此前排在曲目音频缓冲尾部，在走
  legacy 路径的设备上可迟到上百毫秒）；长音循环仍经混音器，加载未完成时回落混音器
+- 曲包浏览字段统一为 `tags`：不再解析 `version_name`/`genre`/`genre_id`，筛选与自动分类
+ 改用统一标签（世代名、种类名与自由标签同列）；旧格式曲包需重新导出为 tags 才有筛选标签
 
 ## [v1.3.0] - 2026-12-13
 

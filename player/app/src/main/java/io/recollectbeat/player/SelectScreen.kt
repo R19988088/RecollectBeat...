@@ -296,8 +296,6 @@ data class SongFilter(
     val levelMax: Int? = null,
     val bpmMin: Double? = null,
     val bpmMax: Double? = null,
-    val generations: Set<Int> = emptySet(),
-    val genres: Set<Int> = emptySet(),
     val tags: Set<String> = emptySet(),
     val artistQuery: String = "",
     val recordKind: RecordKind = RecordKind.Any,
@@ -308,8 +306,6 @@ data class SongFilter(
         listOf(
             levelMin != null || levelMax != null,
             bpmMin != null || bpmMax != null,
-            generations.isNotEmpty(),
-            genres.isNotEmpty(),
             tags.isNotEmpty(),
             artistQuery.isNotBlank(),
             recordKind != RecordKind.Any,
@@ -329,8 +325,6 @@ data class SongFilter(
             val hi = bpmMax ?: bpmMin!!
             if (bpm < minOf(lo, hi) || bpm > maxOf(lo, hi)) return false
         }
-        if (generations.isNotEmpty() && song.version !in generations) return false
-        if (genres.isNotEmpty() && song.genreId !in genres) return false
         if (tags.isNotEmpty() && song.tags.none { it in tags }) return false
         if (artistQuery.isNotBlank() &&
             !song.artist.contains(artistQuery.trim(), ignoreCase = true)
@@ -436,7 +430,6 @@ fun SelectScreen(
     onDecide: (SongEntry, String) -> Unit,
 ) {
     val context = LocalContext.current
-    val taxonomy = remember { Taxonomy.load(context) }
     val scope = rememberCoroutineScope()
     var library by remember { mutableStateOf<Library?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -452,7 +445,7 @@ fun SelectScreen(
     fun rescan() {
         scope.launch {
             library = withContext(Dispatchers.IO) {
-                scanLibrary(songsDir(context), taxonomy)
+                scanLibrary(songsDir(context))
             }
         }
     }
@@ -537,8 +530,7 @@ fun SelectScreen(
         scoped.filter { song ->
             song.title.lowercase().contains(needle) ||
                 song.artist.lowercase().contains(needle) ||
-                song.versionName.lowercase().contains(needle) ||
-                song.genre.lowercase().contains(needle) ||
+                song.tags.any { it.lowercase().contains(needle) } ||
                 song.id.lowercase() == needle
         }
     }
@@ -1096,7 +1088,6 @@ fun SelectScreen(
     if (showFilter) {
         FilterDialog(
             initial = state.filter,
-            taxonomy = taxonomy,
             songs = all,
             onConfirm = { filter ->
                 state.filter = filter
@@ -1652,8 +1643,7 @@ private fun SettingsDialog(
                 fun errSuffix(errors: List<String>) =
                     if (errors.isEmpty()) "" else " — 错误：${errors.take(2).joinToString()}"
 
-                val taxonomy = remember { Taxonomy.load(context) }
-                var classifyKey by remember { mutableStateOf(ClassifyKey.Generation) }
+                var classifyKey by remember { mutableStateOf(ClassifyKey.Tags) }
                 // Import destination, encoded as auto | root | folder:<name> | new.
                 var targetChoice by remember { mutableStateOf("auto") }
                 var newFolderName by remember { mutableStateOf("") }
@@ -1662,7 +1652,7 @@ private fun SettingsDialog(
                     ImportCenter.version,
                 ) {
                     value = withContext(Dispatchers.IO) {
-                        scanLibrary(songsDir(context), taxonomy).folders.map { it.name }
+                        scanLibrary(songsDir(context)).folders.map { it.name }
                     }
                 }.value
                 val importTarget: ImportTarget = when {
@@ -1675,8 +1665,7 @@ private fun SettingsDialog(
                 val newFolderInvalid = targetChoice == "new" && !isValidFolderName(newFolderName.trim())
 
                 fun classifyLabel(key: ClassifyKey): String = when (key) {
-                    ClassifyKey.Generation -> "作品世代"
-                    ClassifyKey.Genre -> "乐曲种类"
+                    ClassifyKey.Tags -> "标签（首个）"
                     ClassifyKey.Artist -> "曲师"
                     ClassifyKey.None -> "不分类"
                 }
@@ -1740,7 +1729,7 @@ private fun SettingsDialog(
                                 ImportCenter.start(
                                     "organize",
                                     work = {
-                                        val r = organizeLibrary(songsDir(context), classifyKey, taxonomy)
+                                        val r = organizeLibrary(songsDir(context), classifyKey)
                                         "按${classifyLabel(classifyKey)}整理：移动 ${r.moved} 首，保留 ${r.stayed} 首" +
                                             errSuffix(r.errors)
                                     },
@@ -1760,7 +1749,7 @@ private fun SettingsDialog(
                     ImportCenter.version,
                 ) {
                     value = withContext(Dispatchers.IO) {
-                        val songCount = scanLibrary(songsDir(context), Taxonomy.load(context)).songCount
+                        val songCount = scanLibrary(songsDir(context)).songCount
                         val skinCount = skinDir(context).walk().count { it.isFile }
                         val hitRoot = File(sfxDir(context), "hit")
                         val hitCount = hitRoot.listFiles()?.size ?: 0
@@ -1780,7 +1769,7 @@ private fun SettingsDialog(
                         ImportCenter.start(
                             "songsDir",
                             work = {
-                                val r = importTree(context, uri, songsDir(context), importTarget, taxonomy)
+                                val r = importTree(context, uri, songsDir(context), importTarget)
                                 "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
                             },
                             onDone = { onLibraryChanged() },
@@ -1794,7 +1783,7 @@ private fun SettingsDialog(
                         ImportCenter.start(
                             "songsZip",
                             work = {
-                                val r = importZip(context, uri, songsDir(context), importTarget, taxonomy)
+                                val r = importZip(context, uri, songsDir(context), importTarget)
                                 "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
                             },
                             onDone = { onLibraryChanged() },
@@ -1930,7 +1919,6 @@ private fun SettingChoice(
 @Composable
 private fun FilterDialog(
     initial: SongFilter,
-    taxonomy: Taxonomy,
     songs: List<SongEntry>,
     onConfirm: (SongFilter) -> Unit,
     onDismiss: () -> Unit,
@@ -1939,8 +1927,6 @@ private fun FilterDialog(
     var levelMax by remember { mutableStateOf(initial.levelMax?.toString() ?: "") }
     var bpmMin by remember { mutableStateOf(initial.bpmMin?.toString() ?: "") }
     var bpmMax by remember { mutableStateOf(initial.bpmMax?.toString() ?: "") }
-    var generations by remember { mutableStateOf(initial.generations) }
-    var genres by remember { mutableStateOf(initial.genres) }
     var tags by remember { mutableStateOf(initial.tags) }
     var artistQuery by remember { mutableStateOf(initial.artistQuery) }
     var recordKind by remember { mutableStateOf(initial.recordKind) }
@@ -1955,8 +1941,6 @@ private fun FilterDialog(
                 levelMax = intOf(levelMax),
                 bpmMin = doubleOf(bpmMin),
                 bpmMax = doubleOf(bpmMax),
-                generations = generations,
-                genres = genres,
                 tags = tags,
                 artistQuery = artistQuery,
                 recordKind = recordKind,
@@ -2057,35 +2041,8 @@ private fun FilterDialog(
                         }
                     }
                 }
-                // Options come from the library itself: a community library may carry
-                // generations/genres/tags the old hardcoded lists never had, and must
-                // not offer ones it does not.
-                val versions = remember(songs) {
-                    songs.map { it.version }.filter { it > 0 }.distinct().sorted()
-                }
-                SettingsLabel("作品世代")
-                chipRow(
-                    labels = versions.map { version ->
-                        (taxonomy.generationName(version) ?: "世代 $version") to (version in generations)
-                    },
-                ) { index ->
-                    val version = versions[index]
-                    generations = if (version in generations) generations - version else generations + version
-                }
-                val genreIds = remember(songs) {
-                    songs.map { it.genreId }.filter { it >= 0 }.distinct().sorted()
-                }
-                SettingsLabel("乐曲种类")
-                chipRow(
-                    labels = genreIds.map { id ->
-                        val name = songs.firstOrNull { it.genreId == id }?.genre?.takeIf { it.isNotBlank() }
-                            ?: taxonomy.genreName(id) ?: "种类 $id"
-                        name to (id in genres)
-                    },
-                ) { index ->
-                    val id = genreIds[index]
-                    genres = if (id in genres) genres - id else genres + id
-                }
+                // Tag options come from the library itself: whatever tags the packages
+                // carry is what can be picked; a library without tags shows no section.
                 val tagCounts = remember(songs) {
                     songs.flatMap { it.tags }.groupingBy { it }.eachCount()
                         .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
@@ -2123,8 +2080,6 @@ private fun FilterDialog(
                     levelMax = ""
                     bpmMin = ""
                     bpmMax = ""
-                    generations = emptySet()
-                    genres = emptySet()
                     tags = emptySet()
                     artistQuery = ""
                     recordKind = RecordKind.Any

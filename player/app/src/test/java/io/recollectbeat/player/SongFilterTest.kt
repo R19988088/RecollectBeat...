@@ -11,7 +11,6 @@ class SongFilterTest {
     private fun song(
         title: String = "Song",
         version: Int = 3,
-        genreId: Int = 3,
         artist: String = "DJ Test",
         bpm: Double? = 150.0,
         level: Int? = 10,
@@ -23,13 +22,11 @@ class SongFilterTest {
         title = title,
         artist = artist,
         version = version,
-        versionName = "",
         charts = diffs.associateWith { "notes_$it.json" },
         levels = diffs.associateWith { level },
         type4 = emptyMap(),
         coverFile = null,
         hasAudio = false,
-        genreId = genreId,
         bpm = bpm,
         tags = tags,
     )
@@ -67,12 +64,8 @@ class SongFilterTest {
     }
 
     @Test
-    fun generation_genre_and_artist_filters() {
-        val song = song(version = 5, genreId = 4, artist = "DJ Sharpnel")
-        assertTrue(SongFilter(generations = setOf(5, 6)).matches(song, "h", null, ::rankOf))
-        assertFalse(SongFilter(generations = setOf(6)).matches(song, "h", null, ::rankOf))
-        assertTrue(SongFilter(genres = setOf(4)).matches(song, "h", null, ::rankOf))
-        assertFalse(SongFilter(genres = setOf(3)).matches(song, "h", null, ::rankOf))
+    fun artist_filter_matches_substrings() {
+        val song = song(artist = "DJ Sharpnel")
         assertTrue(SongFilter(artistQuery = "sharp").matches(song, "h", null, ::rankOf))
         assertFalse(SongFilter(artistQuery = "konami").matches(song, "h", null, ::rankOf))
     }
@@ -102,10 +95,9 @@ class SongFilterTest {
     fun active_count_counts_each_condition_once() {
         assertEquals(0, SongFilter().activeCount())
         assertEquals(
-            4,
+            3,
             SongFilter(
                 levelMin = 10,
-                genres = setOf(2),
                 tags = setOf("动画导入"),
                 recordKind = RecordKind.Played,
             ).activeCount(),

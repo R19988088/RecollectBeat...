@@ -81,8 +81,8 @@ Import your own chart packs, skins, and sound effects — play natively on Andro
     <td width="50%" valign="top">
       <h3>📚 Folder Library &amp; Rich Filtering</h3>
       <p>
-        Organize community JSON chart packs into folders (with automatic sorting by game generation,
-        genre, or artist), preview audio on selection, and filter by playability, level range, BPM
+        Organize community JSON chart packs into folders (with automatic sorting by tag or
+        artist), preview audio on selection, and filter by playability, level range, BPM
         range, clear status, or rank.
       </p>
     </td>

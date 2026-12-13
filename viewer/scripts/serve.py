@@ -373,8 +373,11 @@ def scan_packages(root: Path, sfx_dir: Path | None) -> dict[str, object]:
         song_id = data.get("id") if isinstance(data.get("id"), str) else None
         title = data.get("title") if isinstance(data.get("title"), str) else None
         artist = data.get("artist") if isinstance(data.get("artist"), str) else ""
-        version_name = (
-            data.get("version_name") if isinstance(data.get("version_name"), str) else "unknown"
+        raw_tags = data.get("tags")
+        tags = (
+            [tag.strip() for tag in raw_tags if isinstance(tag, str) and tag.strip()]
+            if isinstance(raw_tags, list)
+            else []
         )
         version = data.get("version") if isinstance(data.get("version"), int) else 0
         songs.append(
@@ -386,7 +389,7 @@ def scan_packages(root: Path, sfx_dir: Path | None) -> dict[str, object]:
                 "artist": artist,
                 "title_source": "music_table" if title else "chart_stem",
                 "version": version,
-                "version_name": version_name,
+                "tags": tags,
                 "jacket": None,
                 "cover": f"{folder.name}/{cover}"
                 if safe_package_file(cover) and (folder / cover).is_file()

@@ -34,7 +34,7 @@ fn write_song_dir(tag: &str) -> PathBuf {
     std::fs::write(dir.join("notes_medium.json"), CHART).unwrap();
     std::fs::write(
         dir.join("song.json"),
-        r#"{"format":1,"id":"synthetic","title":"Synthetic","artist":"Fixture","version":0,"version_name":"","levels":{"m":5},"charts":{"m":"notes_medium.json"},"cover":null,"audio":null}"#,
+        r#"{"format":1,"id":"synthetic","title":"Synthetic","artist":"Fixture","version":0,"levels":{"m":5},"charts":{"m":"notes_medium.json"},"cover":null,"audio":null}"#,
     )
     .unwrap();
     dir
@@ -689,7 +689,7 @@ fn write_long_song_dir(tag: &str) -> PathBuf {
     std::fs::write(dir.join("notes_medium.json"), long_chart_json()).unwrap();
     std::fs::write(
         dir.join("song.json"),
-        r#"{"format":1,"id":"long","title":"Long","artist":"Fixture","version":0,"version_name":"","levels":{"m":5},"charts":{"m":"notes_medium.json"},"cover":null,"audio":null}"#,
+        r#"{"format":1,"id":"long","title":"Long","artist":"Fixture","version":0,"levels":{"m":5},"charts":{"m":"notes_medium.json"},"cover":null,"audio":null}"#,
     )
     .unwrap();
     dir

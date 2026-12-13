@@ -52,15 +52,8 @@ impl SongManifest {
                 ));
             }
         }
-        // Genre and BPM are optional browsing metadata: a package may omit them, but a
-        // value that is present must be usable (genre 0..=6, finite positive tempo).
-        if let Some(genre_id) = self.genre_id {
-            if genre_id > 6 {
-                problems.push(format!(
-                    "genre_id {genre_id} is out of range (expected 0..=6)"
-                ));
-            }
-        }
+        // BPM is optional browsing metadata: a package may omit it, but a value
+        // that is present must be usable (finite positive tempo).
         if let Some(bpm) = self.bpm {
             if !bpm.is_finite() || bpm <= 0.0 {
                 problems.push(format!("bpm {bpm} must be a positive finite number"));

@@ -3,12 +3,12 @@
 // This module owns filter controls, card list rendering and row interaction. Loading a chart or
 // changing playback state remains in the page and is exposed through the two callbacks below.
 
-const DEFAULT_FILTERS = Object.freeze({ query: '', version: '', diff: '', sort: 'title' });
+const DEFAULT_FILTERS = Object.freeze({ query: '', tag: '', diff: '', sort: 'title' });
 
 export function normalizeFilters(filters = {}) {
   return {
     query: String(filters.query ?? ''),
-    version: String(filters.version ?? ''),
+    tag: String(filters.tag ?? ''),
     diff: String(filters.diff ?? ''),
     sort: String(filters.sort ?? DEFAULT_FILTERS.sort),
   };
@@ -58,8 +58,8 @@ export class LibraryView {
       this.filters.query = this.controls.search.value;
       this.scheduleRender();
     });
-    this.controls.version.addEventListener('change', () => {
-      this.filters.version = this.controls.version.value;
+    this.controls.tag.addEventListener('change', () => {
+      this.filters.tag = this.controls.tag.value;
       this.scheduleRender();
     });
     this.controls.diff.addEventListener('change', () => {
@@ -97,7 +97,7 @@ export class LibraryView {
   setFilters(filters, { render = false } = {}) {
     this.filters = normalizeFilters({ ...this.filters, ...filters });
     this.controls.search.value = this.filters.query;
-    this.controls.version.value = this.filters.version;
+    this.controls.tag.value = this.filters.tag;
     this.controls.diff.value = this.filters.diff;
     this.controls.sort.value = this.filters.sort;
     if (render) this.render();
@@ -112,7 +112,28 @@ export class LibraryView {
     return this.catalog.filtered(this.filters).length;
   }
 
+  // The tag filter offers whatever tags the loaded library actually carries
+  // (the unified replacement for the old per-generation version list).
+  syncTagOptions() {
+    const select = this.controls.tag;
+    if (!select) return;
+    const counts = new Map();
+    for (const song of this.catalog.songs ?? []) {
+      for (const tag of song.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+    const esc = (text) => String(text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const current = select.value;
+    select.innerHTML = '<option value="">全部标签</option>' + sorted
+      .map(([tag, count]) => `<option value="${esc(tag)}">${esc(tag)} (${count})</option>`)
+      .join('');
+    select.value = counts.has(current) ? current : '';
+    this.filters.tag = select.value;
+  }
+
   updateCatalogSummary(loaded) {
+    this.syncTagOptions();
     if (!this.summary.source || !this.summary.stats) return;
     if (loaded.source === 'arcade') {
       this.summary.source.textContent = loaded.data.data_version || '原版曲库';
@@ -136,7 +157,7 @@ export class LibraryView {
     }
     this.list.replaceChildren(fragment);
     this.empty.classList.toggle('hidden', songs.length > 0);
-    const filtered = this.filters.query || this.filters.version || this.filters.diff;
+    const filtered = this.filters.query || this.filters.tag || this.filters.diff;
     this.count.textContent = filtered
       ? `${songs.length} / ${this.catalog.songs.length} 首`
       : `${this.catalog.songs.length} 首`;

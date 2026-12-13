@@ -223,7 +223,7 @@ const libraryView = new LibraryView({
   count: $('libraryCount'),
   controls: {
     search: $('search'),
-    version: $('versionFilter'),
+    tag: $('tagFilter'),
     diff: $('diffFilter'),
     sort: $('sort'),
     reset: $('resetFilters'),

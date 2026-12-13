@@ -68,7 +68,7 @@ export function prepareSong(song) {
     song.title,
     song.artist,
     song.id,
-    song.version_name,
+    ...(song.tags ?? []),
     hasType4 ? 'type4 type 4 switch long' : '',
     ...Object.values(charts).map((chart) => chart.path),
   ]
@@ -132,7 +132,7 @@ function fileSong(path) {
     title: path,
     artist: '',
     version: 0,
-    version_name: 'file',
+    tags: [],
     jacket: null,
     charts: { x: { path, level: null } },
     chart_only: true,
@@ -242,9 +242,6 @@ export class LibraryCatalog {
         title: manifest.title || pkg.key,
         artist: manifest.artist || '',
         version: manifest.version ?? 0,
-        version_name: manifest.version_name || 'imported',
-        genre_id: manifest.genre_id ?? -1,
-        genre: manifest.genre || '',
         bpm: manifest.bpm ?? null,
         preview_start: manifest.preview_start ?? null,
         tags: Array.isArray(manifest.tags) ? manifest.tags : [],
@@ -340,8 +337,8 @@ export class LibraryCatalog {
     const query = filters.query.trim().toLocaleLowerCase();
     let list = this.songs;
     if (query) list = list.filter((song) => song.search.includes(query));
-    if (filters.version) {
-      list = list.filter((song) => String(song.version) === filters.version);
+    if (filters.tag) {
+      list = list.filter((song) => (song.tags ?? []).includes(filters.tag));
     }
     if (filters.diff === 't4') {
       list = list.filter((song) => song.hasType4);

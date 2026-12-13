@@ -367,6 +367,9 @@ fun applyHitSfxConfig(settings: PlayerSettings) {
 
 /** Best-result records per (song id, difficulty), persisted as JSON-ish flat keys. */
 object Records {
+    /** Unified tag naming the Reflesia generation (the skill bucket's "current"). */
+    private const val CURRENT_GENERATION_TAG = "悠久のリフレシア"
+
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences("records", Context.MODE_PRIVATE)
 
@@ -413,7 +416,9 @@ object Records {
     @Synchronized
     internal fun skill(context: Context, song: SongEntry, diff: String, state: HudState): Skill {
         val skillPrefs = context.getSharedPreferences("skill_points", Context.MODE_PRIVATE)
-        val current = song.version == 6
+        // Reflesia-era bucket: the numeric generation when the package carries it,
+        // else the unified generation tag (new-format packages dropped the number).
+        val current = song.version == 6 || CURRENT_GENERATION_TAG in song.tags
         val key = "${if (current) "current" else "legacy"}:${key(song.id, diff)}"
         val recordPrefs = prefs(context)
         val comboKey = "${key(song.id, diff)}:combo"

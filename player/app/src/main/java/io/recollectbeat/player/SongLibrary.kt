@@ -30,8 +30,10 @@ data class SongEntry(
     val id: String,
     val title: String,
     val artist: String,
+    /** Package generation number (arcade taxonomy index). Browsing no longer uses it —
+     *  the unified [tags] carry the generation name — but the skill-record bucket
+     *  still reads it alongside the tag (see Records.skill). */
     val version: Int,
-    val versionName: String,
     /** difficulty key → chart file name inside [dir] */
     val charts: Map<String, String>,
     /** difficulty key → level (null allowed in the format) */
@@ -42,15 +44,12 @@ data class SongEntry(
     val hasAudio: Boolean,
     /** Resolved audio file inside [dir] when it exists; the audition source. */
     val audioFile: File? = null,
-    /** Song genre index 0..6, or -1 when the package carries none (docs/chart-format.md §2.6). */
-    val genreId: Int = -1,
-    /** Resolved genre name (package text, else the taxonomy table), "" when unknown. */
-    val genre: String = "",
     /** Song BPM: the package value, else read from a chart head during the scan; null = unknown. */
     val bpm: Double? = null,
     /** Audition start in seconds into the audio (`preview_start`); null = play from the head. */
     val previewStart: Double? = null,
-    /** Author-defined free-form tags (`tags`); empty when the package carries none. */
+    /** Unified browsing tags (`tags`: generation names, genres, and free-form labels in
+     *  one list); empty when the package carries none. */
     val tags: List<String> = emptyList(),
 ) {
     /** Difficulties present on this song, in DIFFS order (viewer `availableDiffs`). */
@@ -79,43 +78,6 @@ data class SongEntry(
  */
 fun songsDir(context: Context): File = File(context.filesDir, "songs")
 
-/**
- * Generation and genre names, loaded from the single `assets/taxonomy.json` shared with the
- * exporter (the exporter writes the names into `song.json`; folder names come from here).
- * [generations] is indexed by `version` (index 0 blank = unknown); [genres] by `genre_id`.
- */
-data class Taxonomy(val generations: List<String>, val genres: List<String>) {
-    fun generationName(version: Int): String? =
-        generations.getOrNull(version)?.takeIf { it.isNotBlank() }
-
-    fun genreName(genreId: Int): String? = genres.getOrNull(genreId)
-
-    companion object {
-        /** Fallback when the asset cannot be read; keep in sync with `assets/taxonomy.json`. */
-        fun builtin(): Taxonomy = Taxonomy(
-            generations = listOf("", "REFLEC BEAT", "limelight", "colette", "groovin'!!", "VOLZZA", "悠久のリフレシア"),
-            genres = listOf("动画", "联动", "古典", "原创", "东方", "VOCALOID", "ひなビタ"),
-        )
-
-        fun load(context: Context): Taxonomy = runCatching {
-            val text = context.assets.open("taxonomy.json").bufferedReader().use { it.readText() }
-            parseTaxonomy(text)
-        }.getOrDefault(builtin())
-    }
-}
-
-/** Parses `taxonomy.json`; missing or malformed parts fall back to the builtin table. */
-fun parseTaxonomy(text: String): Taxonomy {
-    val builtin = Taxonomy.builtin()
-    val json = runCatching { JSONObject(text) }.getOrNull() ?: return builtin
-    fun names(key: String, fallback: List<String>): List<String> {
-        val array = json.optJSONArray(key) ?: return fallback
-        val values = (0 until array.length()).map { array.optString(it) }
-        return if (values.size == fallback.size) values else fallback
-    }
-    return Taxonomy(names("generations", builtin.generations), names("genres", builtin.genres))
-}
-
 /** Folder shown for packages that live directly under the library root (no physical folder). */
 const val UNCLASSIFIED_FOLDER = "未分类"
 
@@ -132,19 +94,19 @@ data class Library(val folders: List<SongFolder>, val rootSongs: List<SongEntry>
 }
 
 /** What a package is filed by when it is imported or the library is organized. */
-enum class ClassifyKey { Generation, Genre, Artist, None }
+enum class ClassifyKey { Tags, Artist, None }
 
-/** Folder a package belongs to under [key], or null for the library root. */
-fun classifyFolder(version: Int, genreId: Int, artist: String, key: ClassifyKey, taxonomy: Taxonomy): String? =
+/** Folder a package belongs to under [key], or null for the library root. The Tags key
+ *  files by the package's first tag (the unified list puts the generation first). */
+fun classifyFolder(tags: List<String>, artist: String, key: ClassifyKey): String? =
     when (key) {
-        ClassifyKey.Generation -> taxonomy.generationName(version)
-        ClassifyKey.Genre -> taxonomy.genreName(genreId)
+        ClassifyKey.Tags -> tags.firstOrNull()?.let(::sanitizeFolderName)
         ClassifyKey.Artist -> sanitizeFolderName(artist)
         ClassifyKey.None -> null
     }
 
-fun classifyFolder(entry: SongEntry, key: ClassifyKey, taxonomy: Taxonomy): String? =
-    classifyFolder(entry.version, entry.genreId, entry.artist, key, taxonomy)
+fun classifyFolder(entry: SongEntry, key: ClassifyKey): String? =
+    classifyFolder(entry.tags, entry.artist, key)
 
 /**
  * Artist credit → folder name: illegal file-name characters become `_`, the ends are trimmed,
@@ -168,14 +130,20 @@ fun isValidFolderName(name: String): Boolean {
 }
 
 /** The few manifest fields classification needs, read leniently from an untrusted `song.json`. */
-data class ManifestLite(val version: Int, val genreId: Int, val artist: String)
+data class ManifestLite(val tags: List<String>, val artist: String)
+
+/** The unified `tags` array: trimmed, non-blank, de-duplicated (order kept). */
+fun JSONObject.tagList(): List<String> =
+    optJSONArray("tags")?.let { array ->
+        (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf { tag -> tag.isNotEmpty() } }
+            .distinct()
+    } ?: emptyList()
 
 fun parseManifestLite(text: String): ManifestLite {
     val json = runCatching { JSONObject(text) }.getOrNull()
-        ?: return ManifestLite(0, -1, "")
+        ?: return ManifestLite(emptyList(), "")
     return ManifestLite(
-        version = json.optInt("version", 0),
-        genreId = json.optInt("genre_id", -1),
+        tags = json.tagList(),
         artist = json.optString("artist", ""),
     )
 }
@@ -187,9 +155,9 @@ sealed interface ImportTarget {
     data class Folder(val name: String) : ImportTarget
 }
 
-fun resolveImportFolder(target: ImportTarget, lite: ManifestLite, taxonomy: Taxonomy): String? =
+fun resolveImportFolder(target: ImportTarget, lite: ManifestLite): String? =
     when (target) {
-        is ImportTarget.Auto -> classifyFolder(lite.version, lite.genreId, lite.artist, target.key, taxonomy)
+        is ImportTarget.Auto -> classifyFolder(lite.tags, lite.artist, target.key)
         ImportTarget.Root -> null
         is ImportTarget.Folder -> target.name.takeIf(::isValidFolderName)
     }
@@ -233,7 +201,7 @@ fun readStartBpm(file: File): Double? = runCatching {
     }
 }.getOrNull()
 
-private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
+private fun parseEntry(dir: File): SongEntry? {
     val manifestFile = File(dir, "song.json")
     if (!manifestFile.isFile) return null
     val json = runCatching { JSONObject(manifestFile.readText()) }.getOrNull() ?: return null
@@ -253,11 +221,6 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
         ?.takeIf { it.isNotBlank() && !it.contains('/') && !it.contains("..") }
         ?.let { File(dir, it) }
         ?.takeIf { it.isFile }
-    val genreId = json.optInt("genre_id", -1)
-    val genre = json.optString("genre", "")
-        .takeIf { it.isNotBlank() }
-        ?: taxonomy.genreName(genreId)
-        ?: ""
     val bpm = if (json.isNull("bpm")) {
         // Older packages carry no BPM: read it from a chart head (HARD first, like the exporter).
         val ordered = listOf("h", "w", "m", "b", "s")
@@ -267,17 +230,12 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
     }
     val previewStart = if (json.isNull("preview_start")) null
         else json.optDouble("preview_start", Double.NaN).takeIf { it.isFinite() && it >= 0.0 }
-    val tags = json.optJSONArray("tags")?.let { array ->
-        (0 until array.length()).mapNotNull { array.optString(it).trim().takeIf { tag -> tag.isNotEmpty() } }
-            .distinct()
-    } ?: emptyList()
     return SongEntry(
         dir = dir,
         id = json.optString("id", ""),
         title = json.optString("title", dir.name),
         artist = json.optString("artist", ""),
         version = json.optInt("version", 0),
-        versionName = json.optString("version_name", ""),
         charts = charts,
         levels = json.levelMap("levels"),
         skillCoefficients = json.levelMap("skill_coefficients"),
@@ -285,11 +243,9 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
         coverFile = coverFile,
         hasAudio = audioFile != null,
         audioFile = audioFile,
-        genreId = genreId,
-        genre = genre,
         bpm = bpm,
         previewStart = previewStart,
-        tags = tags,
+        tags = json.tagList(),
     )
 }
 
@@ -301,18 +257,18 @@ private fun parseEntry(dir: File, taxonomy: Taxonomy): SongEntry? {
  * folder literally named [UNCLASSIFIED_FOLDER] merges into the root view. Broken packages
  * are skipped. Exactly one folder level is recognized.
  */
-fun scanLibrary(root: File, taxonomy: Taxonomy): Library {
+fun scanLibrary(root: File): Library {
     val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, SongEntry::title)
     val dirs = root.listFiles { file -> file.isDirectory } ?: return Library(emptyList(), emptyList())
     val rootSongs = ArrayList<SongEntry>()
     val folders = ArrayList<SongFolder>()
     for (child in dirs) {
-        parseEntry(child, taxonomy)?.let {
+        parseEntry(child)?.let {
             rootSongs += it
             continue
         }
         val inside = child.listFiles { file -> file.isDirectory }
-            ?.mapNotNull { parseEntry(it, taxonomy) }
+            ?.mapNotNull { parseEntry(it) }
             ?.sortedWith(byTitle)
             .orEmpty()
         if (inside.isEmpty()) continue
@@ -363,13 +319,13 @@ private fun moveDirectory(source: File, target: File): Boolean {
  * Packages already inside a folder are left alone; call [movePackage] to refile those.
  * Nothing is overwritten: a name clash is reported and the package stays.
  */
-fun organizeLibrary(root: File, key: ClassifyKey, taxonomy: Taxonomy): OrganizeResult {
-    val library = scanLibrary(root, taxonomy)
+fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
+    val library = scanLibrary(root)
     var moved = 0
     var stayed = 0
     val errors = ArrayList<String>()
     for (entry in library.rootSongs) {
-        val folder = classifyFolder(entry, key, taxonomy)
+        val folder = classifyFolder(entry, key)
         if (folder == null) {
             stayed++
             continue
@@ -445,7 +401,7 @@ private fun copyVerified(
 
 /** Reads a manifest through SAF, capped: classification only needs the head of the file. */
 private fun readManifestLite(context: Context, dir: DocumentFile): ManifestLite {
-    val manifest = dir.findFile("song.json") ?: return ManifestLite(0, -1, "")
+    val manifest = dir.findFile("song.json") ?: return ManifestLite(emptyList(), "")
     val text = runCatching {
         context.contentResolver.openInputStream(manifest.uri)?.use { input ->
             val buffer = ByteArray(64 * 1024)
@@ -457,7 +413,7 @@ private fun readManifestLite(context: Context, dir: DocumentFile): ManifestLite 
             }
             String(buffer, 0, read, Charsets.UTF_8)
         }
-    }.getOrNull() ?: return ManifestLite(0, -1, "")
+    }.getOrNull() ?: return ManifestLite(emptyList(), "")
     return parseManifestLite(text)
 }
 
@@ -481,8 +437,7 @@ fun importTree(
     context: Context,
     tree: Uri,
     dest: File,
-    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Generation),
-    taxonomy: Taxonomy = Taxonomy.builtin(),
+    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
 ): ImportResult {
     val root = DocumentFile.fromTreeUri(context, tree)
         ?: return ImportResult(0, 0, 0, listOf("cannot open tree"))
@@ -495,7 +450,7 @@ fun importTree(
     val used = HashSet<String>()
     for (pkgDir in packages) {
         val base = sanitizeName(pkgDir.name ?: "imported")
-        val folder = resolveImportFolder(target, readManifestLite(context, pkgDir), taxonomy)
+        val folder = resolveImportFolder(target, readManifestLite(context, pkgDir))
         var name = base
         var n = 2
         while (!used.add("$folder/$name")) name = "${base}_$n".also { n += 1 }
@@ -528,8 +483,7 @@ fun importTree(
 fun importZipStream(
     open: () -> java.io.InputStream?,
     dest: File,
-    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Generation),
-    taxonomy: Taxonomy = Taxonomy.builtin(),
+    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
 ): ImportResult {
     // Pass 1: collect entry names and the manifests, so package roots are located (and filed)
     // before anything is written.
@@ -570,7 +524,7 @@ fun importZipStream(
     val used = HashSet<String>(roots.size)
     for (root in roots) {
         val base = if (root.isEmpty()) "imported" else sanitizeName(root.substringAfterLast('/'))
-        val folder = resolveImportFolder(target, liteOf[root] ?: ManifestLite(0, -1, ""), taxonomy)
+        val folder = resolveImportFolder(target, liteOf[root] ?: ManifestLite(emptyList(), ""))
         var name = base
         var n = 2
         while (!used.add("$folder/$name")) name = "${base}_$n".also { n += 1 }
@@ -616,13 +570,11 @@ fun importZip(
     context: Context,
     uri: Uri,
     dest: File,
-    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Generation),
-    taxonomy: Taxonomy = Taxonomy.builtin(),
+    target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
 ): ImportResult = importZipStream(
     open = { context.contentResolver.openInputStream(uri) },
     dest = dest,
     target = target,
-    taxonomy = taxonomy,
 )
 
 /**

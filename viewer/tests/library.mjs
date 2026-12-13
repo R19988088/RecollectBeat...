@@ -29,7 +29,7 @@ async function arcadeCatalog() {
             title: 'Zeta',
             artist: 'b',
             version: 2,
-            version_name: 'v2',
+            tags: ['v2'],
             dir: 'Zeta/01',
             cover: 'Zeta/01/cover.png',
             audio: 'Zeta/01/audio.ogg',
@@ -42,7 +42,7 @@ async function arcadeCatalog() {
             title: 'Alpha',
             artist: 'a',
             version: 1,
-            version_name: 'v1',
+            tags: ['v1'],
             dir: 'Alpha',
             charts: { b: { path: 'Alpha/notes_basic.json', level: 2 } },
           },
@@ -62,8 +62,9 @@ async function arcadeCatalog() {
   assert.equal(catalog.sfxManifest.sets.default1.just, 'hit.ogg');
   assert.equal(catalog.findSong('A').title, 'Alpha');
   assert.equal(catalog.findSongByPath('Zeta/01/notes_hard.json').diff, 'h');
-  assert.equal(catalog.filtered({ query: '', version: '', diff: 't4', sort: 'title' }).length, 1);
-  assert.equal(catalog.filtered({ query: '', version: '', diff: '', sort: 'title' })[0].id, 'a');
+  assert.equal(catalog.filtered({ query: '', tag: '', diff: 't4', sort: 'title' }).length, 1);
+  assert.equal(catalog.filtered({ query: '', tag: '', diff: '', sort: 'title' })[0].id, 'a');
+  assert.equal(catalog.filtered({ query: '', tag: 'v2', diff: '', sort: 'title' }).length, 1);
   assert.equal(calls.length, 1);
   assert.equal(calls[0][1].cache, 'no-store');
 }

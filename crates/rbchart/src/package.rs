@@ -93,10 +93,11 @@ pub struct SongManifest {
     pub title: String,
     #[serde(default)]
     pub artist: String,
+    /// Package generation number (arcade taxonomy index, e.g. 6 = 悠久のリフレシア).
+    /// Browsing/filtering no longer uses it — the unified `tags` list carries the
+    /// generation name — but the client still reads it for the skill-record bucket.
     #[serde(default)]
     pub version: u32,
-    #[serde(default)]
-    pub version_name: String,
     #[serde(default)]
     pub levels: BTreeMap<Difficulty, Option<u8>>,
     /// Optional per-chart skill coefficient.
@@ -110,12 +111,6 @@ pub struct SongManifest {
     pub cover: Option<String>,
     #[serde(default)]
     pub audio: Option<String>,
-    /// Song genre index, 0..=6 (`exporter` taxonomy). Absent in custom and older packages.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub genre_id: Option<u8>,
-    /// Song genre name as exported; the client falls back to its own taxonomy table.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub genre: Option<String>,
     /// Song BPM (the HARD chart's startbpm), fractional on the arcade. Files can be
     /// reread, so this is metadata for browsing, never gameplay input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,9 +121,10 @@ pub struct SongManifest {
     /// recorded and the client plays from the head of `audio`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview_start: Option<f64>,
-    /// Free-form tags for browsing and filtering (invented by the package author, e.g.
-    /// `动画导入`, `高难度`). The client surfaces whatever tags the library actually
-    /// contains — there is no fixed vocabulary.
+    /// Unified browsing tags (generation names, genres, and free-form labels in one
+    /// list, e.g. `悠久のリフレシア`, `动画`, `动画导入`). This replaces the retired
+    /// `version_name`/`genre` fields: the client surfaces whatever tags the library
+    /// actually contains — there is no fixed vocabulary.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
 }
@@ -175,7 +171,6 @@ mod tests {
         "title": "カラフルミニッツ",
         "artist": "Qrispy Joybox feat.mao",
         "version": 1,
-        "version_name": "REFLEC BEAT",
         "levels": {"b": 2, "m": 7, "h": 9, "w": 10},
         "type4": {"b": false, "m": false, "h": false, "w": true},
         "charts": {
@@ -186,11 +181,9 @@ mod tests {
         },
         "cover": "cover.png",
         "audio": "audio.ogg",
-        "genre_id": 3,
-        "genre": "原创",
         "bpm": 148.28,
         "preview_start": 55.258,
-        "tags": ["原创", "动画导入"]
+        "tags": ["REFLEC BEAT", "原创", "动画导入"]
     }"#;
 
     #[test]
@@ -206,11 +199,12 @@ mod tests {
         assert!(manifest.type4[&Difficulty::WhiteHard]);
         assert_eq!(manifest.cover.as_deref(), Some("cover.png"));
         assert_eq!(manifest.audio.as_deref(), Some("audio.ogg"));
-        assert_eq!(manifest.genre_id, Some(3));
-        assert_eq!(manifest.genre.as_deref(), Some("原创"));
         assert_eq!(manifest.bpm, Some(148.28));
         assert_eq!(manifest.preview_start, Some(55.258));
-        assert_eq!(manifest.tags, ["原创", "动画导入"]);
+        assert_eq!(manifest.tags, ["REFLEC BEAT", "原创", "动画导入"]);
+        let serialized = manifest.to_json();
+        assert!(!serialized.contains("\"genre\""));
+        assert!(!serialized.contains("\"version_name\""));
         assert_eq!(Difficulty::Special.file_name(), "notes_special.json");
     }
 
@@ -248,7 +242,6 @@ mod tests {
         manifest.type4.clear();
         manifest.cover = Some("../cover.png".to_owned());
         manifest.audio = Some("/tmp/audio.ogg".to_owned());
-        manifest.genre_id = Some(7);
         manifest.bpm = Some(f64::NAN);
         manifest.preview_start = Some(-1.0);
         manifest.tags = vec!["".to_owned(), "x".to_owned(), "x".to_owned()];
@@ -268,16 +261,13 @@ mod tests {
         assert!(problems
             .iter()
             .any(|problem| problem.contains("tags must not contain duplicates")));
-        assert!(problems
-            .iter()
-            .any(|problem| problem.contains("genre_id 7")));
         assert!(problems.iter().any(|problem| problem.contains("bpm")));
     }
 
     #[test]
     fn older_packages_without_preview_or_tags_still_parse() {
         let stripped = SAMPLE.replace(
-            ",\n        \"preview_start\": 55.258,\n        \"tags\": [\"原创\", \"动画导入\"]",
+            ",\n        \"preview_start\": 55.258,\n        \"tags\": [\"REFLEC BEAT\", \"原创\", \"动画导入\"]",
             "",
         );
         let manifest = SongManifest::from_json(&stripped).unwrap();

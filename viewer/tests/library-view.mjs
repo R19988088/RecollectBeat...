@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { LibraryView, normalizeFilters } from '../www/library-view.mjs';
 
-assert.deepEqual(normalizeFilters(), { query: '', version: '', diff: '', sort: 'title' });
-assert.deepEqual(normalizeFilters({ query: 42, version: null, diff: 't4', sort: 'level' }), {
+assert.deepEqual(normalizeFilters(), { query: '', tag: '', diff: '', sort: 'title' });
+assert.deepEqual(normalizeFilters({ query: 42, tag: null, diff: 't4', sort: 'level' }), {
   query: '42',
-  version: '',
+  tag: '',
   diff: 't4',
   sort: 'level',
 });
@@ -21,7 +21,7 @@ function control(value = '') {
 
 const controls = {
   search: control(),
-  version: control(),
+  tag: control(),
   diff: control(),
   sort: control('title'),
   reset: control(),
@@ -76,7 +76,7 @@ const summaryView = new LibraryView({
   list,
   empty: null,
   count: null,
-  controls: { ...controls, search: control(), version: control(), diff: control(), sort: control() },
+  controls: { ...controls, search: control(), tag: control(), diff: control(), sort: control() },
   summary,
   getBrowse: () => null,
   getSelection: () => null,

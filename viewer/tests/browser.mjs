@@ -187,7 +187,7 @@ function writeTestLibrary() {
     title: 'Synthetic Preview',
     artist: 'rbviewer test',
     version: 6,
-    version_name: '悠久のリフレシア',
+    tags: ['悠久のリフレシア'],
     levels: { b: 1, h: 9 },
     type4: { b: true, h: true },
     charts: { b: 'notes_basic.json', h: 'notes_hard.json' },
@@ -210,7 +210,7 @@ function writeTestLibrary() {
           artist: 'rbviewer test',
           title_source: 'music_table',
           version: 6,
-          version_name: '悠久のリフレシア',
+          tags: ['悠久のリフレシア'],
           cover: 'Synthetic Preview/cover.png',
           audio: hasAudio ? 'Synthetic Preview/audio.ogg' : null,
           charts: {

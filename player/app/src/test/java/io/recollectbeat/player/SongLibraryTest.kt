@@ -13,11 +13,6 @@ import java.util.zip.ZipOutputStream
 
 class SongLibraryTest {
 
-    private val taxonomy = Taxonomy(
-        generations = listOf("", "REFLEC BEAT", "limelight", "colette", "groovin'!!", "VOLZZA", "悠久のリフレシア"),
-        genres = listOf("动画", "联动", "古典", "原创", "东方", "VOCALOID", "ひなビタ"),
-    )
-
     private fun tempRoot(): File = Files.createTempDirectory("rb-library-test").toFile()
 
     private fun writePackage(dir: File, songJson: String, chartBody: String = "{}"): File {
@@ -31,19 +26,20 @@ class SongLibraryTest {
         id: String,
         title: String,
         version: Int = 0,
-        genreId: Int? = null,
+        tags: List<String> = emptyList(),
         artist: String = "",
         bpm: Double? = null,
     ): String {
         val extra = buildString {
-            if (genreId != null) {
-                append(",\"genre_id\":").append(genreId)
-                append(",\"genre\":\"").append(taxonomy.genreName(genreId) ?: "").append('"')
+            if (tags.isNotEmpty()) {
+                append(",\"tags\":[")
+                append(tags.joinToString(",") { "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\"" })
+                append("]")
             }
             if (bpm != null) append(",\"bpm\":").append(bpm)
         }
         return """{"format":1,"id":"$id","title":"$title","artist":"$artist","version":$version,""" +
-            """"version_name":"","levels":{"h":10},"charts":{"h":"notes_hard.json"},"cover":null,"audio":null$extra}"""
+            """"levels":{"h":10},"charts":{"h":"notes_hard.json"},"cover":null,"audio":null$extra}"""
     }
 
     @Test
@@ -53,13 +49,13 @@ class SongLibraryTest {
         writePackage(File(root, "VOLZZA/Old Song"), manifest("v1", "Old Song", version = 5))
         writePackage(File(root, UNCLASSIFIED_FOLDER + "/Loose Song"), manifest("l1", "Loose Song"))
         // A package whose directory name looks like a classification folder is still a package.
-        writePackage(File(root, "东方"), manifest("t1", "Touhou Song", genreId = 4))
+        writePackage(File(root, "东方"), manifest("t1", "Touhou Song", tags = listOf("东方")))
         // A broken package and an empty folder are skipped.
         File(root, "Broken").mkdirs()
         File(root, "Empty").mkdirs()
         File(root, "notes.txt").writeText("not a package")
 
-        val library = scanLibrary(root, taxonomy)
+        val library = scanLibrary(root)
 
         assertEquals(listOf("Loose Song", "Root Song", "Touhou Song"), library.rootSongs.map { it.title })
         assertEquals(listOf("VOLZZA"), library.folders.map { it.name })
@@ -69,28 +65,26 @@ class SongLibraryTest {
     }
 
     @Test
-    fun scan_reads_genre_and_bpm_and_falls_back_to_the_chart_head() {
+    fun scan_reads_tags_and_bpm_and_falls_back_to_the_chart_head() {
         val root = tempRoot()
         writePackage(
             File(root, "With Bpm"),
-            manifest("w1", "With Bpm", genreId = 6, bpm = 148.28),
+            manifest("w1", "With Bpm", tags = listOf("ひなビタ"), bpm = 148.28),
             chartBody = """{"header":1,"type":20,"startbpm":100.0}""",
         )
         writePackage(
             File(root, "Head Bpm"),
-            manifest("h1", "Head Bpm", genreId = 4),
+            manifest("h1", "Head Bpm", tags = listOf("东方")),
             chartBody = """{"header":1,"type":20,"startbpm":172.3,"notes":[]}""",
         )
 
-        val library = scanLibrary(root, taxonomy)
+        val library = scanLibrary(root)
         val withBpm = library.rootSongs.first { it.title == "With Bpm" }
         val headBpm = library.rootSongs.first { it.title == "Head Bpm" }
 
-        assertEquals(6, withBpm.genreId)
-        assertEquals("ひなビタ", withBpm.genre)
+        assertEquals(listOf("ひなビタ"), withBpm.tags)
         assertEquals(148.28, withBpm.bpm!!, 1e-9)
-        assertEquals(4, headBpm.genreId)
-        assertEquals("东方", headBpm.genre)
+        assertEquals(listOf("东方"), headBpm.tags)
         assertEquals(172.3, headBpm.bpm!!, 1e-9)
         root.deleteRecursively()
     }
@@ -103,23 +97,21 @@ class SongLibraryTest {
             title = "Song",
             artist = "DJ Sharpnel ft. a/b: test?",
             version = 6,
-            versionName = "",
             charts = mapOf("h" to "notes_hard.json"),
             levels = emptyMap(),
             type4 = emptyMap(),
             coverFile = null,
             hasAudio = false,
-            genreId = 5,
+            tags = listOf("悠久のリフレシア", "VOCALOID"),
         )
-        assertEquals("悠久のリフレシア", classifyFolder(entry, ClassifyKey.Generation, taxonomy))
-        assertEquals("VOCALOID", classifyFolder(entry, ClassifyKey.Genre, taxonomy))
-        assertEquals("DJ Sharpnel ft. a_b_ test_", classifyFolder(entry, ClassifyKey.Artist, taxonomy))
-        assertNull(classifyFolder(entry, ClassifyKey.None, taxonomy))
+        // The Tags key files by the first tag; the rest of the list is filter vocabulary.
+        assertEquals("悠久のリフレシア", classifyFolder(entry, ClassifyKey.Tags))
+        assertEquals("DJ Sharpnel ft. a_b_ test_", classifyFolder(entry, ClassifyKey.Artist))
+        assertNull(classifyFolder(entry, ClassifyKey.None))
 
-        val unknown = entry.copy(version = 0, genreId = -1, artist = " ")
-        assertNull(classifyFolder(unknown, ClassifyKey.Generation, taxonomy))
-        assertNull(classifyFolder(unknown, ClassifyKey.Genre, taxonomy))
-        assertNull(classifyFolder(unknown, ClassifyKey.Artist, taxonomy))
+        val unknown = entry.copy(tags = emptyList(), artist = " ")
+        assertNull(classifyFolder(unknown, ClassifyKey.Tags))
+        assertNull(classifyFolder(unknown, ClassifyKey.Artist))
     }
 
     @Test
@@ -141,27 +133,27 @@ class SongLibraryTest {
     }
 
     @Test
-    fun taxonomy_parses_and_falls_back() {
-        val parsed = parseTaxonomy("""{"generations":["","G1"],"genres":["动画"]}""")
-        // Wrong lengths fall back to the builtin table rather than indexing garbage.
-        assertEquals(Taxonomy.builtin(), parsed)
-        assertEquals(Taxonomy.builtin(), parseTaxonomy("not json"))
+    fun manifest_lite_reads_tags_leniently() {
+        val lite = parseManifestLite("""{"tags":[" 动画 ","动画",""],"artist":"A"}""")
+        assertEquals(listOf("动画"), lite.tags)
+        assertEquals("A", lite.artist)
+        assertEquals(ManifestLite(emptyList(), ""), parseManifestLite("not json"))
     }
 
     @Test
     fun organize_files_root_packages_and_refuses_to_overwrite() {
         val root = tempRoot()
-        writePackage(File(root, "Gen1"), manifest("g1", "Gen1", version = 1))
-        writePackage(File(root, "Gen5"), manifest("g5", "Gen5", version = 5))
+        writePackage(File(root, "Gen1"), manifest("g1", "Gen1", version = 1, tags = listOf("REFLEC BEAT")))
+        writePackage(File(root, "Gen5"), manifest("g5", "Gen5", version = 5, tags = listOf("VOLZZA")))
         writePackage(File(root, "Mystery"), manifest("m1", "Mystery", version = 0))
-        writePackage(File(root, "VOLZZA/Gen5"), manifest("g5b", "Gen5 Again", version = 5))
+        writePackage(File(root, "VOLZZA/Gen5"), manifest("g5b", "Gen5 Again", version = 5, tags = listOf("VOLZZA")))
 
-        val result = organizeLibrary(root, ClassifyKey.Generation, taxonomy)
+        val result = organizeLibrary(root, ClassifyKey.Tags)
 
         assertEquals(1, result.moved)
         assertEquals(2, result.stayed)
         assertEquals(1, result.errors.size)
-        val library = scanLibrary(root, taxonomy)
+        val library = scanLibrary(root)
         // Gen5 stayed at the root: its target folder already holds a package of the same name.
         assertEquals(listOf("Gen5", "Mystery"), library.rootSongs.map { it.title })
         assertEquals(listOf("REFLEC BEAT", "VOLZZA"), library.folders.map { it.name })
@@ -173,17 +165,17 @@ class SongLibraryTest {
     fun move_package_between_root_and_folders() {
         val root = tempRoot()
         val pkg = writePackage(File(root, "Mover"), manifest("mv1", "Mover", version = 2))
-        val entry = scanLibrary(root, taxonomy).rootSongs.single()
+        val entry = scanLibrary(root).rootSongs.single()
 
         assertEquals(null, movePackage(root, entry, "limelight"))
         assertTrue(File(root, "limelight/Mover/song.json").isFile)
         assertTrue(!pkg.exists())
 
-        val moved = scanLibrary(root, taxonomy).folders.single().songs.single()
+        val moved = scanLibrary(root).folders.single().songs.single()
         assertEquals(null, movePackage(root, moved, null))
         assertTrue(File(root, "Mover/song.json").isFile)
 
-        val back = scanLibrary(root, taxonomy).rootSongs.single()
+        val back = scanLibrary(root).rootSongs.single()
         assertEquals(null, movePackage(root, back, null))
         assertTrue(movePackage(root, back, "..") != null)
         assertTrue(movePackage(root, back, UNCLASSIFIED_FOLDER) != null)
@@ -200,10 +192,10 @@ class SongLibraryTest {
                 zip.write(body.toByteArray(Charsets.UTF_8))
                 zip.closeEntry()
             }
-            put("pack/Gen6/song.json", manifest("z6", "Gen6", version = 6))
+            put("pack/Gen6/song.json", manifest("z6", "Gen6", version = 6, tags = listOf("悠久のリフレシア")))
             put("pack/Gen6/notes_hard.json", "{}")
             put("pack/Gen6/nested/junk.txt", "junk")
-            put("pack/Plain/song.json", manifest("z1", "Plain", version = 1))
+            put("pack/Plain/song.json", manifest("z1", "Plain", version = 1, tags = listOf("REFLEC BEAT")))
             put("pack/Plain/notes_hard.json", "{}")
             put("pack/Plain/cover.png", "png")
             put("../evil/song.json", manifest("ze", "Evil", version = 2))
@@ -214,8 +206,7 @@ class SongLibraryTest {
         val result = importZipStream(
             open = { ByteArrayInputStream(data) },
             dest = root,
-            target = ImportTarget.Auto(ClassifyKey.Generation),
-            taxonomy = taxonomy,
+            target = ImportTarget.Auto(ClassifyKey.Tags),
         )
 
         assertEquals(2, result.songs)
@@ -226,7 +217,7 @@ class SongLibraryTest {
         assertTrue(File(root, "REFLEC BEAT/Plain/cover.png").isFile)
         assertTrue(!File(root.parentFile, "evil").exists())
 
-        val again = scanLibrary(root, taxonomy)
+        val again = scanLibrary(root)
         assertEquals(2, again.songCount)
         root.deleteRecursively()
     }
@@ -251,7 +242,6 @@ class SongLibraryTest {
             open = { ByteArrayInputStream(archive()) },
             dest = root,
             target = ImportTarget.Folder("自制谱"),
-            taxonomy = taxonomy,
         )
         assertTrue(File(root, "自制谱/Pkg/song.json").isFile)
 
@@ -259,7 +249,6 @@ class SongLibraryTest {
             open = { ByteArrayInputStream(archive()) },
             dest = root,
             target = ImportTarget.Root,
-            taxonomy = taxonomy,
         )
         assertTrue(File(root, "Pkg/song.json").isFile)
         assertEquals(2, intoFolder.songs + intoRoot.songs)
