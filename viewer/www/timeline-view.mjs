@@ -35,6 +35,7 @@ export class TimelineView {
     if (this.canvas.width === width && this.canvas.height === height) return;
     this.canvas.width = width;
     this.canvas.height = height;
+    this.previous = null;
     this.onResize?.();
   }
 
@@ -76,12 +77,10 @@ export class TimelineView {
     const width = this.canvas.width;
     const height = this.canvas.height;
     const dpr = Math.min(this.window.devicePixelRatio || 1, 2);
-    ctx.clearRect(0, 0, width, height);
-
-    ctx.fillStyle = '#14100a';
-    ctx.fillRect(0, 0, width, height);
-
     if (!snapshot.density || !Array.isArray(snapshot.density.counts) || snapshot.density.counts.length === 0) {
+      this.previous = null;
+      ctx.fillStyle = '#14100a';
+      ctx.fillRect(0, 0, width, height);
       ctx.strokeStyle = '#3a2c14';
       ctx.lineWidth = Math.max(1, dpr);
       ctx.beginPath();
@@ -99,6 +98,27 @@ export class TimelineView {
     const usable = Math.max(4 * dpr, baseline - 3 * dpr);
     const barWidth = width / bins;
     const gap = Math.min(dpr, barWidth * 0.35);
+    const playhead = xAtTime(snapshot.time, width, snapshot.first, snapshot.end);
+    const hover = snapshot.timelineDragging ? null : snapshot.hoverTime;
+    const { first, end, density, ab: { a, b } } = snapshot;
+    const prev = this.previous;
+    let left = 0;
+    let right = width;
+    if (prev && prev.density === density && prev.first === first && prev.end === end &&
+        prev.width === width && prev.height === height && prev.dpr === dpr &&
+        prev.hover === hover && prev.a === a && prev.b === b) {
+      if (prev.playhead === playhead) return;
+      const margin = Math.ceil(Math.max(4 * dpr, barWidth)) + 1;
+      left = Math.max(0, Math.floor(Math.min(prev.playhead, playhead)) - margin);
+      right = Math.min(width, Math.ceil(Math.max(prev.playhead, playhead)) + margin);
+    }
+    this.previous = { density, first, end, width, height, dpr, hover, a, b, playhead };
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, 0, right - left, height);
+    ctx.clip();
+    ctx.fillStyle = '#14100a';
+    ctx.fillRect(left, 0, right - left, height);
 
     if (snapshot.ab.a != null && snapshot.ab.b != null && snapshot.ab.b > snapshot.ab.a) {
       const x1 = xAtTime(snapshot.ab.a, width, snapshot.first, snapshot.end);
@@ -107,7 +127,9 @@ export class TimelineView {
       ctx.fillRect(x1, 0, x2 - x1, height);
     }
 
-    for (let i = 0; i < bins; i += 1) {
+    const startBin = Math.max(0, Math.floor((left - 1) / barWidth) - 1);
+    const endBin = Math.min(bins, Math.ceil(right / barWidth));
+    for (let i = startBin; i < endBin; i += 1) {
       const count = counts[i];
       if (!count) continue;
       const time = snapshot.first + ((i + 0.5) / bins) * (snapshot.end - snapshot.first);
@@ -139,7 +161,6 @@ export class TimelineView {
       ctx.fillRect(x, 0, Math.max(1, dpr), height);
     }
 
-    const playhead = xAtTime(snapshot.time, width, snapshot.first, snapshot.end);
     ctx.fillStyle = '#ffe9a8';
     ctx.fillRect(playhead - Math.max(1, dpr), 0, Math.max(2, 2 * dpr), height);
     ctx.beginPath();
@@ -148,5 +169,6 @@ export class TimelineView {
     ctx.lineTo(playhead, 5 * dpr);
     ctx.closePath();
     ctx.fill();
+    ctx.restore();
   }
 }
