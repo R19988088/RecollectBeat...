@@ -45,14 +45,22 @@ fn state(session: &Session) -> serde_json::Value {
 }
 
 type SoundLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32)>>>;
+type ScheduleLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32, u64)>>>;
 
 /// A bank-backed sink without a device: every key the session asks for is answered from
 /// `bank`, and the ones it provides are logged. Returns the log and the sink factory a session
 /// takes.
-fn recorder(bank: &[&'static str]) -> (SoundLog, impl FnOnce(f64) -> Box<dyn session::AudioSink>) {
+fn recorder(
+    bank: &[&'static str],
+) -> (
+    SoundLog,
+    ScheduleLog,
+    impl FnOnce(f64) -> Box<dyn session::AudioSink>,
+) {
     struct RecordingSink {
         bank: Vec<&'static str>,
         sounds: SoundLog,
+        scheduled: ScheduleLog,
     }
     impl session::AudioSink for RecordingSink {
         fn trigger_sfx(&self, key: &str, gain: f32) -> bool {
@@ -61,6 +69,28 @@ fn recorder(bank: &[&'static str]) -> (SoundLog, impl FnOnce(f64) -> Box<dyn ses
             }
             self.sounds.lock().unwrap().push((key.to_owned(), gain));
             true
+        }
+        fn schedule_sfx(&self, key: &str, gain: f32, stream_frame: u64) -> bool {
+            if !self.trigger_sfx(key, gain) {
+                return false;
+            }
+            self.scheduled
+                .lock()
+                .unwrap()
+                .push((key.to_owned(), gain, stream_frame));
+            true
+        }
+        fn schedule_loop_sfx(&self, loop_id: &str, key: &str, gain: f32, stream_frame: u64) {
+            self.scheduled
+                .lock()
+                .unwrap()
+                .push((format!("{loop_id}:{key}"), gain, stream_frame));
+        }
+        fn release_sfx_loop_at(&self, loop_id: &str, stream_frame: u64) {
+            self.scheduled
+                .lock()
+                .unwrap()
+                .push((format!("{loop_id}:release"), 0.0, stream_frame));
         }
         fn sample_rate(&self) -> u32 {
             48_000
@@ -84,11 +114,13 @@ fn recorder(bank: &[&'static str]) -> (SoundLog, impl FnOnce(f64) -> Box<dyn ses
         fn stop(&mut self) {}
     }
     let sounds: SoundLog = Default::default();
+    let scheduled: ScheduleLog = Default::default();
     let sink = RecordingSink {
         bank: bank.to_vec(),
         sounds: std::sync::Arc::clone(&sounds),
+        scheduled: std::sync::Arc::clone(&scheduled),
     };
-    (sounds, |_| Box::new(sink))
+    (sounds, scheduled, |_| Box::new(sink))
 }
 
 const LOCAL_BANK: [&str; 4] = ["hit_just", "hit_great", "hit_good", "hit_correct"];
@@ -98,7 +130,7 @@ fn rival_hits_sound_whether_or_not_the_opponent_half_is_drawn() {
     let dir = write_song_dir("rival_hits_sound_whether_or_not_the_opponent_half_is_drawn");
     let mut bank = LOCAL_BANK.to_vec();
     bank.push("rival");
-    let (sounds, sink) = recorder(&bank);
+    let (sounds, _, sink) = recorder(&bank);
     let loaded = song::load_dir(&dir, "m").unwrap();
     // Game mode without input: the local half misses everything, so only the rival half hits.
     // The opponent half is hidden (`show_opponent` false) and must still be heard.
@@ -137,7 +169,7 @@ fn rival_hits_sound_whether_or_not_the_opponent_half_is_drawn() {
 #[test]
 fn rival_hits_fall_back_to_the_graded_tap_without_a_rival_voice() {
     let dir = write_song_dir("rival_hits_fall_back_to_the_graded_tap_without_a_rival_voice");
-    let (sounds, sink) = recorder(&LOCAL_BANK);
+    let (sounds, _, sink) = recorder(&LOCAL_BANK);
     let loaded = song::load_dir(&dir, "m").unwrap();
     let mut session = Session::with_audio_gauge(
         loaded,
@@ -176,8 +208,9 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
     let dir = write_song_dir("autoplay_sounds_both_halves_and_keeps_the_just_accent_local");
     let mut bank = LOCAL_BANK.to_vec();
     bank.push("rival");
-    let (sounds, sink) = recorder(&bank);
+    let (sounds, scheduled, sink) = recorder(&bank);
     let loaded = song::load_dir(&dir, "m").unwrap();
+    let chart = loaded.chart.clone();
     let mut session = Session::with_audio_gauge(
         loaded,
         0,
@@ -194,7 +227,51 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
         hit_gain: 1.0,
         correct_gain: 1.0,
     });
+    let start_time = session.chart_time();
     session.play(0);
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        !scheduled.is_empty(),
+        "AutoPlay schedules hit audio before advancing"
+    );
+    assert!(scheduled.windows(2).all(|pair| pair[0].2 <= pair[1].2));
+    let mut reference = rbviewer_core::Playback::new(
+        chart,
+        rbviewer_core::Options {
+            mode: rbviewer_core::Mode::Auto,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    reference.advance_to(rbviewer_core::time_at_frame(reference.end_frame()));
+    for event in reference.judgement_events() {
+        if !matches!(
+            event.kind,
+            rbsim::EventKind::Hit | rbsim::EventKind::PointKeep
+        ) {
+            continue;
+        }
+        let rival = event.player != 0;
+        let key = if rival { "rival" } else { "hit_just" };
+        let gain = if rival { 0.6 } else { 1.0 };
+        let stream_frame =
+            ((rbviewer_core::time_at_frame(event.frame) - start_time) * 48_000.0).round() as u64;
+        assert!(
+            scheduled
+                .iter()
+                .any(|(scheduled_key, scheduled_gain, frame)| {
+                    scheduled_key == key
+                        && (*scheduled_gain - gain).abs() < 1.0e-6
+                        && *frame == stream_frame
+                }),
+            "{key} is scheduled at the judgement's exact output frame {stream_frame}"
+        );
+        if !rival {
+            assert!(scheduled.iter().any(|(scheduled_key, _, frame)| {
+                scheduled_key == "hit_correct" && *frame == stream_frame
+            }));
+        }
+    }
     session.advance(12_000_000_000);
     let sounds = sounds.lock().unwrap().clone();
     let count = |name: &str| sounds.iter().filter(|(key, _)| key == name).count();

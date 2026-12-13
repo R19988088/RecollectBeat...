@@ -10,7 +10,8 @@ use rbtime::{Anchor, ClockModel, MonotonicNs};
 use rbviewer_core::layout::{playfield_to_logical_fit, Fit};
 use rbviewer_core::playback::{BUILTIN_READY_FRAMES, CHART_PREROLL_FRAMES, STAGE_ENTRY_FRAMES};
 use rbviewer_core::{
-    Mode, Options, Playback, PointerAction, PointerEvent, PointerTracker, Scene, DEFAULT_SEED,
+    time_at_frame, Mode, Options, Playback, PointerAction, PointerEvent, PointerTracker, Scene,
+    DEFAULT_SEED,
 };
 
 use crate::input::{RawTouch, TouchAction};
@@ -37,13 +38,27 @@ pub trait AudioSink {
         let _ = (key, gain);
         false
     }
+    /// Queue a one-shot at a stream frame. Real sinks use the mixer timeline; simple sinks
+    /// retain the immediate behavior so portable tests can observe the trigger.
+    fn schedule_sfx(&self, key: &str, gain: f32, stream_frame: u64) -> bool {
+        let _ = stream_frame;
+        self.trigger_sfx(key, gain)
+    }
     /// Start a keyed looping effect (long-note keeps); re-keying an active loop is a no-op.
     fn loop_sfx(&self, loop_id: &str, key: &str, gain: f32) {
         let _ = (loop_id, key, gain);
     }
+    fn schedule_loop_sfx(&self, loop_id: &str, key: &str, gain: f32, stream_frame: u64) {
+        let _ = stream_frame;
+        self.loop_sfx(loop_id, key, gain);
+    }
     /// Release one keyed loop (plays out the current iteration); unknown ids are ignored.
     fn release_sfx_loop(&self, loop_id: &str) {
         let _ = loop_id;
+    }
+    fn release_sfx_loop_at(&self, loop_id: &str, stream_frame: u64) {
+        let _ = stream_frame;
+        self.release_sfx_loop(loop_id);
     }
     /// Drop every keyed loop at once (session end/restart).
     fn release_all_sfx_loops(&self) {}
@@ -142,6 +157,33 @@ struct FinishedResult {
     entrance_skipped: bool,
 }
 
+#[derive(Clone, Copy)]
+enum ScheduledLayer {
+    Hit { rival: bool },
+    Correct,
+}
+
+#[derive(Clone)]
+enum ScheduledAction {
+    OneShot {
+        key: &'static str,
+        fallback: Option<&'static str>,
+        layer: ScheduledLayer,
+    },
+    LoopStart {
+        key: &'static str,
+        layer: ScheduledLayer,
+    },
+    LoopEnd,
+}
+
+#[derive(Clone)]
+struct ScheduledSfx {
+    frame: i32,
+    note_index: usize,
+    action: ScheduledAction,
+}
+
 // waits for the 40-step transition, then waits 60 more steps.
 pub(crate) const RESULT_ENTRANCE_LEAD: i32 = 40 + 60;
 
@@ -161,6 +203,7 @@ pub struct Session {
     telemetry: TouchTelemetry,
     sfx_telemetry: SfxTelemetry,
     sfx: SfxConfig,
+    scheduled_sfx: Vec<ScheduledSfx>,
     /// Number of judgement events already scanned for sound triggers.
     sfx_cursor: usize,
     /// Effective judgement area scale of this load, echoed in the HUD snapshot so the result
@@ -247,6 +290,121 @@ fn snap_to_judge_ring(x: i32) -> i32 {
         .unwrap_or(x)
 }
 
+fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
+    match grade {
+        Grade::Just => Some("hit_just"),
+        Grade::Great => Some("hit_great"),
+        Grade::Good => Some("hit_good"),
+        _ => None,
+    }
+}
+
+/// Build deterministic AutoPlay and CPU-opponent sound events ahead of the display clock.
+///
+/// AutoPlay has no input, and the CPU opponent is independent of local input, so a core replay
+/// can convert their judgement frames into output sample positions before the first frame.
+fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
+    use rbsim::EventKind;
+
+    let mut replay = match Playback::new(source.chart().clone(), source.options()) {
+        Ok(replay) => replay,
+        Err(error) => {
+            log::warn!("cannot precompute autoplay sounds: {error}");
+            return Vec::new();
+        }
+    };
+    let mut schedule = Vec::new();
+    let note_meta = |index: usize| {
+        source
+            .runtime()
+            .notes()
+            .get(index)
+            .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
+    };
+    replay.advance_to(time_at_frame(replay.end_frame()));
+    for event in replay.judgement_events() {
+        let rival = event.player != 0;
+        if !rival && source.options().mode != Mode::Auto {
+            continue;
+        }
+        match event.kind {
+            EventKind::Hit | EventKind::PointKeep => {
+                if let Some(grade_key) = autoplay_hit_key(event.grade) {
+                    let (key, fallback) = if rival {
+                        ("rival", Some(grade_key))
+                    } else {
+                        (grade_key, None)
+                    };
+                    schedule.push(ScheduledSfx {
+                        frame: event.frame,
+                        note_index: event.note_index,
+                        action: ScheduledAction::OneShot {
+                            key,
+                            fallback,
+                            layer: ScheduledLayer::Hit { rival },
+                        },
+                    });
+                    if !rival && event.grade == Grade::Just {
+                        schedule.push(ScheduledSfx {
+                            frame: event.frame,
+                            note_index: event.note_index,
+                            action: ScheduledAction::OneShot {
+                                key: "hit_correct",
+                                fallback: None,
+                                layer: ScheduledLayer::Correct,
+                            },
+                        });
+                    }
+                    if !rival
+                        && event.kind == EventKind::Hit
+                        && note_meta(event.note_index).is_some_and(|(long, _)| long)
+                    {
+                        schedule.push(ScheduledSfx {
+                            frame: event.frame,
+                            note_index: event.note_index,
+                            action: ScheduledAction::OneShot {
+                                key: "long_on",
+                                fallback: None,
+                                layer: ScheduledLayer::Hit { rival: false },
+                            },
+                        });
+                        schedule.push(ScheduledSfx {
+                            frame: event.frame,
+                            note_index: event.note_index,
+                            action: ScheduledAction::LoopStart {
+                                key: "long_loop",
+                                layer: ScheduledLayer::Hit { rival: false },
+                            },
+                        });
+                    }
+                }
+            }
+            EventKind::TailKeep | EventKind::TailMiss
+                if !rival && note_meta(event.note_index).is_some_and(|(long, _)| long) =>
+            {
+                schedule.push(ScheduledSfx {
+                    frame: event.frame,
+                    note_index: event.note_index,
+                    action: ScheduledAction::LoopEnd,
+                });
+                if event.kind == EventKind::TailKeep {
+                    schedule.push(ScheduledSfx {
+                        frame: event.frame,
+                        note_index: event.note_index,
+                        action: ScheduledAction::OneShot {
+                            key: "long_end",
+                            fallback: None,
+                            layer: ScheduledLayer::Hit { rival: false },
+                        },
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    schedule
+}
+
 impl Session {
     pub fn new(
         loaded: LoadedSong,
@@ -330,6 +488,7 @@ impl Session {
         }
         playback.advance_to(playback.first_time());
         let lead_s = -playback.first_time();
+        let scheduled_sfx = build_scheduled_sfx(&playback);
         let audio = make_audio(lead_s);
         let clock = ClockModel::new(audio.sample_rate(), lead_s);
         Ok(Session {
@@ -346,6 +505,7 @@ impl Session {
             telemetry: TouchTelemetry::default(),
             sfx_telemetry: SfxTelemetry::default(),
             sfx: SfxConfig::default(),
+            scheduled_sfx,
             sfx_cursor: 0,
             judge_area_percent,
             active_holds: std::collections::HashMap::new(),
@@ -431,6 +591,7 @@ impl Session {
             Phase::Ready => {
                 let anchor = self.audio.begin(now_ns);
                 self.clock.anchor(anchor);
+                self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
             Phase::Ended => {
@@ -444,6 +605,7 @@ impl Session {
                 self.audio.release_all_sfx_loops();
                 let anchor = self.audio.begin(now_ns);
                 self.clock.anchor(anchor);
+                self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
             Phase::Playing => {}
@@ -579,6 +741,9 @@ impl Session {
     ///
     /// Misses themselves stay silent — the absence is the feedback.
     fn sound_new_judgements(&mut self) {
+        if self.playback.options().mode == Mode::Auto {
+            return;
+        }
         use rbsim::{EventKind, Grade};
         let frame_now = self.playback.frame();
         let note_meta = |index: usize| {
@@ -596,6 +761,9 @@ impl Session {
         for event in events.iter().skip(self.sfx_cursor) {
             // The rival half only sounds its taps: the hold table and its loops are local.
             let rival = event.player != 0;
+            if rival {
+                continue;
+            }
             let hit_key = match event.grade {
                 Grade::Just => Some("hit_just"),
                 Grade::Great => Some("hit_great"),
@@ -672,6 +840,55 @@ impl Session {
         for index in expired {
             self.active_holds.remove(&index);
             self.audio.release_sfx_loop(&format!("keep{index}"));
+        }
+    }
+
+    fn schedule_autoplay_sfx(&self) {
+        if self.scheduled_sfx.is_empty() {
+            return;
+        }
+        let rate = self.audio.sample_rate();
+        for entry in &self.scheduled_sfx {
+            let stream_seconds = time_at_frame(entry.frame) + self.lead_s;
+            if !stream_seconds.is_finite() || stream_seconds < 0.0 {
+                continue;
+            }
+            let stream_frame = (stream_seconds * f64::from(rate)).round() as u64;
+            let loop_id = format!("keep{}", entry.note_index);
+            match &entry.action {
+                ScheduledAction::OneShot {
+                    key,
+                    fallback,
+                    layer,
+                } => {
+                    let gain = match layer {
+                        ScheduledLayer::Hit { rival } => {
+                            self.sfx.hit_gain * if *rival { RIVAL_GAIN } else { 1.0 }
+                        }
+                        ScheduledLayer::Correct => self.sfx.correct_gain,
+                    };
+                    if gain > 0.0 && !self.audio.schedule_sfx(key, gain, stream_frame) {
+                        if let Some(fallback) = fallback {
+                            self.audio.schedule_sfx(fallback, gain, stream_frame);
+                        }
+                    }
+                }
+                ScheduledAction::LoopStart { key, layer } => {
+                    let gain = match layer {
+                        ScheduledLayer::Hit { rival } => {
+                            self.sfx.hit_gain * if *rival { RIVAL_GAIN } else { 1.0 } * 0.8
+                        }
+                        ScheduledLayer::Correct => 0.0,
+                    };
+                    if gain > 0.0 {
+                        self.audio
+                            .schedule_loop_sfx(&loop_id, key, gain, stream_frame);
+                    }
+                }
+                ScheduledAction::LoopEnd => {
+                    self.audio.release_sfx_loop_at(&loop_id, stream_frame);
+                }
+            }
         }
     }
 

@@ -1,9 +1,11 @@
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::Pcm;
 
 const MAX_SFX_VOICES: usize = 64;
+type ConvertedSfx = (Arc<Pcm>, Arc<Vec<f32>>);
 
 /// Fixed-format mixer shared by the UI thread and the cpal callback.
 ///
@@ -16,7 +18,8 @@ pub struct Mixer {
     playing: AtomicBool,
     position_frames: AtomicU64,
     song: Mutex<Option<Arc<Song>>>,
-    sfx: Mutex<Vec<SfxVoice>>,
+    sfx: Mutex<SfxQueue>,
+    converted_sfx: Mutex<HashMap<usize, ConvertedSfx>>,
 }
 
 struct Song {
@@ -65,14 +68,65 @@ impl Song {
 }
 
 struct SfxVoice {
-    samples: Vec<f32>,
+    samples: Arc<Vec<f32>>,
     frames: usize,
-    position: usize,
+    start_frame: u64,
     gain: f32,
     /// Keyed looping voices play until released (long-note keep sounds); one-shot voices
     /// have `loop_key` empty and end at their last frame.
     loop_key: String,
     release_after_loop: bool,
+    release_frame: Option<u64>,
+    release_end_frame: Option<u64>,
+}
+
+struct SfxQueue {
+    active: Vec<SfxVoice>,
+    pending: Vec<Option<SfxVoice>>,
+    next: usize,
+}
+
+impl SfxQueue {
+    fn new() -> Self {
+        Self {
+            active: Vec::with_capacity(MAX_SFX_VOICES),
+            pending: Vec::new(),
+            next: 0,
+        }
+    }
+
+    fn enqueue(&mut self, voice: SfxVoice) {
+        let start_frame = voice.start_frame;
+        let remaining = &self.pending[self.next..];
+        if remaining
+            .last()
+            .and_then(Option::as_ref)
+            .is_none_or(|last| last.start_frame <= start_frame)
+        {
+            self.pending.push(Some(voice));
+            return;
+        }
+        let offset = remaining.partition_point(|entry| {
+            entry
+                .as_ref()
+                .is_some_and(|scheduled| scheduled.start_frame <= start_frame)
+        });
+        self.pending.insert(self.next + offset, Some(voice));
+    }
+
+    fn activate(&mut self, voice: SfxVoice) {
+        if self.active.len() >= MAX_SFX_VOICES {
+            let Some(oldest) = self
+                .active
+                .iter()
+                .position(|active| active.loop_key.is_empty())
+            else {
+                return;
+            };
+            self.active.remove(oldest);
+        }
+        self.active.push(voice);
+    }
 }
 
 impl Mixer {
@@ -91,7 +145,8 @@ impl Mixer {
             playing: AtomicBool::new(false),
             position_frames: AtomicU64::new(0),
             song: Mutex::new(None),
-            sfx: Mutex::new(Vec::new()),
+            sfx: Mutex::new(SfxQueue::new()),
+            converted_sfx: Mutex::new(HashMap::new()),
         }
     }
 
@@ -151,60 +206,95 @@ impl Mixer {
     /// second and pile up in dense patterns. Keyed loops are never stolen; when they fill the
     /// whole table the new effect is dropped.
     pub fn trigger_gain(&self, sfx: Arc<Pcm>, gain: f32) {
-        if sfx.rate == 0 || sfx.channels == 0 {
+        let start_frame = self.position_frames.load(Ordering::Acquire);
+        self.schedule_gain_at(sfx, gain, start_frame);
+    }
+
+    /// Queue a one-shot at an output-stream frame. If that frame has passed, start at the next
+    /// unrendered frame rather than dropping or partially playing the sample.
+    pub fn schedule_gain_at(&self, sfx: Arc<Pcm>, gain: f32, start_frame: u64) {
+        let Some(samples) = self.prepare_sfx(sfx) else {
             return;
-        }
-        let samples = convert_pcm(&sfx, self.rate, self.channels);
-        if samples.is_empty() {
-            return;
-        }
+        };
         let frames = samples.len() / usize::from(self.channels);
-        if let Ok(mut voices) = self.sfx.lock() {
-            if voices.len() >= MAX_SFX_VOICES {
-                let Some(oldest) = voices.iter().position(|voice| voice.loop_key.is_empty()) else {
-                    return;
-                };
-                voices.remove(oldest);
-            }
-            voices.push(SfxVoice {
+        if frames == 0 {
+            return;
+        }
+        if let Ok(mut queue) = self.sfx.lock() {
+            let start_frame = start_frame.max(self.position_frames.load(Ordering::Acquire));
+            queue.enqueue(SfxVoice {
                 samples,
                 frames,
-                position: 0,
+                start_frame,
                 gain: if gain.is_finite() { gain.max(0.0) } else { 0.0 },
                 loop_key: String::new(),
                 release_after_loop: false,
+                release_frame: None,
+                release_end_frame: None,
             });
+        }
+    }
+
+    fn prepare_sfx(&self, sfx: Arc<Pcm>) -> Option<Arc<Vec<f32>>> {
+        if sfx.rate == 0 || sfx.channels == 0 {
+            return None;
+        }
+        let key = Arc::as_ptr(&sfx) as usize;
+        if let Ok(mut cache) = self.converted_sfx.lock() {
+            if let Some((pcm, samples)) = cache.get(&key) {
+                if Arc::ptr_eq(pcm, &sfx) {
+                    return Some(Arc::clone(samples));
+                }
+            }
+            let samples = Arc::new(convert_pcm(&sfx, self.rate, self.channels));
+            if samples.is_empty() {
+                return None;
+            }
+            cache.insert(key, (sfx, Arc::clone(&samples)));
+            Some(samples)
+        } else {
+            let samples = convert_pcm(&sfx, self.rate, self.channels);
+            (!samples.is_empty()).then(|| Arc::new(samples))
         }
     }
 
     /// Start a keyed looping effect. Re-keying an active loop is a no-op, so callers may
     /// re-assert the loop every frame without stacking voices. No-op when the slot cap is hit.
     pub fn trigger_loop(&self, key: &str, sfx: Arc<Pcm>, gain: f32) {
-        if sfx.rate == 0 || sfx.channels == 0 {
+        let start_frame = self.position_frames.load(Ordering::Acquire);
+        self.schedule_loop_at(key, sfx, gain, start_frame);
+    }
+
+    /// Queue a keyed loop at an output-stream frame.
+    pub fn schedule_loop_at(&self, key: &str, sfx: Arc<Pcm>, gain: f32, start_frame: u64) {
+        let Some(samples) = self.prepare_sfx(sfx) else {
             return;
-        }
-        let samples = convert_pcm(&sfx, self.rate, self.channels);
-        if samples.is_empty() {
-            return;
-        }
+        };
         let frames = samples.len() / usize::from(self.channels);
-        if let Ok(mut voices) = self.sfx.lock() {
-            if voices
+        if frames == 0 {
+            return;
+        }
+        if let Ok(mut queue) = self.sfx.lock() {
+            let start_frame = start_frame.max(self.position_frames.load(Ordering::Acquire));
+            if queue
+                .active
                 .iter()
                 .any(|voice| voice.loop_key == key && !voice.release_after_loop)
+                || queue.pending[queue.next..]
+                    .iter()
+                    .any(|voice| voice.as_ref().is_some_and(|voice| voice.loop_key == key))
             {
                 return;
             }
-            if voices.len() >= MAX_SFX_VOICES {
-                return;
-            }
-            voices.push(SfxVoice {
+            queue.enqueue(SfxVoice {
                 samples,
                 frames,
-                position: 0,
+                start_frame,
                 gain: if gain.is_finite() { gain.max(0.0) } else { 0.0 },
                 loop_key: key.to_string(),
                 release_after_loop: false,
+                release_frame: None,
+                release_end_frame: None,
             });
         }
     }
@@ -212,10 +302,28 @@ impl Mixer {
     /// Mark a loop for release: it keeps playing to the end of the current iteration and then
     /// retires, which avoids a hard mid-sample click. Unknown keys are ignored.
     pub fn release_loop(&self, key: &str) {
-        if let Ok(mut voices) = self.sfx.lock() {
-            for voice in voices.iter_mut() {
+        self.release_loop_at(key, self.position_frames.load(Ordering::Acquire));
+    }
+
+    /// Release a keyed loop at an output-stream frame, preserving its current iteration.
+    pub fn release_loop_at(&self, key: &str, frame: u64) {
+        if let Ok(mut queue) = self.sfx.lock() {
+            let position = self.position_frames.load(Ordering::Acquire);
+            for voice in queue.active.iter_mut() {
                 if voice.loop_key == key {
-                    voice.release_after_loop = true;
+                    voice.release_frame = Some(frame);
+                    if frame <= position {
+                        voice.release_after_loop = true;
+                    }
+                }
+            }
+            let next = queue.next;
+            for voice in queue.pending[next..].iter_mut().flatten() {
+                if voice.loop_key == key {
+                    voice.release_frame = Some(frame);
+                    if frame <= position {
+                        voice.release_after_loop = true;
+                    }
                 }
             }
         }
@@ -223,8 +331,14 @@ impl Mixer {
 
     /// Drop every keyed loop at once (session end/restart). One-shots keep ringing.
     pub fn release_all_loops(&self) {
-        if let Ok(mut voices) = self.sfx.lock() {
-            voices.retain(|voice| voice.loop_key.is_empty());
+        if let Ok(mut queue) = self.sfx.lock() {
+            queue.active.retain(|voice| voice.loop_key.is_empty());
+            queue.pending.retain(|voice| {
+                voice
+                    .as_ref()
+                    .is_some_and(|voice| voice.loop_key.is_empty())
+            });
+            queue.next = 0;
         }
     }
 
@@ -269,14 +383,48 @@ impl Mixer {
             .lock()
             .ok()
             .and_then(|slot| slot.as_ref().cloned());
-        // The effect list lock is held for one callback buffer; only trigger/clear write to it.
-        let mut voices = match self.sfx.lock() {
-            Ok(voices) => voices,
+        // Scheduled events move into a fixed-capacity active list at their output sample.
+        let mut queue = match self.sfx.lock() {
+            Ok(queue) => queue,
             Err(poisoned) => poisoned.into_inner(),
         };
 
         for frame in 0..frames {
             let position = start_frame.saturating_add(frame as u64);
+            while queue.next < queue.pending.len() {
+                let Some(voice) = queue.pending[queue.next].as_ref() else {
+                    queue.next += 1;
+                    continue;
+                };
+                if voice.start_frame > position {
+                    break;
+                }
+                let next = queue.next;
+                let voice = queue.pending[next].take().unwrap();
+                queue.next = next + 1;
+                if voice.loop_key.is_empty()
+                    && position.saturating_sub(voice.start_frame) >= voice.frames as u64
+                {
+                    continue;
+                }
+                queue.activate(voice);
+            }
+            for voice in queue.active.iter_mut() {
+                if voice
+                    .release_frame
+                    .is_some_and(|release| position >= release)
+                {
+                    voice.release_after_loop = true;
+                    if voice.release_end_frame.is_none() && voice.frames > 0 {
+                        let relative = position.saturating_sub(voice.start_frame);
+                        voice.release_end_frame = Some(
+                            voice.start_frame
+                                + (relative / voice.frames as u64 + 1) * voice.frames as u64,
+                        );
+                    }
+                }
+            }
+            let output_start = frame * channels;
             for channel in 0..channels {
                 let mut mixed = 0.0;
                 if let Some(song) = song.as_ref() {
@@ -287,43 +435,59 @@ impl Mixer {
                         }
                     }
                 }
-                for voice in voices.iter() {
-                    if voice.position < voice.frames {
-                        mixed += voice.samples[voice.position * channels + channel] * voice.gain;
-                    }
-                }
-                out[frame * channels + channel] = soft_clip(mixed);
+                out[output_start + channel] = mixed;
             }
-            for voice in voices.iter_mut() {
-                if voice.position < voice.frames {
-                    voice.position += 1;
-                }
-            }
-            for voice in voices.iter_mut() {
-                if voice.position >= voice.frames
-                    && !voice.loop_key.is_empty()
-                    && !voice.release_after_loop
+            for voice in queue.active.iter() {
+                let Some(relative) = position.checked_sub(voice.start_frame) else {
+                    continue;
+                };
+                if voice.release_after_loop
+                    && voice.release_end_frame.is_some_and(|end| position >= end)
                 {
-                    // Keyed loops wrap immediately so the next mixed frame reads position 0 —
-                    // the boundary frame never outputs silence. Released loops fall through
-                    // and retire in the retain below (their last iteration plays out fully).
-                    voice.position = 0;
+                    continue;
                 }
+                let sample_frame = if voice.loop_key.is_empty() {
+                    if relative >= voice.frames as u64 {
+                        continue;
+                    }
+                    relative as usize
+                } else {
+                    relative as usize % voice.frames
+                };
+                let sample_start = sample_frame * channels;
+                for channel in 0..channels {
+                    out[output_start + channel] +=
+                        voice.samples[sample_start + channel] * voice.gain;
+                }
+            }
+            for channel in 0..channels {
+                out[output_start + channel] = soft_clip(out[output_start + channel]);
             }
         }
 
-        voices.retain(|voice| {
-            voice.position < voice.frames
-                || (!voice.loop_key.is_empty() && !voice.release_after_loop)
+        let end_position = start_frame.saturating_add(frames as u64);
+        queue.active.retain(|voice| {
+            if voice.loop_key.is_empty() {
+                end_position < voice.start_frame.saturating_add(voice.frames as u64)
+            } else {
+                !voice.release_after_loop
+                    || voice.release_end_frame.is_none_or(|end| end_position < end)
+            }
         });
+        if queue.next == queue.pending.len() {
+            queue.pending.clear();
+            queue.next = 0;
+        }
         out[frames * channels..].fill(0.0);
         self.position_frames
             .fetch_add(frames as u64, Ordering::AcqRel);
     }
 
     fn clear_sfx(&self) {
-        if let Ok(mut voices) = self.sfx.lock() {
-            voices.clear();
+        if let Ok(mut queue) = self.sfx.lock() {
+            queue.active.clear();
+            queue.pending.clear();
+            queue.next = 0;
         }
     }
 }
@@ -497,6 +661,106 @@ mod tests {
         assert!(out.iter().all(|sample| sample.abs() <= 1.0));
         assert!(out[..5].iter().all(|sample| *sample > 0.9));
         assert!(out[5..].iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn scheduled_one_shot_starts_on_its_output_frame() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 32]), 0.0);
+        mixer.play();
+        mixer.schedule_gain_at(pcm(1000, 1, vec![1.0; 3]), 1.0, 5);
+
+        let mut out = vec![0.0f32; 10];
+        mixer.render(&mut out);
+        assert!(out[..5].iter().all(|sample| *sample == 0.0));
+        assert!(out[5..8].iter().all(|sample| *sample > 0.5));
+        assert!(out[8..].iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn late_scheduled_one_shot_starts_at_the_next_unrendered_frame() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 32]), 0.0);
+        mixer.play();
+
+        let mut elapsed = [0.0f32; 10];
+        mixer.render(&mut elapsed);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![1.0; 3]), 1.0, 5);
+
+        let mut out = [0.0f32; 5];
+        mixer.render(&mut out);
+        assert!(out[..3].iter().all(|sample| *sample > 0.5));
+        assert!(out[3..].iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn scheduled_hits_are_not_limited_by_active_voice_capacity() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 256]), 0.0);
+        mixer.play();
+        for event in (0..100).rev() {
+            mixer.schedule_gain_at(pcm(1000, 1, vec![0.25]), 1.0, event as u64 * 2);
+        }
+
+        let mut out = vec![0.0f32; 200];
+        mixer.render(&mut out);
+        let hits = out.iter().filter(|sample| **sample > 0.0).count();
+        assert_eq!(hits, 100);
+    }
+
+    #[test]
+    fn ascending_schedule_starts_each_one_shot_on_its_output_frame() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 2048]), 0.0);
+        mixer.play();
+        let hit = pcm(1000, 1, vec![0.25]);
+        for event in 0..1024u64 {
+            mixer.schedule_gain_at(Arc::clone(&hit), 1.0, event * 2);
+        }
+
+        let mut out = vec![0.0f32; 2048];
+        mixer.render(&mut out);
+        for event in 0..1024 {
+            assert!((out[event * 2] - 0.25f32.tanh()).abs() < 1.0e-6);
+            assert_eq!(out[event * 2 + 1], 0.0);
+        }
+    }
+
+    #[test]
+    fn released_future_loops_do_not_block_later_scheduled_hits() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 64]), 0.0);
+        mixer.play();
+        mixer.schedule_loop_at("first", pcm(1000, 1, vec![0.1]), 1.0, 10);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.2]), 1.0, 20);
+        mixer.schedule_loop_at("second", pcm(1000, 1, vec![0.1]), 1.0, 30);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.4]), 1.0, 40);
+
+        mixer.release_all_loops();
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.3]), 1.0, 45);
+
+        let mut out = vec![0.0f32; 50];
+        mixer.render(&mut out);
+        assert!((out[20] - 0.2f32.tanh()).abs() < 1.0e-6);
+        assert!((out[40] - 0.4f32.tanh()).abs() < 1.0e-6);
+        assert!((out[45] - 0.3f32.tanh()).abs() < 1.0e-6);
+        assert!(out[..10].iter().all(|sample| *sample == 0.0));
+        assert!(out[10..20].iter().all(|sample| *sample == 0.0));
+        assert!(out[30..40].iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn scheduled_loop_releases_at_the_next_iteration_boundary() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 64]), 0.0);
+        mixer.play();
+        mixer.schedule_loop_at("keep", pcm(1000, 1, vec![1.0; 4]), 1.0, 3);
+        mixer.release_loop_at("keep", 6);
+
+        let mut out = vec![0.0f32; 12];
+        mixer.render(&mut out);
+        assert!(out[3..7].iter().all(|sample| *sample > 0.5));
+        assert!(out[7..].iter().all(|sample| *sample == 0.0));
     }
     #[test]
     fn loop_voice_wraps_and_releases_after_current_iteration() {

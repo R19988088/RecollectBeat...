@@ -93,6 +93,21 @@ impl AudioSink for Sink {
         true
     }
 
+    fn schedule_sfx(&self, key: &str, gain: f32, stream_frame: u64) -> bool {
+        let pcm = {
+            let bank = self
+                .sfx_bank
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            bank.get(key).cloned()
+        };
+        let Some(pcm) = pcm else {
+            return false;
+        };
+        self.mixer.schedule_gain_at(pcm, gain, stream_frame);
+        true
+    }
+
     fn loop_sfx(&self, loop_id: &str, key: &str, gain: f32) {
         let bank = self
             .sfx_bank
@@ -103,8 +118,23 @@ impl AudioSink for Sink {
         }
     }
 
+    fn schedule_loop_sfx(&self, loop_id: &str, key: &str, gain: f32, stream_frame: u64) {
+        let bank = self
+            .sfx_bank
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(pcm) = bank.get(key).cloned() {
+            self.mixer
+                .schedule_loop_at(loop_id, pcm, gain, stream_frame);
+        }
+    }
+
     fn release_sfx_loop(&self, loop_id: &str) {
         self.mixer.release_loop(loop_id);
+    }
+
+    fn release_sfx_loop_at(&self, loop_id: &str, stream_frame: u64) {
+        self.mixer.release_loop_at(loop_id, stream_frame);
     }
 
     fn release_all_sfx_loops(&self) {
