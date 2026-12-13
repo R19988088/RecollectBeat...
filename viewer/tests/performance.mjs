@@ -10,8 +10,33 @@ const CHARTS = path.resolve(
 const CHART = process.env.RB_BENCH_CHART || 'synthetic.json';
 const START_TIME = Number.parseFloat(process.env.RB_BENCH_START || '0');
 const CALLS = Number.parseInt(process.env.RB_BENCH_CALLS || '600', 10);
+const MODE = process.env.RB_BENCH_MODE || 'preview';
+const RAF = Number(process.env.RB_BENCH_RAF || 0);
+const DENSE = process.env.RB_BENCH_DENSE === '1';
+
+function denseChart() {
+  const source = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/synthetic.json'), 'utf8'));
+  const notes = [];
+  const sopoints = [];
+  for (let copy = 0; copy < 100; copy += 1) {
+    const offset = notes.length;
+    const shift = copy * 200;
+    for (const note of source.notes) {
+      notes.push({ ...note, id: offset + note.id, starttime: shift + note.starttime,
+        source: note.source < 0 ? note.source : note.source + offset,
+        reflectnotes: note.reflectnotes.map(index => offset + index) });
+    }
+    for (const point of source.sopoints) {
+      sopoints.push({ ...point, noteid: offset + point.noteid, starttime: shift + point.starttime });
+    }
+  }
+  return JSON.stringify({ ...source, notes, sopoints, length: source.length + 99 * 200,
+    numnotes: notes.length, numsopoints: sopoints.length, numgeneratednotes: source.numgeneratednotes * 100 });
+}
 
 function checkBenchmarkInputs() {
+  if (!['preview', 'auto', 'game'].includes(MODE)) throw new Error('invalid RB_BENCH_MODE');
+  if (!Number.isSafeInteger(RAF) || RAF < 0) throw new Error('invalid RB_BENCH_RAF');
   if (!Number.isInteger(CALLS) || CALLS < 1) throw new Error('RB_BENCH_CALLS must be a positive integer');
   if (!Number.isFinite(START_TIME)) throw new Error('RB_BENCH_START must be finite');
   if (!fs.existsSync(CHARTS)) throw new Error(`chart directory not found: ${CHARTS}`);
@@ -48,7 +73,7 @@ async function main() {
 
   try {
     await cdp.open();
-    const url = `http://127.0.0.1:${port}/?chart=${encodeURIComponent(CHART)}&paused=1&mode=preview`;
+    const url = `http://127.0.0.1:${port}/?chart=${encodeURIComponent(CHART)}&opponent=1&mode=${MODE}`;
     const { targetId } = await cdp.send('Target.createTarget', { url });
     const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
     await cdp.send('Runtime.enable', {}, sessionId);
@@ -58,10 +83,35 @@ async function main() {
       'Boolean(window.__rbViewer?.ready && window.__rbViewer.loaded()?.loaded)',
     );
 
+    if (DENSE) {
+      await evaluate(cdp, sessionId, `window.__rbViewer.loadChartText(${JSON.stringify(denseChart())}, 'dense.json')`);
+    }
     const result = await evaluate(
       cdp,
       sessionId,
       `(async () => {
+        const viewer = window.__rbViewer;
+        const stats = samples => {
+          samples.sort((left, right) => left - right);
+          const percentile = fraction => samples[Math.ceil(samples.length * fraction) - 1];
+          return { samples: samples.length, p50_ms: percentile(.5), p95_ms: percentile(.95),
+            p99_ms: percentile(.99), max_ms: samples.at(-1), over_25_ms: samples.filter(ms => ms > 25).length };
+        };
+        const intervals = [];
+        if (${RAF}) {
+          const next = () => new Promise(resolve => requestAnimationFrame(resolve));
+          viewer.setTime(${START_TIME});
+          await next();
+          viewer.play();
+          let previous = await next();
+          while (intervals.length < ${RAF} && viewer.transport().playing) {
+            const now = await next();
+            intervals.push(now - previous);
+            previous = now;
+          }
+          viewer.pause();
+        }
+        const durations = [];
         const calls = ${CALLS};
         window.__rbViewer.setTime(${START_TIME});
         for (let i = 0; i < 120; i += 1) window.__rbViewer.tick(performance.now());
@@ -76,21 +126,26 @@ async function main() {
         const playbackStart = performance.now();
         const base = performance.now();
         for (let i = 0; i < calls; i += 1) {
-          window.__rbViewer.tick(base + i * (1000 / 60));
+          const before = performance.now();
+          const tick = viewer.tick(base + i * (1000 / 60));
+          durations.push(performance.now() - before);
+          if (!tick.transport.playing) break;
         }
-        window.__rbViewer.pause();
         const playbackMs = performance.now() - playbackStart;
+        window.__rbViewer.pause();
         const playbackState = window.__rbViewer.state();
         await window.__rbViewer.setOptions('0x6b04d9dc', 0, true, 'game');
         const determinism = window.__rbViewer.runToEnd();
         return {
-          schema: 1,
-          chart: ${JSON.stringify(CHART)},
+          schema: 2,
+          chart: ${JSON.stringify(DENSE ? 'dense.json' : CHART)},
+          mode: playbackState.options.mode,
           start_time: ${START_TIME},
           backend: window.__rbViewer.backend(),
           calls,
           paused: { ms: pausedMs, calls_per_second: calls / pausedMs * 1000 },
-          playback: { ms: playbackMs, frames_per_second: calls / playbackMs * 1000 },
+          playback: { ms: playbackMs, ticks_per_second: durations.length / playbackMs * 1000, ...stats(durations) },
+          raf: intervals.length ? stats(intervals) : null,
           state: {
             frame: playbackState.frame,
             time: playbackState.time,

@@ -208,8 +208,17 @@ RB_FIXTURE_DIR=/path/to/fixtures cargo test -p rbviewer-core --test arcade_run1 
 node tests/browser.mjs
 ```
 
-浏览器端性能基线使用 `tests/performance.mjs`（环境变量固定谱面与调用次数，输出帧率与
-renderer diagnostics；数值随浏览器/GPU/负载变化，不是硬件承诺）。
+浏览器端性能基线在 `viewer/` 下运行。以下命令用合成谱面在内存中生成 2000 个对象，开启对手，从第 5 秒开始测量。
+
+```sh
+RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=5 RB_BENCH_RAF=300 node tests/performance.mjs
+```
+
+`RB_BENCH_MODE` 可选 `preview`（默认）、`auto`、`game`（无触摸）。不设 `RB_BENCH_DENSE` 时可用
+`RB_BENCH_CHARTS` 和 `RB_BENCH_CHART` 指定本地目录与谱面。`playback` 统计同步调用耗时与吞吐量，
+每次推进约 1/60 秒，最多 `RB_BENCH_CALLS` 次（默认 600），曲终即停。`raf` 单独统计实际播放时的
+浏览器回调间隔（默认关闭），`over_25_ms` 统计超过 25 毫秒的样本数。两者都不测触屏到屏幕或扬声器的延迟。
+`determinism` 始终用固定参数在 Game 模式跑完全曲，便于跨版本核对。
 
 ## 目录
 
