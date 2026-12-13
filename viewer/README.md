@@ -213,16 +213,17 @@ node tests/browser.mjs
 网页 Game 模式在浏览器提供 `getCoalescedEvents()` 时按时间戳转交合并的移动采样，供尚未执行的逻辑步使用。
 浏览器不支持该接口或返回空列表时，使用普通 `pointermove` 的位置。已完成的判定不会因迟到的采样回滚。
 
-浏览器端性能基线在 `viewer/` 下运行。以下命令用合成谱面在内存中生成 2000 个对象，开启对手，从第 5 秒开始测量。
+浏览器端性能基线在 `viewer/` 下运行。以下命令用合成谱面在内存中生成 2000 个对象，并把重复谱面错开 5 毫秒集中在半秒内，开启对手并从曲首测量；对象会在可见窗口内大量重叠，用于暴露峰值渲染成本，不代表常见谱面密度。
 
 ```sh
-RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=5 RB_BENCH_RAF=300 node tests/performance.mjs
+RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=0 RB_BENCH_RAF=300 node tests/performance.mjs
 ```
 
 `RB_BENCH_MODE` 可选 `preview`（默认）、`auto`、`game`（无触摸）。不设 `RB_BENCH_DENSE` 时可用
 `RB_BENCH_CHARTS` 和 `RB_BENCH_CHART` 指定本地目录与谱面。`playback` 统计同步调用耗时与吞吐量，
 每次推进约 1/60 秒，最多 `RB_BENCH_CALLS` 次（默认 600），曲终即停。`raf` 单独统计实际播放时的
-浏览器回调间隔（默认关闭），采样前先播放最多 60 个回调并回到起点。`over_25_ms` 统计超过 25 毫秒的样本数。
+浏览器回调间隔（默认关闭），采样前先播放最多 60 个回调并回到起点；`slow_ticks` 列出同步推进超过
+4.17 毫秒（240Hz 单帧预算）的谱面时刻，`over_25_ms` 统计超过 25 毫秒的样本数。
 基准默认使用空曲库，避免隐式加载本机素材。要评估带动画的负载，请在对照两端显式指定同一个 `RB_DATA_DIR`
 或 `RB_LIBRARY_DIR`，并保持 `RB_SKIN_DIR`、`RB_SFX_DIR` 等覆盖项一致。两种计时都不测触屏到屏幕或扬声器的延迟。
 `determinism` 始终用固定参数在 Game 模式跑完全曲，便于跨版本核对。

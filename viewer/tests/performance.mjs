@@ -13,6 +13,7 @@ const CALLS = Number.parseInt(process.env.RB_BENCH_CALLS || '600', 10);
 const MODE = process.env.RB_BENCH_MODE || 'preview';
 const RAF = Number(process.env.RB_BENCH_RAF || 0);
 const DENSE = process.env.RB_BENCH_DENSE === '1';
+const DENSE_COPY_SPACING_MS = 5;
 
 function denseChart() {
   const source = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/synthetic.json'), 'utf8'));
@@ -20,7 +21,7 @@ function denseChart() {
   const sopoints = [];
   for (let copy = 0; copy < 100; copy += 1) {
     const offset = notes.length;
-    const shift = copy * 200;
+    const shift = copy * DENSE_COPY_SPACING_MS;
     for (const note of source.notes) {
       notes.push({ ...note, id: offset + note.id, starttime: shift + note.starttime,
         source: note.source < 0 ? note.source : note.source + offset,
@@ -30,8 +31,15 @@ function denseChart() {
       sopoints.push({ ...point, noteid: offset + point.noteid, starttime: shift + point.starttime });
     }
   }
-  return JSON.stringify({ ...source, notes, sopoints, length: source.length + 99 * 200,
-    numnotes: notes.length, numsopoints: sopoints.length, numgeneratednotes: source.numgeneratednotes * 100 });
+  return JSON.stringify({
+    ...source,
+    notes,
+    sopoints,
+    length: source.length + 99 * DENSE_COPY_SPACING_MS,
+    numnotes: notes.length,
+    numsopoints: sopoints.length,
+    numgeneratednotes: source.numgeneratednotes * 100,
+  });
 }
 
 function checkBenchmarkInputs() {
@@ -119,6 +127,7 @@ async function main() {
           viewer.pause();
         }
         const durations = [];
+        const slowTicks = [];
         const calls = ${CALLS};
         window.__rbViewer.setTime(${START_TIME});
         for (let i = 0; i < 120; i += 1) window.__rbViewer.tick(performance.now());
@@ -135,7 +144,9 @@ async function main() {
         for (let i = 0; i < calls; i += 1) {
           const before = performance.now();
           const tick = viewer.tick(base + i * (1000 / 60));
-          durations.push(performance.now() - before);
+          const elapsed = performance.now() - before;
+          durations.push(elapsed);
+          if (elapsed > 4.17) slowTicks.push({ time: tick.transport.time, ms: elapsed });
           if (!tick.transport.playing) break;
         }
         const playbackMs = performance.now() - playbackStart;
@@ -154,6 +165,7 @@ async function main() {
           calls,
           paused: { ms: pausedMs, calls_per_second: calls / pausedMs * 1000 },
           playback: { ms: playbackMs, ticks_per_second: durations.length / playbackMs * 1000, ...stats(durations) },
+          slow_ticks: slowTicks.slice(0, 10),
           raf: intervals.length ? stats(intervals) : null,
           state: {
             frame: playbackState.frame,
