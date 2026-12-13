@@ -15,6 +15,7 @@ use super::{Instance, Skin, VisualStyle};
 
 pub(super) struct SceneInstanceBuilder {
     visible_notes: HashMap<u32, usize>,
+    visible_note_indices: Vec<u32>,
     beam_group_indices: HashMap<(u8, bool, i32), usize>,
     beam_groups: Vec<Vec<(f32, f32)>>,
 }
@@ -23,9 +24,32 @@ impl SceneInstanceBuilder {
     pub(super) fn new() -> Self {
         Self {
             visible_notes: HashMap::new(),
+            visible_note_indices: Vec::new(),
             beam_group_indices: HashMap::new(),
             beam_groups: Vec::new(),
         }
+    }
+
+    fn refresh_visible_notes(&mut self, notes: &[rbviewer_core::SceneNote]) -> bool {
+        if self.visible_note_indices.len() == notes.len()
+            && self
+                .visible_note_indices
+                .iter()
+                .zip(notes)
+                .all(|(index, note)| *index == note.index)
+        {
+            return false;
+        }
+
+        self.visible_notes.clear();
+        self.visible_note_indices.clear();
+        self.visible_notes.reserve(notes.len());
+        self.visible_note_indices.reserve(notes.len());
+        for (index, note) in notes.iter().enumerate() {
+            self.visible_notes.insert(note.index, index);
+            self.visible_note_indices.push(note.index);
+        }
+        true
     }
 
     pub(super) fn push_scene_instances(
@@ -49,14 +73,7 @@ impl SceneInstanceBuilder {
             .iter()
             .any(|note| note.chain_next_index().is_some())
         {
-            self.visible_notes.clear();
-            self.visible_notes.extend(
-                scene
-                    .notes
-                    .iter()
-                    .enumerate()
-                    .map(|(index, note)| (note.index, index)),
-            );
+            self.refresh_visible_notes(&scene.notes);
             push_chain_links(out, scene, surface_srgb, skin, &self.visible_notes);
         }
         clips.reflec_flights(out, scene, skin, surface_srgb);
@@ -403,7 +420,89 @@ mod tests {
     use crate::MultiFx;
     use rbviewer_core::scene::TopAssist;
     use rbviewer_core::scene::{Scene, SceneGeo};
-    use rbviewer_core::SceneJudgeZone;
+    use rbviewer_core::{Mode, Options, Playback, SceneJudgeZone};
+    use std::time::Instant;
+
+    #[test]
+    fn visible_note_lookup_reuses_stable_order_and_refreshes_after_reordering() {
+        let mut playback = Playback::from_json(
+            include_str!("../../../../viewer/tests/fixtures/synthetic.json"),
+            Options {
+                mode: Mode::Preview,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        playback.advance_to(1.0);
+        let mut scene = playback.scene();
+        assert!(scene.notes.len() > 1);
+        scene.notes[0].chain_next = scene.notes[1].index as i32;
+
+        let mut builder = SceneInstanceBuilder::new();
+        assert!(builder.refresh_visible_notes(&scene.notes));
+        assert!(!builder.refresh_visible_notes(&scene.notes));
+        for (index, note) in scene.notes.iter().enumerate() {
+            assert_eq!(builder.visible_notes.get(&note.index), Some(&index));
+        }
+
+        let mut reordered = scene.notes.clone();
+        reordered.reverse();
+        assert!(builder.refresh_visible_notes(&reordered));
+        for (index, note) in reordered.iter().enumerate() {
+            assert_eq!(builder.visible_notes.get(&note.index), Some(&index));
+        }
+    }
+
+    #[test]
+    #[ignore = "release-mode renderer cache microbenchmark"]
+    fn visible_note_lookup_cache_microbenchmark() {
+        let mut playback = Playback::from_json(
+            include_str!("../../../../viewer/tests/fixtures/synthetic.json"),
+            Options {
+                mode: Mode::Preview,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        playback.advance_to(1.0);
+        let base = playback.scene().notes;
+        assert!(!base.is_empty());
+        let copies = 200_usize.div_ceil(base.len());
+        let mut notes = Vec::with_capacity(copies * base.len());
+        for copy in 0..copies {
+            for (index, source) in base.iter().enumerate() {
+                let mut note = source.clone();
+                note.index = (copy * base.len() + index) as u32;
+                note.chain_next = -1;
+                notes.push(note);
+            }
+        }
+        notes[0].chain_next = notes[1].index as i32;
+        let iterations = 20_000;
+        let mut baseline = HashMap::with_capacity(notes.len());
+        let start = Instant::now();
+        for _ in 0..iterations {
+            baseline.clear();
+            baseline.extend(
+                notes
+                    .iter()
+                    .enumerate()
+                    .map(|(index, note)| (note.index, index)),
+            );
+            std::hint::black_box(&baseline);
+        }
+        let baseline_ns = start.elapsed().as_nanos() / iterations;
+
+        let mut builder = SceneInstanceBuilder::new();
+        builder.refresh_visible_notes(&notes);
+        let start = Instant::now();
+        for _ in 0..iterations {
+            builder.refresh_visible_notes(&notes);
+            std::hint::black_box(&builder.visible_notes);
+        }
+        let cached_ns = start.elapsed().as_nanos() / iterations;
+        println!("map_rebuild={baseline_ns} ns/frame cached_indices={cached_ns} ns/frame");
+    }
 
     fn scene_with(top_assists: Vec<TopAssist>) -> Scene {
         Scene {
