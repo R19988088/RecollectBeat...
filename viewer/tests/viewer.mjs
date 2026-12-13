@@ -76,6 +76,24 @@ function adapterContract() {
   ]);
 }
 
+function audioBeforeDraw() {
+  const calls = [];
+  const viewer = new ViewerBridge({
+    step(time) { calls.push(time); return 42; },
+    draw_pending() { calls.push('draw'); },
+  });
+  assert.equal(viewer.advance(1, total => calls.push(total)), 42);
+  assert.equal(viewer.advance(2), 42);
+  assert.deepEqual(calls, [1, 42, 'draw', 2, 'draw']);
+  assert.throws(() => viewer.advance(3, () => { throw new Error('audio'); }), /audio/);
+  assert.equal(calls.at(-1), 'draw');
+  const legacy = new ViewerBridge({ advance() {}, events_json: since => {
+    assert.equal(since, 0xffffffff);
+    return { total: 5, events: [] };
+  } });
+  assert.equal(legacy.advance(4), 5);
+}
+
 function optionalExports() {
   const viewer = new ViewerBridge({
     events_json: undefined,
@@ -86,5 +104,6 @@ function optionalExports() {
 }
 
 adapterContract();
+audioBeforeDraw();
 optionalExports();
 console.log('viewer bridge tests passed');

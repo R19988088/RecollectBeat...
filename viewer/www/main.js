@@ -584,13 +584,11 @@ function stepFrame(now) {
     }
   }
 
-  const renderRetry = state.viewer.needsRender();
   // The scene interpolates object motion inside a logic step; rendering only at
   // step crossings would freeze that interpolation two frames out of three on a
   // display faster than 60 Hz. The wasm side no-ops when the time did not move.
-  if (state.time !== state.lastRenderedTime || renderRetry) {
-    state.viewer.advance(state.time);
-    pollJudgements();
+  if (state.time !== state.lastRenderedTime || state.viewer.needsRender()) {
+    state.viewer.advance(state.time, pollJudgements);
     state.lastRenderedTime = state.time;
   }
   if (finished) state.viewer.finishCollection();
@@ -658,8 +656,7 @@ function synchronizeViewerAt(time) {
   state.eventCursor = null;
   state.lastRenderedTime = null;
   state.lastTimelineTime = null;
-  state.viewer.advance(time);
-  state.eventCursor = state.viewer.events(0).total;
+  state.eventCursor = state.viewer.advance(time);
   state.lastRenderedTime = time;
 }
 
@@ -1104,20 +1101,16 @@ function setSpeed(value) {
   state.lastNow = performance.now();
 }
 
-function pollJudgements() {
+function pollJudgements(total) {
   if (!state.loaded || !state.viewer) return;
+  if (state.eventCursor == null || total <= state.eventCursor || !state.useSfx || !audio.sfxCount()) {
+    state.eventCursor = total;
+    return;
+  }
   let data;
   try {
-    data = state.viewer.events(state.eventCursor ?? 0);
+    data = state.viewer.events(state.eventCursor);
   } catch {
-    return;
-  }
-  if (state.eventCursor == null) {
-    state.eventCursor = data.total;
-    return;
-  }
-  if (data.total < state.eventCursor) {
-    state.eventCursor = data.total;
     return;
   }
   for (const row of data.events) audio.playEvent(row, state.useSfx);

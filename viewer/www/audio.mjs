@@ -9,6 +9,7 @@ export class AudioEngine {
     this.contextFactory = contextFactory;
     this.context = null;
     this.masterGain = null;
+    this.sfxGains = [];
     this.buffer = null;
     this.source = null;
     this.kind = null;
@@ -254,9 +255,14 @@ export class AudioEngine {
     if (player === 1 && kind === 'hit') buffer = this.sfxBuffers.get('rival') || buffer;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
-    const gain = this.context.createGain();
-    gain.gain.value = player === 0 ? 0.75 : 0.45;
-    source.connect(gain).connect(this.masterGain || this.context.destination);
+    const side = player === 0 ? 0 : 1;
+    if (!this.sfxGains[side]) {
+      const gain = this.context.createGain();
+      gain.gain.value = side === 0 ? 0.75 : 0.45;
+      gain.connect(this.masterGain);
+      this.sfxGains[side] = gain;
+    }
+    source.connect(this.sfxGains[side]);
     source.start();
     this.sfxPlayed += 1;
   }

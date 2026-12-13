@@ -138,8 +138,20 @@ export class ViewerBridge {
     return this.raw.needs_render();
   }
 
-  advance(time) {
-    this.raw.advance(time);
+  advance(time, onStep) {
+    if (!this.raw.step) {
+      this.raw.advance(time);
+      const total = this.events(0xffffffff).total;
+      onStep?.(total);
+      return total;
+    }
+    const total = this.raw.step(time);
+    try {
+      onStep?.(total);
+    } finally {
+      this.raw.draw_pending();
+    }
+    return total;
   }
 
   pointer(id, kind, x, y, time) {

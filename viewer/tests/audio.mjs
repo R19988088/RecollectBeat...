@@ -204,6 +204,11 @@ async function sfxLifecycle() {
   engine.playEvent([0, 0, 0, 'point-keep', 0], true);
   engine.playEvent([0, 0, 0, 'hit', 0], false);
   assert.equal(engine.sfxPlayedCount(), 3);
+  const [local, rival, point] = engine.context.sources.slice(-3);
+  assert.equal(local.connections[0], point.connections[0]);
+  assert.equal(local.connections[0].gain.value, 0.75);
+  assert.equal(rival.connections[0].gain.value, 0.45);
+  assert.deepEqual(local.connections[0].connections, [engine.masterGain]);
   assert.equal(engine.snapshot(false, true).sfxPlayed, 3);
 
   engine.clearSfx();
