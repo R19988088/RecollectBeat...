@@ -856,7 +856,6 @@ impl Session {
                 continue;
             }
             let stream_frame = (stream_seconds * f64::from(rate)).round() as u64;
-            let loop_id = format!("keep{}", entry.note_index);
             match &entry.action {
                 ScheduledAction::OneShot {
                     key,
@@ -876,6 +875,7 @@ impl Session {
                     }
                 }
                 ScheduledAction::LoopStart { key, layer } => {
+                    let loop_id = format!("keep{}", entry.note_index);
                     let gain = match layer {
                         ScheduledLayer::Hit { rival } => {
                             self.sfx.hit_gain * if *rival { RIVAL_GAIN } else { 1.0 } * 0.8
@@ -888,7 +888,8 @@ impl Session {
                     }
                 }
                 ScheduledAction::LoopEnd => {
-                    self.audio.release_sfx_loop_at(&loop_id, stream_frame);
+                    self.audio
+                        .release_sfx_loop_at(&format!("keep{}", entry.note_index), stream_frame);
                 }
             }
         }
