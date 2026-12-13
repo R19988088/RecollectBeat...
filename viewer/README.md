@@ -224,6 +224,9 @@ RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=0 RB_BENCH_RAF=300 node tests
 每次推进约 1/60 秒，最多 `RB_BENCH_CALLS` 次（默认 600），曲终即停。`raf` 单独统计实际播放时的
 浏览器回调间隔（默认关闭），采样前先播放最多 60 个回调并回到起点；`slow_ticks` 列出同步推进超过
 4.17 毫秒（240Hz 单帧预算）的谱面时刻，`over_25_ms` 统计超过 25 毫秒的样本数。
+设 `RB_UNPACED_RAF=1` 会给 Chromium 加上解除帧率限制和 GPU VSync 的参数；这时 `raf` 只表示本机
+渲染吞吐，不代表显示器可呈现的帧率；`slow_raf` 记录此模式下超过 4.17 毫秒的回调及其谱面时刻。
+默认保持 Chromium 的屏幕节拍。
 基准默认使用空曲库，避免隐式加载本机素材。要评估带动画的负载，请在对照两端显式指定同一个 `RB_DATA_DIR`
 或 `RB_LIBRARY_DIR`，并保持 `RB_SKIN_DIR`、`RB_SFX_DIR` 等覆盖项一致。两种计时都不测触屏到屏幕或扬声器的延迟。
 `determinism` 始终用固定参数在 Game 模式跑完全曲，便于跨版本核对。

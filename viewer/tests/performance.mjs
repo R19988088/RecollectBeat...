@@ -13,6 +13,7 @@ const CALLS = Number.parseInt(process.env.RB_BENCH_CALLS || '600', 10);
 const MODE = process.env.RB_BENCH_MODE || 'preview';
 const RAF = Number(process.env.RB_BENCH_RAF || 0);
 const DENSE = process.env.RB_BENCH_DENSE === '1';
+const UNPACED = process.env.RB_UNPACED_RAF === '1';
 const DENSE_COPY_SPACING_MS = 5;
 
 function denseChart() {
@@ -109,6 +110,7 @@ async function main() {
             p99_ms: percentile(.99), max_ms: samples.at(-1), over_25_ms: samples.filter(ms => ms > 25).length };
         };
         const intervals = [];
+        const slowRaf = [];
         if (${RAF}) {
           const next = () => new Promise(resolve => requestAnimationFrame(resolve));
           viewer.setTime(${START_TIME});
@@ -121,7 +123,11 @@ async function main() {
           let previous = await next();
           while (intervals.length < ${RAF} && viewer.transport().playing) {
             const now = await next();
-            intervals.push(now - previous);
+            const elapsed = now - previous;
+            intervals.push(elapsed);
+            if (${UNPACED} && elapsed > 4.17) {
+              slowRaf.push({ time: viewer.transport().time, ms: elapsed });
+            }
             previous = now;
           }
           viewer.pause();
@@ -166,6 +172,7 @@ async function main() {
           paused: { ms: pausedMs, calls_per_second: calls / pausedMs * 1000 },
           playback: { ms: playbackMs, ticks_per_second: durations.length / playbackMs * 1000, ...stats(durations) },
           slow_ticks: slowTicks.slice(0, 10),
+          slow_raf: slowRaf.slice(0, 10),
           raf: intervals.length ? stats(intervals) : null,
           state: {
             frame: playbackState.frame,

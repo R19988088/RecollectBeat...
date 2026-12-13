@@ -55,6 +55,9 @@ export async function startServer(chartsDir, skinDir, libraryDir) {
 }
 
 export async function startChrome(profile, defaultAngle = 'swiftshader') {
+  const uncappedFrameRate = process.env.RB_UNPACED_RAF === '1'
+    ? ['--disable-frame-rate-limit', '--disable-gpu-vsync']
+    : [];
   const child = spawn(
     CHROMIUM,
     [
@@ -69,6 +72,7 @@ export async function startChrome(profile, defaultAngle = 'swiftshader') {
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
       '--window-size=1400,1000',
+      ...uncappedFrameRate,
       '--hide-scrollbars',
       'about:blank',
     ],
