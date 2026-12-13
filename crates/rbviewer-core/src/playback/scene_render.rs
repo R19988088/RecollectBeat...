@@ -317,6 +317,7 @@ pub(super) struct SceneNoteBuffers {
     collection_points: Vec<((f32, f32), i32)>,
     switch_chain: Vec<(f32, f32)>,
     switch_marks: Vec<Option<(f32, f32)>>,
+    switch_points: Vec<i32>,
     switch_rings: Vec<crate::scene::SwitchRing>,
     switch_point_kept: Vec<Option<bool>>,
 }
@@ -327,6 +328,7 @@ impl SceneNoteBuffers {
             collection_points: std::mem::take(&mut note.collection_points),
             switch_chain: std::mem::take(&mut note.switch_chain),
             switch_marks: std::mem::take(&mut note.switch_marks),
+            switch_points: std::mem::take(&mut note.switch_points),
             switch_rings: std::mem::take(&mut note.switch_rings),
             switch_point_kept: std::mem::take(&mut note.switch_point_kept),
         }
@@ -360,11 +362,13 @@ pub(super) fn scene_note(
     previous.collection_points.clear();
     previous.switch_chain.clear();
     previous.switch_marks.clear();
+    previous.switch_points.clear();
     previous.switch_rings.clear();
     previous.switch_point_kept.clear();
     let mut collection_points = previous.collection_points;
     let mut switch_chain = previous.switch_chain;
     let mut switch_marks = previous.switch_marks;
+    let mut switch_points = previous.switch_points;
     let mut switch_rings = previous.switch_rings;
     let mut switch_point_kept = previous.switch_point_kept;
     // only allocates bodies for playable records. Preview exposes
@@ -626,7 +630,10 @@ pub(super) fn scene_note(
         tail_pos,
         tail_angle,
         body_window_steps,
-        switch_points: note.switch_points.clone(),
+        switch_points: {
+            switch_points.extend_from_slice(&note.switch_points);
+            switch_points
+        },
         switch_chain,
         switch_marks,
         switch_point_kept,
