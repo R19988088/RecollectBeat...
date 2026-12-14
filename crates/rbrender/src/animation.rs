@@ -678,12 +678,18 @@ struct FrameTrack {
 
 impl FrameTrack {
     fn sample(&self, age: usize) -> Range<usize> {
-        let index = if age < self.ranges.len() {
-            age
-        } else {
-            self.repeat_from + (age - self.repeat_from) % (self.ranges.len() - self.repeat_from)
-        };
-        self.ranges[index].clone()
+        if self.ranges.is_empty() {
+            return 0..0;
+        }
+        if age < self.ranges.len() {
+            return self.ranges[age].clone();
+        }
+        if self.repeat_from >= self.ranges.len() {
+            return self.ranges[self.ranges.len() - 1].clone();
+        }
+        self.ranges
+            [self.repeat_from + (age - self.repeat_from) % (self.ranges.len() - self.repeat_from)]
+            .clone()
     }
 }
 
@@ -1128,6 +1134,16 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn anim_dir(name: &str) -> Option<std::path::PathBuf> {
+        let mut root = std::path::PathBuf::from(std::env::var_os(name)?);
+        if root.is_relative() && !root.is_dir() {
+            root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(root);
+        }
+        Some(root)
+    }
+
     #[test]
     fn builtin_hud_swing_shakes_from_the_on_label_and_returns_to_rest() {
         let swing = HudSwing::builtin();
@@ -1152,7 +1168,7 @@ mod tests {
 
     #[test]
     fn installed_gmbase_swing_is_shared_by_all_hud_children() {
-        let Some(root) = std::env::var_os("RB_ANIM_DIR") else {
+        let Some(root) = anim_dir("RB_ANIM_DIR") else {
             return;
         };
         let path = std::path::Path::new(&root).join("gmparts.anim.json");
@@ -1205,7 +1221,7 @@ mod tests {
 
     #[test]
     fn installed_gmbase_01_swings_come_from_its_own_children() {
-        let Some(root) = std::env::var_os("RB_ANIM_DIR") else {
+        let Some(root) = anim_dir("RB_ANIM_DIR") else {
             return;
         };
         let path = std::path::Path::new(&root).join("gmparts.anim.json");
@@ -1345,6 +1361,23 @@ mod tests {
     }
 
     #[test]
+    fn empty_and_exhausted_frame_tracks_fall_back_without_panicking() {
+        let empty = AnimationFrames::default();
+        assert_eq!(empty.sample(0), 0..0);
+        assert_eq!(empty.sample(-1), 0..0);
+        assert_eq!(empty.sample(i32::MAX), 0..0);
+
+        let exhausted = FrameTrack {
+            ranges: vec![0..2, 2..5],
+            repeat_from: 2,
+        };
+        assert_eq!(exhausted.sample(0), 0..2);
+        assert_eq!(exhausted.sample(1), 2..5);
+        assert_eq!(exhausted.sample(2), 2..5);
+        assert_eq!(exhausted.sample(999), 2..5);
+    }
+
+    #[test]
     fn just_reflec_head_mask_dummies_are_not_visible_bindings() {
         assert!(
             !BINDINGS
@@ -1416,7 +1449,7 @@ mod tests {
 
     #[test]
     fn installed_switch_labels_preserve_the_visible_frames() {
-        let Some(root) = std::env::var_os("RB_ANIM_DIR") else {
+        let Some(root) = anim_dir("RB_ANIM_DIR") else {
             return;
         };
         let path = std::path::Path::new(&root).join("gmobject.anim.json");
@@ -1467,8 +1500,38 @@ mod tests {
     }
 
     #[test]
+    fn installed_bindings_sample_every_tick_and_negative_age() {
+        let Some(root) = anim_dir("RB_ANIM_DIR") else {
+            return;
+        };
+        let archives: std::collections::BTreeSet<_> =
+            BINDINGS.iter().map(|(_, archive, _)| *archive).collect();
+        let mut clips = 0;
+        for archive in archives {
+            let path = root.join(format!("{archive}.anim.json"));
+            if !path.is_file() {
+                continue;
+            }
+            let compiled =
+                compile_archive(&std::fs::read_to_string(&path).unwrap(), archive).unwrap();
+            for (role, clip) in compiled.clips {
+                for tick in (0..600).chain(-600..0) {
+                    let range = clip.frames.sample(tick);
+                    assert!(
+                        range.start <= range.end && range.end <= clip.draws.len(),
+                        "{archive}/{role:?} tick {tick}: {range:?} exceeds {} draws",
+                        clip.draws.len()
+                    );
+                }
+                clips += 1;
+            }
+        }
+        assert!(clips > 0, "RB_ANIM_DIR has no compilable BINDINGS clips");
+    }
+
+    #[test]
     fn installed_stage_frames_preserve_the_independent_timer_cycle() {
-        let Some(root) = std::env::var_os("RB_ANIM_DIR") else {
+        let Some(root) = anim_dir("RB_ANIM_DIR") else {
             return;
         };
         for &(role, archive, _) in BINDINGS
