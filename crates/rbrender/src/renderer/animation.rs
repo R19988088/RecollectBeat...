@@ -367,20 +367,29 @@ pub(super) fn upload_layers(
         if animation.frame_count() == 0 || animation.textures.len() != asset.images.len() {
             return Err("invalid animation texture or frame count".into());
         }
-        let mut textures = Vec::with_capacity(asset.images.len() + 1);
         let linear = role.linear_filter();
         let sampler = if linear { &renderer.sampler } else { &nearest };
         let atlas = upload_atlas(renderer, role, animation, &asset.images, sampler);
-        for image in &asset.images {
-            let key = Arc::as_ptr(image);
-            let texture = match images.entry(key) {
-                Entry::Occupied(entry) => entry.into_mut(),
-                Entry::Vacant(entry) => entry.insert(upload_image(renderer, image)?),
-            };
-            let group = bindings
-                .entry((key, linear))
-                .or_insert_with(|| bind(texture, sampler));
-            textures.push(group.clone());
+        let mut textures = Vec::with_capacity(if atlas.is_some() {
+            1
+        } else {
+            asset.images.len() + 1
+        });
+        // An atlas covers every frame range `sample_key` can produce, so the per-image
+        // textures are dead weight on GPU memory when a role uses one. Only roles without an
+        // atlas (dynamic frame slots or over-limit images) upload per-image textures.
+        if atlas.is_none() {
+            for image in &asset.images {
+                let key = Arc::as_ptr(image);
+                let texture = match images.entry(key) {
+                    Entry::Occupied(entry) => entry.into_mut(),
+                    Entry::Vacant(entry) => entry.insert(upload_image(renderer, image)?),
+                };
+                let group = bindings
+                    .entry((key, linear))
+                    .or_insert_with(|| bind(texture, sampler));
+                textures.push(group.clone());
+            }
         }
         textures.push(white.clone());
         let contents = bytemuck::cast_slice(&animation.vertices);
@@ -661,6 +670,9 @@ impl AnimationLayer {
             } else {
                 draw.texture.unwrap_or(self.textures.len() - 1)
             };
+            let Some(group) = self.textures.get(texture) else {
+                continue;
+            };
             if !matches!(draw.blend, Blend::KeepPrevious) {
                 blend = draw.blend;
             }
@@ -675,12 +687,12 @@ impl AnimationLayer {
                     pass.set_pipeline(&pipelines[state.0]);
                 }
                 if image != texture {
-                    pass.set_bind_group(0, &self.textures[texture], &[]);
+                    pass.set_bind_group(0, group, &[]);
                 }
             } else {
                 pass.set_vertex_buffer(0, self.vertices.slice(..));
                 pass.set_pipeline(&pipelines[state.0]);
-                pass.set_bind_group(0, &self.textures[texture], &[]);
+                pass.set_bind_group(0, group, &[]);
             }
             active = Some(state);
             pending = draw.vertices.clone();

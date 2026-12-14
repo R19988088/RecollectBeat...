@@ -27,6 +27,8 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   触发系统 NDK MediaCodec 解码器销毁竞态；现在 UI 音效、判定音与试听共用进程级单一
   `SoundPool`，样本由后台线程逐个串行加载，按文件路径、大小与修改时间缓存且加载后不再卸载；
   同时移除把 sampleID 误当 streamID 的 `SoundPool.stop()` 调用，避免偶发误停其他打击音
+- 游玩期间 GPU 纹理占用约 203 MiB 降至约 146 MiB：已使用图集的动画角色不再重复上传逐图纹理，
+  重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，降低真机显存峰值
 - 开局音频锚点与预排程时序：先安装曲目并排入整首 AutoPlay/对手音效，再启动输出流；音频锚点
   携带 transport generation，只接受当前播放/恢复代次的回调锚点，避免排程耗时或旧锚点造成
   时钟回退与开局跳帧；载入新曲目前先关闭旧输出流，避免重叠 AAudio 流被降级到深缓冲路由
