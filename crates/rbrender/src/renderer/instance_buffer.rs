@@ -8,8 +8,10 @@ use super::Instance;
 
 /// Rotating upload targets hide the previous frame's GPU reads from this frame's
 /// `bufferSubData`. Reusing one buffer made WebGL wait for the prior draw before
-/// every dynamic instance upload.
-pub(super) const BUFFER_SLOTS: usize = 8;
+/// every dynamic instance upload. 64 slots cover roughly 33 ms at the 1920 Hz
+/// stress target, so a busy compositor queue does not immediately wrap back to a
+/// buffer that the GPU is still reading.
+pub(super) const BUFFER_SLOTS: usize = 64;
 
 pub(super) struct InstanceBuffer {
     buffers: [wgpu::Buffer; BUFFER_SLOTS],
