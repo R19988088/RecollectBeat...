@@ -46,7 +46,16 @@ fn write_song_dir_with_chart(tag: &str, chart: &str) -> PathBuf {
 }
 
 fn chart_with_rival_offset(local_starttime: i32, rival_starttime: i32) -> String {
-    let note = |id: i32, starttime: i32, side: i32| {
+    chart_with_rival_offset_at(local_starttime, rival_starttime, 3, 3)
+}
+
+fn chart_with_rival_offset_at(
+    local_starttime: i32,
+    rival_starttime: i32,
+    local_position: i32,
+    rival_position: i32,
+) -> String {
+    let note = |id: i32, starttime: i32, side: i32, position: i32| {
         serde_json::json!({
             "starttime": starttime,
             "flytime": 2300,
@@ -59,7 +68,7 @@ fn chart_with_rival_offset(local_starttime: i32, rival_starttime: i32) -> String
             "istop": 0,
             "type": 0,
             "lolength": 0,
-            "position": 3,
+            "position": position,
             "isset": 0,
             "magicnumber": 16,
             "chainlastid": -1,
@@ -78,8 +87,8 @@ fn chart_with_rival_offset(local_starttime: i32, rival_starttime: i32) -> String
         "numgeneratednotes": 2,
         "numsopoints": 0,
         "notes": [
-            note(0, local_starttime, 0),
-            note(1, rival_starttime, 1)
+            note(0, local_starttime, 0, local_position),
+            note(1, rival_starttime, 1, rival_position)
         ],
         "bpmchanges": [],
         "sopoints": []
@@ -926,7 +935,7 @@ fn manual_play_keeps_rival_hits_without_a_local_counterpart() {
 }
 
 #[test]
-fn manual_play_keeps_a_rival_hit_one_logic_frame_off_a_local_arrival() {
+fn manual_play_silences_a_mirrored_rival_hit_one_logic_frame_off() {
     let dir = write_song_dir_with_chart(
         "manual-rival-one-frame-apart",
         &chart_with_rival_offset(0, 17),
@@ -955,8 +964,80 @@ fn manual_play_keeps_a_rival_hit_one_logic_frame_off_a_local_arrival() {
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "adjacent-frame rounding must not produce a second attack: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_play_keeps_a_same_frame_rival_hit_in_a_different_lane() {
+    let dir = write_song_dir_with_chart(
+        "manual-rival-same-frame-different-lane",
+        &chart_with_rival_offset_at(0, 0, 3, 4),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
         scheduled.iter().any(|(key, _, _)| key == "rival"),
-        "the exact-frame guard must not mute a rival hit one frame away: {scheduled:?}"
+        "a rival hit in another lane is independent and keeps its voice: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_play_keeps_a_rival_hit_outside_the_pair_rounding_window() {
+    let dir = write_song_dir_with_chart(
+        "manual-rival-outside-pair-window",
+        &chart_with_rival_offset(0, 50),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().any(|(key, _, _)| key == "rival"),
+        "a rival hit outside the rounding window is independent: {scheduled:?}"
     );
     let _ = std::fs::remove_dir_all(dir);
 }

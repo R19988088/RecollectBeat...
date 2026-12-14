@@ -303,27 +303,47 @@ fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
     }
 }
 
-/// Imported charts often place objects on both halves at the same arrival. The rival replay then
-/// taps perfectly while the player's touch is early or late, producing two attacks a few tens of
-/// milliseconds apart. In manual play the local object is the player's feedback, so a rival hit
-/// at the exact same logic frame yields to it whether the local object is hit or missed.
-/// Opponent-only objects keep their voice, and AutoPlay keeps both halves.
-fn local_sound_frames(source: &Playback) -> std::collections::BTreeSet<i32> {
-    let mut frames = std::collections::BTreeSet::new();
-    for note in source.runtime().notes() {
-        if !note.is_local() {
-            continue;
-        }
-        frames.insert(note.arrival());
-        for point in &note.switch_points {
-            frames.insert(note.arrival() + *point);
-        }
-    }
-    frames
+/// Chart arrivals may round to adjacent logic frames even when two objects are authored as a
+/// mirror pair. Pairing therefore allows this many steps around the nominal local arrival.
+const RIVAL_PAIR_WINDOW_STEPS: i32 = 2;
+
+/// Local head and switch-point sounds keyed by nominal frame, object kind and final slot.
+#[derive(Default)]
+struct LocalSoundKeys {
+    keys: std::collections::BTreeSet<(i32, u8, i32)>,
+    frames: std::collections::BTreeSet<i32>,
 }
 
-fn local_sound_at(frames: &std::collections::BTreeSet<i32>, frame: i32) -> bool {
-    frames.contains(&frame)
+impl LocalSoundKeys {
+    fn collect(source: &Playback) -> Self {
+        let mut keys = Self::default();
+        for note in source.runtime().notes() {
+            if !note.is_local() {
+                continue;
+            }
+            let mut add = |frame: i32| {
+                keys.frames.insert(frame);
+                keys.keys.insert((frame, note.kind.code(), note.final_slot));
+            };
+            add(note.arrival());
+            for point in &note.switch_points {
+                add(note.arrival() + *point);
+            }
+        }
+        keys
+    }
+
+    /// True when a local object of the same kind and lane is near this nominal frame. Using the
+    /// lane keeps an unrelated local tap from muting a genuinely independent rival hit.
+    fn has_pair(&self, frame: i32, kind: u8, slot: i32) -> bool {
+        (frame - RIVAL_PAIR_WINDOW_STEPS..=frame + RIVAL_PAIR_WINDOW_STEPS)
+            .any(|candidate| self.keys.contains(&(candidate, kind, slot)))
+    }
+
+    /// Fallback for parsed notes without a final slot: retain the old exact-frame guard.
+    fn has_exact_frame(&self, frame: i32) -> bool {
+        self.frames.contains(&frame)
+    }
 }
 
 /// Build deterministic AutoPlay and CPU-opponent sound events ahead of the display clock.
@@ -349,19 +369,30 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
             .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
     };
     let manual = source.options().mode != Mode::Auto;
-    let local_frames = manual.then(|| local_sound_frames(source));
+    let local_keys = manual.then(|| LocalSoundKeys::collect(source));
     replay.advance_to(time_at_frame(replay.end_frame()));
     for event in replay.judgement_events() {
         let rival = event.player != 0;
         if !rival && source.options().mode != Mode::Auto {
             continue;
         }
-        if rival
-            && local_frames
-                .as_ref()
-                .is_some_and(|frames| local_sound_at(frames, event.frame))
-        {
-            continue;
+        if rival {
+            if let Some(keys) = &local_keys {
+                let note = source.runtime().notes().get(event.note_index);
+                let paired = match (event.kind, note) {
+                    (EventKind::Hit, Some(note)) => {
+                        keys.has_pair(note.arrival(), note.kind.code(), note.final_slot)
+                    }
+                    (EventKind::PointKeep, Some(note)) => {
+                        keys.has_pair(event.frame, note.kind.code(), note.final_slot)
+                    }
+                    (_, Some(_)) => false,
+                    (_, None) => keys.has_exact_frame(event.frame),
+                };
+                if paired {
+                    continue;
+                }
+            }
         }
         match event.kind {
             EventKind::Hit | EventKind::PointKeep => {
