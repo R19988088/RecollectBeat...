@@ -108,6 +108,11 @@ pub struct LoadSong {
 /// Latest HUD snapshot, written by the render thread and read by `nativeState`.
 pub type StateCell = Arc<Mutex<String>>;
 
+/// HUD snapshots are polled at 20 Hz. Building the full JSON at most every 20 ms keeps it fresh
+/// for that poll while avoiding a string, several vectors and a chart-wide count on every
+/// display frame.
+const HUD_STATE_REFRESH_NS: u128 = 20_000_000;
+
 /// Handle the JNI bridge uses to reach the render thread.
 struct Shell {
     tx: Sender<Command>,
@@ -539,6 +544,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
     let mut session: Option<Session> = None;
     // Serial of the load the rendered session belongs to (0: none loaded in this process).
     let mut session_serial = 0u64;
+    let mut state_built_at = None;
     let mut card: Option<(i64, Presenter)> = None;
     let mut plates = std::collections::BTreeMap::<i64, CardWindow>::new();
     let mut result_windows: [Option<(i64, NativeWindow)>; RESULT_SURFACES] =
@@ -1029,15 +1035,20 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                         }
                     }
                 }
-                if let Ok(mut guard) = state.lock() {
-                    *guard = active.state_json_for_field(
-                        session_serial,
-                        current.renderer.draws_judge_counts(),
-                        rows,
-                        available,
-                        entrance_frames,
-                        |grade| current.renderer.draws_caption(grade),
-                    );
+                let state_due = state_built_at
+                    .is_none_or(|last| frame_time.saturating_sub(last) >= HUD_STATE_REFRESH_NS);
+                if state_due {
+                    if let Ok(mut guard) = state.lock() {
+                        *guard = active.state_json_for_field(
+                            session_serial,
+                            current.renderer.draws_judge_counts(),
+                            rows,
+                            available,
+                            entrance_frames,
+                            |grade| current.renderer.draws_caption(grade),
+                        );
+                    }
+                    state_built_at = Some(frame_time);
                 }
             } else if let Some(current) = presenter.as_mut() {
                 current.posted = false;

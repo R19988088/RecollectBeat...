@@ -221,6 +221,8 @@ pub struct Session {
     title: String,
     artist: String,
     difficulty: String,
+    /// Number of chart objects the local player judges. Fixed for the loaded chart.
+    local_objects: usize,
 }
 
 /// Running statistics of touch-to-step latency, logged periodically.
@@ -549,6 +551,12 @@ impl Session {
         playback.advance_to(playback.first_time());
         let lead_s = -playback.first_time();
         let scheduled_sfx = build_scheduled_sfx(&playback);
+        let local_objects = playback
+            .runtime()
+            .notes()
+            .iter()
+            .filter(|note| note.is_local())
+            .count();
         let audio = make_audio(lead_s);
         let clock = ClockModel::new(audio.sample_rate(), lead_s);
         Ok(Session {
@@ -574,6 +582,7 @@ impl Session {
             title: loaded.summary.title,
             artist: loaded.summary.artist,
             difficulty: loaded.summary.difficulty,
+            local_objects,
         })
     }
 
@@ -1161,13 +1170,7 @@ impl Session {
             + counters[Grade::Good.index()]
             + counters[Grade::Miss.index()];
         // Every object the local player judges, reflected and generated ones included.
-        let local_objects = self
-            .playback
-            .runtime()
-            .notes()
-            .iter()
-            .filter(|note| note.is_local())
-            .count();
+        let local_objects = self.local_objects;
         // A caption slot lives on the chart clock for 30 steps.
         // The presenter draws scored captions. A session without a surface can still report their text.
         let captions: Vec<_> = self.playback.captions(true).collect();
