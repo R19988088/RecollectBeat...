@@ -576,6 +576,19 @@ function frame(now) {
   stepFrame(now);
 }
 
+/// Advance judgement for a local press without drawing. Pointer events arrive between
+/// animation frames; waiting for the next frame otherwise delays the local attack sound by up
+/// to one display interval. The next `stepFrame` still owns presentation.
+function flushLocalInput(now = performance.now()) {
+  if (!state.playing || !state.viewer) return;
+  const clock = sampleClock(now);
+  if (!(clock.time > state.time)) return;
+  state.time = clock.time;
+  state.lastNow = clock.lastNow;
+  state.viewer.step(state.time, pollJudgements);
+  audio.pumpSfxSchedule(state.time, state.speed, state.playing);
+}
+
 /// One clock/scene/SFX update. The rAF loop calls this; the debug API can call it manually on
 /// headless pages where Chromium throttles animation frames.
 function stepFrame(now) {
@@ -1185,7 +1198,7 @@ function bindUi() {
     if (!state.playing || state.loaded?.options.mode !== 'game') return null;
     const now = performance.now();
     return sampleClock(now).time - Math.max(0, now - stamp) * state.speed / 1000;
-  });
+  }, () => flushLocalInput());
   libraryView.bind();
   audioView.bind();
   optionsView.bind();

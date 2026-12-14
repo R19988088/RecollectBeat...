@@ -18,6 +18,7 @@ Object.assign(canvas, {
   releasePointerCapture: id => captured.delete(id),
 });
 const queue = [];
+let presses = 0;
 const reset = bindPlayfieldInput(canvas, {
   pointer(...args) {
     if (args[2] < 0) return false;
@@ -25,7 +26,7 @@ const reset = bindPlayfieldInput(canvas, {
     return true;
   },
   clearInput: () => { queue.length = 0; },
-}, stamp => stamp / 1000);
+}, stamp => stamp / 1000, () => { presses += 1; });
 
 function dispatch(type, pointerId, clientX, samples) {
   const event = Object.assign(new Event(type), { button: 0, buttons: 1, pointerId, clientX, clientY: 30 });
@@ -37,6 +38,11 @@ function dispatch(type, pointerId, clientX, samples) {
 
 dispatch('pointerdown', 1, 12);
 dispatch('pointerdown', 2, 16);
+assert.equal(presses, 2, 'every accepted press flushes judgement immediately');
+canvas.dispatchEvent(Object.assign(new Event('pointerdown'), {
+  button: 2, buttons: 1, pointerId: 9, clientX: 12, clientY: 30,
+}));
+assert.equal(presses, 2, 'a non-primary press does not flush');
 const before = measurements;
 dispatch('pointermove', 1, 45, [[20, 10], [30, 28], [45, 53]]);
 assert.equal(measurements - before, 1);

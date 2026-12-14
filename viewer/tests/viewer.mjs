@@ -86,6 +86,7 @@ function adapterContract() {
   assert.deepEqual(viewer.validateCapture('[]', 0), { ok: true });
   assert.deepEqual(viewer.validateRouteCapture('[]'), { ok: true });
   assert.equal(viewer.needsRender(), true);
+  viewer.step(1.5);
   viewer.advance(2);
   viewer.resize(640, 480);
   viewer.setSpeed(1.5);
@@ -96,6 +97,7 @@ function adapterContract() {
     ['set_chart', '{}', 'chart.json'],
     ['set_options', 1, 0, true, 'auto', 1],
     ['set_skin', '{}', new Uint8Array([0]), 1, 1],
+    ['advance', 1.5],
     ['advance', 2],
     ['resize', 640, 480],
     ['set_speed', 1.5],
@@ -114,6 +116,8 @@ function audioBeforeDraw() {
   assert.equal(viewer.advance(1, total => calls.push(total)), 42);
   assert.equal(viewer.advance(2), 42);
   assert.deepEqual(calls, [1, 42, 'draw', 2, 'draw']);
+  assert.equal(viewer.step(2.5, total => calls.push(total)), 42);
+  assert.deepEqual(calls, [1, 42, 'draw', 2, 'draw', 2.5, 42]);
   assert.throws(() => viewer.advance(3, () => { throw new Error('audio'); }), /audio/);
   assert.equal(calls.at(-1), 'draw');
   const legacy = new ViewerBridge({ advance() {}, events_json: since => {

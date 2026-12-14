@@ -1,5 +1,7 @@
 // Pointer capture keeps each touch paired with its release across the canvas edge.
-export function bindPlayfieldInput(canvas, viewer, chartTime) {
+// `onPress` lets the page advance judgement immediately on pointerdown; drawing can stay on
+// the animation-frame clock while the local attack sound does not wait for it.
+export function bindPlayfieldInput(canvas, viewer, chartTime, onPress = null) {
   const active = new Map();
   function sample(event, kind, rect) {
     const time = chartTime(event.timeStamp);
@@ -28,6 +30,7 @@ export function bindPlayfieldInput(canvas, viewer, chartTime) {
   canvas.addEventListener('pointerdown', event => {
     if (event.button !== 0 || !sample(event, 'down')) return;
     canvas.setPointerCapture(event.pointerId);
+    onPress?.();
   });
   canvas.addEventListener('pointermove', event => {
     if (!active.has(event.pointerId)) return;
