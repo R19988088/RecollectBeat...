@@ -293,13 +293,35 @@ async function batchSfx() {
 
   sources = engine.context.sources.length;
   assert.equal(engine.playEvents(packedSfx([
+    [31, 0, 5, EVENT_KIND.hit, 0, 0, 0],
+    [31, 0, 6, EVENT_KIND.pointKeep, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(
+    engine.context.sources.length - sources,
+    1,
+    'a local hit and point keep share one voice',
+  );
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [32, 1, 6, EVENT_KIND.hit, 0, 0, 0],
+    [32, 1, 7, EVENT_KIND.pointKeep, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(
+    engine.context.sources.length - sources,
+    2,
+    'rival hit and point keep voices stay distinct',
+  );
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
     [35, 0, 6, EVENT_KIND.hit, 0, 0, 0, 0],
     [35, 1, 7, EVENT_KIND.hit, 0, 0, 0, 0],
   ]), true), 2);
   assert.equal(
     engine.context.sources.length,
     sources,
-    'chart-aware pairing suppresses every rival one-shot flagged inaudible',
+    'Rust-flagged inaudible events create no source',
   );
 
   sources = engine.context.sources.length;
@@ -351,11 +373,41 @@ async function scheduledSfx() {
   engine.setSfxSchedule(Float64Array.from([1, 600, 1, 0, 1]), 'game');
   sources = engine.context.sources.length;
   engine.playEvents(packedSfx([
-    [80, 0, 2, EVENT_KIND.hit, 0, 0, 0],
-    [80, 1, 3, EVENT_KIND.hit, 0, 0, 0],
+    [80, 0, 2, EVENT_KIND.hit, 0, 0, 0, 1],
+    [80, 1, 3, EVENT_KIND.hit, 0, 0, 0, 0],
   ]), true);
-  assert.equal(engine.context.sources.length - sources, 1, 'manual touch sounds stay immediate');
+  assert.equal(
+    engine.context.sources.length - sources,
+    1,
+    'manual local touch plays while a Rust-silenced scheduled rival source stays quiet',
+  );
   assert.equal(engine.context.sources.at(-1).connections[0].gain.value, 0.75);
+
+  sources = engine.context.sources.length;
+  engine.playEvents(packedSfx([
+    [85, 1, 4, EVENT_KIND.hit, 0, 0, 0, 1],
+  ]), true);
+  assert.equal(
+    engine.context.sources.length - sources,
+    1,
+    'manual rival reflections flagged audible by Rust play immediately',
+  );
+  assert.equal(engine.context.sources.at(-1).connections[0].gain.value, 0.45);
+  assert.equal(
+    engine.context.sources.at(-1).buffer,
+    engine.sfxBuffers.get('rival'),
+    'a rival reflection hit uses the rival voice',
+  );
+
+  sources = engine.context.sources.length;
+  engine.playEvent([86, 1, 5, 'hit', 0, 0, 0, 0], true);
+  engine.playEvent([86, 1, 6, 'hit', 0, 0, 0, 1], true);
+  assert.equal(
+    engine.context.sources.length - sources,
+    1,
+    'the single-event path honors the Rust sfx flag in manual play',
+  );
+  assert.equal(engine.context.sources.at(-1).connections[0].gain.value, 0.45);
 
   sources = engine.context.sources.length;
   engine.pumpSfxSchedule(0.5, 1, false);

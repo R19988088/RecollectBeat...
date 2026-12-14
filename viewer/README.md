@@ -254,10 +254,11 @@ RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=0 RB_BENCH_RAF=300 node tests
 - **判定后处理**：模拟核心直接移除已判定对象，命中后弹回等表现不在范围内。
 - **AutoPlay**：本工具的 AutoPlay 是共享核心的独立实现（到达帧 JUST、长条/开关长条 KEEP）。
 - **打击音色**：默认内置合成套装；导入音效可替换。长按期间只播放头部/尾部/开关点。
-- **双起音**：手动 Game 模式下，与本地物件到达帧相同（或取整到相邻 ±2 帧）的对手打击音不播放，
+- **双起音**：手动 Game 模式下，名义到达与本地物件相差 ±13 逻辑帧（约 ±217ms）内的对手源音不播放，
   避免玩家略早/略晚的触摸与完美定时的 CPU 音叠成两次起音；对手独有物件和 AutoPlay 双侧仍照常发声。
-  AutoPlay/对手自动音由离线确定性预演生成时间表，并以 `AudioBufferSourceNode.start(when)` 提前提交
-  给音频线程；本地触摸音仍即时启动，暂停、seek、循环和变速会取消并重排未来音源。
+  手动模式只在静态时间表预排对手源物件，对手反射目标由实时判定日志动态补发并同帧去重；AutoPlay
+  两侧自动音由离线确定性预演生成时间表，并以 `AudioBufferSourceNode.start(when)` 提前提交给音频线程；
+  本地触摸音仍即时启动，暂停、seek、循环和变速会取消并重排未来音源。
 - Web 端走 WebGL2；正式 Android 工程的 wgpu 后端会是 Vulkan/GLES，渲染器代码可按 surface 替换。
 - 真机时序、输入延迟、音频设备延迟和 Android 性能不在本工具的验证范围内。
 

@@ -1,14 +1,15 @@
 //! Chart-aware one-shot sound eligibility and automatic scheduling.
 //!
 //! Manual play has local touch feedback and a perfectly timed CPU rival. When both chart halves
-//! have an object at the same arrival, the rival attack lands next to the player's early or late
-//! touch and reads as a flam. The rival's voice yields to any local sound near the same nominal
-//! logic frame; opponent-only objects keep their voice. AutoPlay has no local touch conflict, so
-//! both halves remain audible.
+//! have an object near the same arrival, the rival attack can land next to the player's early or
+//! late touch and read as a flam. The rival's voice yields to any local sound inside the audible
+//! flam guard window; opponent-only objects keep their voice. AutoPlay has no local touch
+//! conflict, so both halves remain audible.
 //!
-//! Automatic voices (the rival in manual play, both halves in AutoPlay) are decided at chart-load
-//! time by a deterministic AutoPlay run. The browser can therefore schedule `AudioBufferSource`
-//! start times ahead of the render loop instead of waiting for a frame to poll the judgement log.
+//! Opponent source objects and both halves in AutoPlay are decided at chart-load time by a
+//! deterministic AutoPlay run. The browser can therefore schedule `AudioBufferSource` start
+//! times ahead of the render loop. Manual reflection targets exist only after their source is
+//! judged, so they are left out of that static schedule and triggered from the live judgement log.
 
 use std::collections::{BTreeSet, HashSet};
 
@@ -16,9 +17,16 @@ use rbsim::{EventKind, JudgementEvent, Sim};
 
 use super::{Mode, Playback};
 
-/// Chart arrivals can round to adjacent logic frames. Pairing allows this many steps around the
-/// nominal local arrival, matching the Android session's chart-aware sound policy.
-pub const RIVAL_PAIR_WINDOW_STEPS: i32 = 2;
+/// Audible flam guard for the manual rival voice.
+///
+/// Mirror pairs can round to adjacent logic frames (`+-2`), but a local touch can also be an
+/// arbitrary GOOD hit and land far from the chart arrival. On Android the local one-shot plays
+/// through SoundPool while the rival voice shares the mixer's output buffer (measured ~74 ms on
+/// Waydroid, about four logic frames). A rival tap up to this many logic frames (`+-13`, ~217 ms)
+/// from a local chart attack can therefore still arrive next to the player's touch and read as a
+/// flam. A 60-chart audit of real charts shows this window mutes 404 more rival events than `+-2`
+/// (0.86% of all 46,700 rival events) and keeps 3,271 clearly independent rival voices.
+pub const RIVAL_PAIR_WINDOW_STEPS: i32 = 13;
 
 /// One automatic one-shot in the WebAudio pre-schedule.
 ///
@@ -72,26 +80,51 @@ impl SfxGate {
         Some(Self { local_frames })
     }
 
-    /// Whether this judgement event should request its one-shot sound.
+    /// Whether a live judgement event should request its one-shot sound.
     ///
-    /// Local events always sound. A rival head hit is compared by the note's nominal arrival, not
-    /// the actor's scheduled frame, because short-flight actors clamp their countdown and would
-    /// otherwise escape the pairing window. Rival switch points use their event frame.
+    /// Local events always sound. In manual play, opponent source objects are already in the
+    /// pre-schedule, so live events must not repeat them. Reflection targets exist only after
+    /// their source is judged, so an unpaired reflection target sounds from the live event while
+    /// a paired one yields to the local chart attack.
     pub fn audible(&self, playback: &Playback, event: &JudgementEvent) -> bool {
         if event.player == 0 {
             return true;
         }
-        let frame = match event.kind {
-            EventKind::Hit => playback
-                .runtime()
-                .notes()
-                .get(event.note_index)
-                .map_or(event.frame, |note| note.arrival()),
-            EventKind::PointKeep => event.frame,
-            _ => return true,
+        let Some(note) = playback.runtime().notes().get(event.note_index) else {
+            return false;
         };
-        !self
-            .local_frames
+        match event.kind {
+            EventKind::Hit | EventKind::PointKeep => {
+                note.source_index().is_some() && !self.paired(note, event)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether a manual rival event belongs in the automatic pre-schedule.
+    ///
+    /// Opponent source objects use the detached AutoPlay run. Reflection targets are triggered
+    /// from the live judgement log so misses and late local sources follow the real timeline.
+    fn scheduled_audible(&self, playback: &Playback, event: &JudgementEvent) -> bool {
+        if event.player == 0 {
+            return false;
+        }
+        let Some(note) = playback.runtime().notes().get(event.note_index) else {
+            return false;
+        };
+        note.source_index().is_none()
+            && matches!(event.kind, EventKind::Hit | EventKind::PointKeep)
+            && !self.paired(note, event)
+    }
+
+    fn paired(&self, note: &rbsim::RuntimeNote, event: &JudgementEvent) -> bool {
+        let frame = match event.kind {
+            // A short-flight object can be scheduled at a clamped actor frame, so pair the
+            // chart's nominal arrival rather than event.frame.
+            EventKind::Hit => note.arrival(),
+            _ => event.frame,
+        };
+        self.local_frames
             .range(
                 frame.saturating_sub(RIVAL_PAIR_WINDOW_STEPS)
                     ..=frame.saturating_add(RIVAL_PAIR_WINDOW_STEPS),
@@ -104,8 +137,9 @@ impl SfxGate {
 /// Build the one-shot schedule for every voice the chart itself controls.
 ///
 /// A detached AutoPlay run produces exactly the same automatic judgement frames as the on-time
-/// rival in manual play. AutoPlay keeps both halves; manual play keeps only rival events that
-/// [`SfxGate`] does not mute, so local touch feedback remains the only local one-shot source.
+/// rival in manual play. AutoPlay keeps both halves; manual play keeps only unpaired opponent
+/// source objects, so local touch feedback remains the only local one-shot source and reflection
+/// targets stay on the live judgement path.
 pub fn automatic_sfx_schedule(playback: &Playback) -> Vec<AutomaticSfx> {
     let mode = playback.options().mode;
     if mode == Mode::Preview {
@@ -129,7 +163,7 @@ pub fn automatic_sfx_schedule(playback: &Playback) -> Vec<AutomaticSfx> {
                 }
                 if gate
                     .as_ref()
-                    .is_some_and(|gate| !gate.audible(playback, event))
+                    .is_some_and(|gate| !gate.scheduled_audible(playback, event))
                 {
                     continue;
                 }
@@ -216,6 +250,47 @@ mod tests {
         .to_string()
     }
 
+    fn chart_with_notes(notes: Vec<serde_json::Value>) -> String {
+        let generated = notes
+            .iter()
+            .filter(|note| note["magicnumber"].as_u64().unwrap_or(0) & 0x10 != 0)
+            .count();
+        serde_json::json!({
+            "header": 1179009618,
+            "type": 20,
+            "startbpm": 120.0,
+            "length": 6000,
+            "numnotes": notes.len(),
+            "numbpmchanges": 0,
+            "numgeneratednotes": generated,
+            "numsopoints": 0,
+            "notes": notes,
+            "bpmchanges": [],
+            "sopoints": []
+        })
+        .to_string()
+    }
+
+    fn reflection_chart(local_guard: bool) -> String {
+        let mut source = tap(0, 0, 3);
+        source["flytime"] = serde_json::json!(600);
+        source["numreflectnotes"] = serde_json::json!(1);
+        source["reflectnotes"] = serde_json::json!([1]);
+        let mut target = tap(1, 1, 4);
+        target["starttime"] = serde_json::json!(600);
+        target["flytime"] = serde_json::json!(600);
+        target["source"] = serde_json::json!(0);
+        target["magicnumber"] = serde_json::json!(0);
+        let mut notes = vec![source, target];
+        if local_guard {
+            let mut guard = tap(2, 0, 5);
+            guard["starttime"] = serde_json::json!(600);
+            guard["flytime"] = serde_json::json!(600);
+            notes.push(guard);
+        }
+        chart_with_notes(notes)
+    }
+
     fn playback(text: &str, mode: Mode) -> Playback {
         Playback::from_json(
             text,
@@ -246,7 +321,7 @@ mod tests {
                 };
                 if mode == Mode::Game
                     && (event.player == 0
-                        || gate.is_some_and(|gate| !gate.audible(playback, event)))
+                        || gate.is_some_and(|gate| !gate.scheduled_audible(playback, event)))
                 {
                     continue;
                 }
@@ -282,7 +357,7 @@ mod tests {
     }
 
     #[test]
-    fn manual_rival_yields_to_a_local_object_in_another_lane() {
+    fn manual_rival_source_is_scheduled_and_yields_to_a_local_object() {
         let playback = playback(&chart(true, true), Mode::Game);
         let gate = SfxGate::from_playback(&playback).unwrap();
         let rival = playback
@@ -298,12 +373,18 @@ mod tests {
             .position(|note| note.is_local())
             .unwrap();
         let rival_arrival = playback.runtime().note(rival).arrival();
-        assert!(!gate.audible(&playback, &event(&playback, rival, rival_arrival)));
-        assert!(gate.audible(&playback, &event(&playback, local, rival_arrival)));
+        let rival_event = event(&playback, rival, rival_arrival);
+        let local_event = event(&playback, local, rival_arrival);
+        assert!(gate.audible(&playback, &local_event));
+        assert!(
+            !gate.audible(&playback, &rival_event),
+            "live rival sources must not repeat the static schedule"
+        );
+        assert!(!gate.scheduled_audible(&playback, &rival_event));
     }
 
     #[test]
-    fn manual_rival_keeps_its_voice_without_a_local_counterpart() {
+    fn manual_rival_source_keeps_its_voice_in_the_static_schedule_only() {
         let playback = playback(&chart(false, true), Mode::Game);
         let gate = SfxGate::from_playback(&playback).unwrap();
         let rival = playback
@@ -313,11 +394,13 @@ mod tests {
             .position(|note| !note.is_local())
             .unwrap();
         let arrival = playback.runtime().note(rival).arrival();
-        assert!(gate.audible(&playback, &event(&playback, rival, arrival)));
+        let rival_event = event(&playback, rival, arrival);
+        assert!(!gate.audible(&playback, &rival_event));
+        assert!(gate.scheduled_audible(&playback, &rival_event));
     }
 
     #[test]
-    fn pairing_window_covers_adjacent_rounding_but_not_independent_hits() {
+    fn flam_guard_window_covers_adjacent_rounding_but_not_independent_hits() {
         let playback = playback(&chart(true, true), Mode::Game);
         let gate = SfxGate::from_playback(&playback).unwrap();
         let rival = playback
@@ -332,9 +415,44 @@ mod tests {
             event.kind = EventKind::PointKeep;
             event
         };
-        assert!(!gate.audible(&playback, &at(arrival - 2)));
-        assert!(!gate.audible(&playback, &at(arrival + 2)));
-        assert!(gate.audible(&playback, &at(arrival + 3)));
+        assert!(!gate.scheduled_audible(&playback, &at(arrival - 13)));
+        assert!(!gate.scheduled_audible(&playback, &at(arrival + 13)));
+        assert!(gate.scheduled_audible(&playback, &at(arrival + 14)));
+    }
+
+    #[test]
+    fn manual_reflections_are_live_only_when_unpaired() {
+        let unpaired = playback(&reflection_chart(false), Mode::Game);
+        let gate = SfxGate::from_playback(&unpaired).unwrap();
+        let source_event = event(&unpaired, 0, unpaired.runtime().note(0).arrival());
+        let target_arrival = unpaired.runtime().note(1).arrival();
+        let target_event = event(&unpaired, 1, target_arrival);
+        assert!(gate.audible(&unpaired, &source_event));
+        assert!(gate.audible(&unpaired, &target_event));
+        assert!(!gate.scheduled_audible(&unpaired, &target_event));
+        assert!(
+            automatic_sfx_schedule(&unpaired).is_empty(),
+            "manual reflections are not part of the static schedule"
+        );
+
+        let paired = playback(&reflection_chart(true), Mode::Game);
+        let gate = SfxGate::from_playback(&paired).unwrap();
+        let target_arrival = paired.runtime().note(1).arrival();
+        assert!(!gate.audible(&paired, &event(&paired, 1, target_arrival)));
+        let mut point = event(&paired, 1, target_arrival + 13);
+        point.kind = EventKind::PointKeep;
+        assert!(!gate.audible(&paired, &point));
+        point.frame = target_arrival + 14;
+        assert!(gate.audible(&paired, &point));
+    }
+
+    #[test]
+    fn manual_rival_long_tails_never_use_the_live_path() {
+        let playback = playback(&reflection_chart(false), Mode::Game);
+        let gate = SfxGate::from_playback(&playback).unwrap();
+        let mut tail = event(&playback, 1, playback.runtime().note(1).arrival());
+        tail.kind = EventKind::TailKeep;
+        assert!(!gate.audible(&playback, &tail));
     }
 
     #[test]

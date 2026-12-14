@@ -249,7 +249,7 @@ export class AudioEngine {
     if (!enabled || !this.context || this.sfxBuffers.size === 0) return;
     if (row[7] === 0) return;
     const [, player, , kind, grade] = row;
-    if (!this.loggedPlayerAudible(player)) return;
+    if (!this.loggedPlayerAudible()) return;
     const kindCode = legacyKindCode(kind);
     const key = sfxKey(kindCode, grade);
     if (key == null) return;
@@ -277,15 +277,17 @@ export class AudioEngine {
       const frame = packed[offset];
       const player = packed[offset + 1];
       if (packed[offset + 7] === 0) continue;
-      if (!this.loggedPlayerAudible(player)) continue;
+      if (!this.loggedPlayerAudible()) continue;
       const kind = packed[offset + 3];
       const key = sfxKey(kind, packed[offset + 4]);
       if (key == null) continue;
+      const isHit = kind === EVENT_KIND.hit;
       // frame and player are integers; 1024 leaves room for all u8 players and four sound keys.
-      const group = frame * 1024 + player * 4 + key;
+      // Match AutomaticSfx::voice: rival hit and point voices at one frame stay distinct.
+      const group = (frame * 1024 + player * 4 + key) * 2 + (player === 1 && isHit ? 1 : 0);
       if (seen.has(group)) continue;
       seen.add(group);
-      this.startSfx(player, kind === EVENT_KIND.hit, key);
+      this.startSfx(player, isHit, key);
     }
     return total;
   }
@@ -324,7 +326,7 @@ export class AudioEngine {
   }
 
   /// AutoPlay voices are all submitted ahead of time, so the page does not need to poll
-  /// judgement events for sound. Manual play still needs the judged local events.
+  /// judgement events for sound. Manual play still polls local touches and live reflections.
   automaticSfxOnly() {
     return this.scheduleMode === 'auto';
   }
@@ -408,9 +410,11 @@ export class AudioEngine {
     this.scheduledSources.clear();
   }
 
-  loggedPlayerAudible(player) {
-    if (this.scheduleMode === 'auto') return false;
-    return !(this.scheduleMode === 'game' && player === 1);
+  /// AutoPlay logs yield to the pre-schedule. Manual play relies on the Rust gate's per-event
+  /// sfx flag: opponent source objects are flagged inaudible, while unpaired rival reflection
+  /// targets remain live.
+  loggedPlayerAudible() {
+    return this.scheduleMode !== 'auto';
   }
 
   startSfx(player, isHit, key, when = null) {

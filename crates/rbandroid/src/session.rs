@@ -216,6 +216,10 @@ pub struct Session {
     sfx_telemetry: SfxTelemetry,
     sfx: SfxConfig,
     scheduled_sfx: Vec<ScheduledSfx>,
+    /// Local chart attacks for the manual-mode rival yield gate; `None` in AutoPlay.
+    local_sound_frames: Option<LocalSoundFrames>,
+    /// Frame of the newest dynamic rival reflection one-shot (one attack per frame).
+    reflection_sfx_frame: std::cell::Cell<i32>,
     /// Number of judgement events already scanned for sound triggers.
     sfx_cursor: usize,
     /// One-shot dedupe for the current local judgement frame. Simultaneous chord objects and
@@ -329,9 +333,16 @@ fn local_hit_bit(grade: Grade) -> Option<u16> {
     }
 }
 
-/// Chart arrivals may round to adjacent logic frames even when two objects are authored as a
-/// mirror pair. Pairing therefore allows this many steps around the nominal local arrival.
-const RIVAL_PAIR_WINDOW_STEPS: i32 = 2;
+/// Audible flam guard for the manual rival voice.
+///
+/// Mirror pairs can round to adjacent logic frames (`+-2`), but a local touch can also be an
+/// arbitrary GOOD hit and land far from the chart arrival, while the local one-shot plays through
+/// SoundPool and the rival voice through the mixer's output buffer (measured ~74 ms on Waydroid,
+/// about four logic frames). A rival tap up to this many logic frames (`+-13`, ~217 ms) from a
+/// local chart attack can therefore still arrive next to the player's touch and read as a flam.
+/// A 60-chart audit of real charts shows this window mutes 404 more rival events than `+-2`
+/// (0.86% of all 46,700 rival events) and keeps 3,271 clearly independent rival voices.
+const RIVAL_PAIR_WINDOW_STEPS: i32 = 13;
 
 /// Nominal frames of the local heads and switch points that produce a hit sound.
 ///
@@ -362,7 +373,8 @@ impl LocalSoundFrames {
     /// as one local attack in manual play; lane identity is deliberately ignored because random
     /// lanes are resolved per side.
     fn has_pair(&self, frame: i32) -> bool {
-        (frame - RIVAL_PAIR_WINDOW_STEPS..=frame + RIVAL_PAIR_WINDOW_STEPS)
+        (frame.saturating_sub(RIVAL_PAIR_WINDOW_STEPS)
+            ..=frame.saturating_add(RIVAL_PAIR_WINDOW_STEPS))
             .any(|candidate| self.frames.contains(&candidate))
     }
 }
@@ -371,7 +383,15 @@ impl LocalSoundFrames {
 ///
 /// AutoPlay has no input, and the CPU opponent is independent of local input, so a core replay
 /// can convert their judgement frames into output sample positions before the first frame.
-fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
+///
+/// In manual play the rival's reflection targets are deliberately left out of this static
+/// schedule: they are spawned by the source object's judgement and are triggered from the live
+/// judgement log by [`Session::sound_new_judgements`]. Opponent source objects remain scheduled
+/// here. AutoPlay keeps every event because both halves run through the same deterministic core.
+fn build_scheduled_sfx(
+    source: &Playback,
+    local_frames: Option<&LocalSoundFrames>,
+) -> Vec<ScheduledSfx> {
     use rbsim::EventKind;
 
     let mut replay = match Playback::new(source.chart().clone(), source.options()) {
@@ -411,32 +431,41 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
         });
     };
     let manual = source.options().mode != Mode::Auto;
-    let local_frames = manual.then(|| LocalSoundFrames::collect(source));
     replay.advance_to(time_at_frame(replay.end_frame()));
     for event in replay.judgement_events() {
         let rival = event.player != 0;
-        if !rival && source.options().mode != Mode::Auto {
+        if !rival && manual {
             continue;
         }
         if rival {
-            if let Some(frames) = &local_frames {
+            if let Some(frames) = local_frames {
                 let note = source.runtime().notes().get(event.note_index);
-                let paired = match (event.kind, note) {
+                // Manual reflections are spawned when their source is judged; schedule them
+                // from the live judgement log so misses, late touches and long-note sources
+                // all produce the same timeline as the simulation.
+                if note.is_some_and(|note| note.source_index().is_some()) {
+                    continue;
+                }
+                let nominal = match (event.kind, note) {
                     // A short-flight object can be scheduled at a clamped actor frame, so pair
                     // the chart's nominal arrival rather than event.frame.
-                    (EventKind::Hit, Some(note)) => frames.has_pair(note.arrival()),
-                    (EventKind::PointKeep, Some(_)) => frames.has_pair(event.frame),
-                    (_, Some(_)) => false,
-                    (_, None) => frames.has_pair(event.frame),
+                    (EventKind::Hit, Some(note)) => note.arrival(),
+                    _ => event.frame,
                 };
-                if paired {
+                if frames.has_pair(nominal) {
                     continue;
                 }
             }
         }
         match event.kind {
             EventKind::Hit | EventKind::PointKeep => {
-                if let Some(grade_key) = autoplay_hit_key(event.grade) {
+                // The manual CPU replay grades switch points as KEEP, while AutoPlay grades
+                // them JUST; the rival's point voice is the same plain tap in both cases.
+                let grade_key = match event.kind {
+                    EventKind::PointKeep if rival => Some("hit_just"),
+                    _ => autoplay_hit_key(event.grade),
+                };
+                if let Some(grade_key) = grade_key {
                     let (key, fallback) = if rival {
                         ("rival", Some(grade_key))
                     } else {
@@ -595,7 +624,9 @@ impl Session {
         }
         playback.advance_to(playback.first_time());
         let lead_s = -playback.first_time();
-        let scheduled_sfx = build_scheduled_sfx(&playback);
+        let local_sound_frames =
+            (options.mode != Mode::Auto).then(|| LocalSoundFrames::collect(&playback));
+        let scheduled_sfx = build_scheduled_sfx(&playback, local_sound_frames.as_ref());
         let local_objects = playback
             .runtime()
             .notes()
@@ -620,6 +651,8 @@ impl Session {
             sfx_telemetry: SfxTelemetry::default(),
             sfx: SfxConfig::default(),
             scheduled_sfx,
+            local_sound_frames,
+            reflection_sfx_frame: std::cell::Cell::new(i32::MIN),
             sfx_cursor: 0,
             local_sfx_frame: std::cell::Cell::new(i32::MIN),
             local_sfx_mask: std::cell::Cell::new(0),
@@ -721,6 +754,7 @@ impl Session {
                 self.clock.reset();
                 self.chart_t = None;
                 self.sfx_cursor = 0;
+                self.reflection_sfx_frame.set(i32::MIN);
                 self.local_sfx_frame.set(i32::MIN);
                 self.local_sfx_mask.set(0);
                 self.active_holds.clear();
@@ -770,6 +804,7 @@ impl Session {
         self.clock.reset();
         self.rebase_clock_on_anchor = false;
         self.sfx_cursor = 0;
+        self.reflection_sfx_frame.set(i32::MIN);
         self.local_sfx_frame.set(i32::MIN);
         self.local_sfx_mask.set(0);
         self.active_holds.clear();
@@ -881,6 +916,9 @@ impl Session {
     ///   local tap is the player's feedback, and layering the perfectly timed rival tap turns an
     ///   early/late touch into a flam. AutoPlay keeps both halves because there is no local
     ///   touch to conflict with;
+    /// - manual-mode rival reflections are spawned by their source's judgement, so they are not
+    ///   in the static schedule; they are queued onto the mixer timeline here, using the same
+    ///   frame and the same pairing window as the scheduled rival voices;
     /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`
     ///   voice when the family ships them (exported arcade families do);
     /// - switch-point keeps replay the graded one-shot (the families ship no point sound);
@@ -906,9 +944,18 @@ impl Session {
         };
         let events = self.playback.judgement_events();
         for event in events.iter().skip(self.sfx_cursor) {
-            // The rival half only sounds its taps: the hold table and its loops are local.
-            let rival = event.player != 0;
-            if rival {
+            // Opponent source objects are already on the static schedule. Only reflections are
+            // dynamic, because they exist only after their source has been judged.
+            if event.player != 0 {
+                let Some(note) = self.playback.runtime().notes().get(event.note_index) else {
+                    continue;
+                };
+                if note.source_index().is_some()
+                    && matches!(event.kind, EventKind::Hit | EventKind::PointKeep)
+                {
+                    let sounded = self.rival_reflection_sfx(event, note);
+                    self.sfx_telemetry.record(true, sounded);
+                }
                 continue;
             }
             let hit_key = match event.grade {
@@ -922,10 +969,10 @@ impl Session {
                     if let Some(key) = hit_key {
                         let sounded = local_hit_bit(event.grade)
                             .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
-                            && self.sound_tap(key, event.grade, rival);
-                        self.sfx_telemetry.record(rival, sounded);
+                            && self.sound_tap(key, event.grade, false);
+                        self.sfx_telemetry.record(false, sounded);
                     }
-                    if !rival && hit_key.is_some() {
+                    if hit_key.is_some() {
                         if let Some((is_long, end_frame, _)) = note_meta(event.note_index) {
                             if is_long {
                                 let loop_id = format!("keep{}", event.note_index);
@@ -952,8 +999,8 @@ impl Session {
                     if let Some(key) = hit_key {
                         let sounded = local_hit_bit(event.grade)
                             .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
-                            && self.sound_tap(key, event.grade, rival);
-                        self.sfx_telemetry.record(rival, sounded);
+                            && self.sound_tap(key, event.grade, false);
+                        self.sfx_telemetry.record(false, sounded);
                     }
                 }
                 EventKind::TickKeep => {
@@ -997,6 +1044,44 @@ impl Session {
             self.active_holds.remove(&index);
             self.audio.release_sfx_loop(&format!("keep{index}"));
         }
+    }
+
+    /// Queue one dynamic rival reflection tap on the mixer timeline.
+    ///
+    /// Reflections belong to the opponent half, so their one-shots share the mixer timeline with
+    /// the pre-scheduled rival voices and the song instead of using the local SoundPool path.
+    /// The manual pairing window still applies; same-frame reflections share one attack.
+    fn rival_reflection_sfx(
+        &self,
+        event: &rbsim::JudgementEvent,
+        note: &rbsim::RuntimeNote,
+    ) -> bool {
+        if self.sfx.hit_gain <= 0.0 {
+            return false;
+        }
+        let nominal = match event.kind {
+            rbsim::EventKind::Hit => note.arrival(),
+            _ => event.frame,
+        };
+        if self
+            .local_sound_frames
+            .as_ref()
+            .is_some_and(|frames| frames.has_pair(nominal))
+        {
+            return false;
+        }
+        if self.reflection_sfx_frame.get() == event.frame {
+            return false;
+        }
+        let stream_seconds = time_at_frame(event.frame) + self.lead_s;
+        if !stream_seconds.is_finite() || stream_seconds < 0.0 {
+            return false;
+        }
+        self.reflection_sfx_frame.set(event.frame);
+        let stream_frame = (stream_seconds * f64::from(self.audio.sample_rate())).round() as u64;
+        let gain = self.sfx.hit_gain * RIVAL_GAIN;
+        self.audio.schedule_sfx("rival", gain, stream_frame)
+            || self.audio.schedule_sfx("hit_just", gain, stream_frame)
     }
 
     fn schedule_autoplay_sfx(&self) {
