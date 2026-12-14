@@ -617,8 +617,18 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
  * loop tail's start latency is inaudible.
  */
 object HitSfxPlayer {
+    private data class SampleFile(val path: String, val modifiedMs: Long, val bytes: Long) {
+        companion object {
+            fun of(path: String): SampleFile {
+                val file = File(path)
+                return SampleFile(path, file.lastModified(), file.length())
+            }
+        }
+    }
+
     private var pool: SoundPool? = null
     private val ids = HashMap<String, Int>()
+    private val sampleFiles = HashMap<String, SampleFile>()
     private val loadTracker = SoundPoolLoadTracker()
     private val installLock = Any()
 
@@ -642,6 +652,8 @@ object HitSfxPlayer {
      * Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call this
      * while the song is still loading. Keys whose primary file fails to load are retried
      * with `fallbacks` when one is supplied. Only fully loaded IDs enter the playable map.
+     * A ready sample whose file path, size and modification time are unchanged is reused
+     * instead of decoded and unloaded again.
      */
     internal fun loadSounds(
         keys: Array<String>,
@@ -652,12 +664,25 @@ object HitSfxPlayer {
         synchronized(installLock) {
             val soundPool = synchronized(this) { pool() }
             val nextIds = HashMap<String, Int>(keys.size)
+            val nextFiles = HashMap<String, SampleFile>(keys.size)
             val pendingLoads = ArrayList<CountDownLatch>(keys.size)
             keys.indices.forEach { index ->
-                val id = soundPool.load(paths[index], 1)
-                nextIds[keys[index]] = id
-                if (id != 0) {
-                    pendingLoads += loadTracker.register(id)
+                val key = keys[index]
+                val path = paths[index]
+                val sampleFile = SampleFile.of(path)
+                val cached = synchronized(this) {
+                    ids[key]?.takeIf { sampleFiles[key] == sampleFile && loadTracker.isReady(it) }
+                }
+                if (cached != null) {
+                    nextIds[key] = cached
+                    nextFiles[key] = sampleFile
+                } else {
+                    val id = soundPool.load(path, 1)
+                    nextIds[key] = id
+                    nextFiles[key] = sampleFile
+                    if (id != 0) {
+                        pendingLoads += loadTracker.register(id)
+                    }
                 }
             }
             awaitLoads(pendingLoads, TimeUnit.SECONDS.toNanos(3))
@@ -674,21 +699,28 @@ object HitSfxPlayer {
                 val id = soundPool.load(fallback, 1)
                 if (id != 0) {
                     nextIds[key] = id
+                    nextFiles[key] = SampleFile.of(fallback)
                     fallbackLoads += loadTracker.register(id)
+                } else {
+                    nextIds.remove(key)
+                    nextFiles.remove(key)
                 }
             }
             awaitLoads(fallbackLoads, TimeUnit.SECONDS.toNanos(2))
 
-            var ready: Map<String, Int> = emptyMap()
+            var readyKeys = emptySet<String>()
             synchronized(this) {
-                ready = nextIds.filterValues { loadTracker.isReady(it) }
+                val ready = nextIds.filterValues { loadTracker.isReady(it) }
+                readyKeys = ready.keys.toSet()
                 val previousIds = ids.values.toSet()
                 val nextIdSet = ready.values.toSet()
                 ids.clear()
                 ids.putAll(ready)
+                sampleFiles.clear()
+                ready.keys.forEach { key -> nextFiles[key]?.let { sampleFiles[key] = it } }
                 for (old in previousIds - nextIdSet) {
                     loadTracker.remove(old)
-                    soundPool.stop(old)
+                    // SoundPool.stop() takes a play() stream ID, not a load() sample ID.
                     soundPool.unload(old)
                 }
                 for (unready in nextIds.values.toSet() - nextIdSet) {
@@ -697,8 +729,8 @@ object HitSfxPlayer {
                 }
             }
             return SoundPoolLoadResult(
-                ready = ready.keys.toSet(),
-                failed = keys.filter { it !in ready }.toSet(),
+                ready = readyKeys,
+                failed = keys.filter { it !in readyKeys }.toSet(),
             )
         }
     }
