@@ -307,42 +307,37 @@ fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
 /// mirror pair. Pairing therefore allows this many steps around the nominal local arrival.
 const RIVAL_PAIR_WINDOW_STEPS: i32 = 2;
 
-/// Local head and switch-point sounds keyed by nominal frame, object kind and final slot.
+/// Nominal frames of the local heads and switch points that produce a hit sound.
+///
+/// The chart loader resolves random-lane objects independently for each side, so a local and a
+/// rival object authored at the same arrival can end in different slots. The sound policy only
+/// needs "is a local attack due here", not which lane it occupies.
 #[derive(Default)]
-struct LocalSoundKeys {
-    keys: std::collections::BTreeSet<(i32, u8, i32)>,
+struct LocalSoundFrames {
     frames: std::collections::BTreeSet<i32>,
 }
 
-impl LocalSoundKeys {
+impl LocalSoundFrames {
     fn collect(source: &Playback) -> Self {
-        let mut keys = Self::default();
+        let mut frames = Self::default();
         for note in source.runtime().notes() {
             if !note.is_local() {
                 continue;
             }
-            let mut add = |frame: i32| {
-                keys.frames.insert(frame);
-                keys.keys.insert((frame, note.kind.code(), note.final_slot));
-            };
-            add(note.arrival());
+            frames.frames.insert(note.arrival());
             for point in &note.switch_points {
-                add(note.arrival() + *point);
+                frames.frames.insert(note.arrival() + *point);
             }
         }
-        keys
+        frames
     }
 
-    /// True when a local object of the same kind and lane is near this nominal frame. Using the
-    /// lane keeps an unrelated local tap from muting a genuinely independent rival hit.
-    fn has_pair(&self, frame: i32, kind: u8, slot: i32) -> bool {
+    /// True when a local attack is due near this nominal frame. Simultaneous chart objects sound
+    /// as one local attack in manual play; lane identity is deliberately ignored because random
+    /// lanes are resolved per side.
+    fn has_pair(&self, frame: i32) -> bool {
         (frame - RIVAL_PAIR_WINDOW_STEPS..=frame + RIVAL_PAIR_WINDOW_STEPS)
-            .any(|candidate| self.keys.contains(&(candidate, kind, slot)))
-    }
-
-    /// Fallback for parsed notes without a final slot: retain the old exact-frame guard.
-    fn has_exact_frame(&self, frame: i32) -> bool {
-        self.frames.contains(&frame)
+            .any(|candidate| self.frames.contains(&candidate))
     }
 }
 
@@ -369,7 +364,7 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
             .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
     };
     let manual = source.options().mode != Mode::Auto;
-    let local_keys = manual.then(|| LocalSoundKeys::collect(source));
+    let local_frames = manual.then(|| LocalSoundFrames::collect(source));
     replay.advance_to(time_at_frame(replay.end_frame()));
     for event in replay.judgement_events() {
         let rival = event.player != 0;
@@ -377,17 +372,15 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
             continue;
         }
         if rival {
-            if let Some(keys) = &local_keys {
+            if let Some(frames) = &local_frames {
                 let note = source.runtime().notes().get(event.note_index);
                 let paired = match (event.kind, note) {
-                    (EventKind::Hit, Some(note)) => {
-                        keys.has_pair(note.arrival(), note.kind.code(), note.final_slot)
-                    }
-                    (EventKind::PointKeep, Some(note)) => {
-                        keys.has_pair(event.frame, note.kind.code(), note.final_slot)
-                    }
+                    // A short-flight object can be scheduled at a clamped actor frame, so pair
+                    // the chart's nominal arrival rather than event.frame.
+                    (EventKind::Hit, Some(note)) => frames.has_pair(note.arrival()),
+                    (EventKind::PointKeep, Some(_)) => frames.has_pair(event.frame),
                     (_, Some(_)) => false,
-                    (_, None) => keys.has_exact_frame(event.frame),
+                    (_, None) => frames.has_pair(event.frame),
                 };
                 if paired {
                     continue;
@@ -807,8 +800,8 @@ impl Session {
     /// - the rival half sounds whether it is drawn or not: its hits take the family's `rival`
     ///   voice when the bank has one, else the graded tap, at `RIVAL_GAIN`, and never the
     ///   accent or the long-note voices (the viewer's rule). In manual play a rival hit whose
-    ///   arrival matches a local object's arrival on the same logic frame is silent: the local
-    ///   tap is the player's feedback, and layering the perfectly timed rival tap turns an
+    ///   nominal arrival is within the local pairing window is silent regardless of lane: the
+    ///   local tap is the player's feedback, and layering the perfectly timed rival tap turns an
     ///   early/late touch into a flam. AutoPlay keeps both halves because there is no local
     ///   touch to conflict with;
     /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`

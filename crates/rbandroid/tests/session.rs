@@ -96,6 +96,49 @@ fn chart_with_rival_offset_at(
     .to_string()
 }
 
+fn chart_with_random_lane_pair() -> String {
+    let note = |id: i32, starttime: i32, flytime: i32, side: i32| {
+        serde_json::json!({
+            "starttime": starttime,
+            "flytime": flytime,
+            "id": id,
+            "source": -1,
+            "numreflectnotes": 0,
+            "reflectnotes": [],
+            "numalsoreflectednotes": 0,
+            "side": side,
+            "istop": 0,
+            "type": 0,
+            "lolength": 0,
+            "position": -1,
+            "isset": 0,
+            "magicnumber": 16,
+            "chainlastid": -1,
+            "chainnextid": -1,
+            "chainid": 0,
+            "chaindeltatime": 0
+        })
+    };
+    serde_json::json!({
+        "header": 1179009618,
+        "type": 20,
+        "startbpm": 120.0,
+        "length": 6000,
+        "numnotes": 3,
+        "numbpmchanges": 0,
+        "numgeneratednotes": 3,
+        "numsopoints": 0,
+        "notes": [
+            note(0, 0, 1000, 0),
+            note(1, 3000, 2300, 0),
+            note(2, 3000, 2300, 1)
+        ],
+        "bpmchanges": [],
+        "sopoints": []
+    })
+    .to_string()
+}
+
 fn state(session: &Session) -> serde_json::Value {
     serde_json::from_str(&session.state_json()).unwrap()
 }
@@ -971,7 +1014,7 @@ fn manual_play_silences_a_mirrored_rival_hit_one_logic_frame_off() {
 }
 
 #[test]
-fn manual_play_keeps_a_same_frame_rival_hit_in_a_different_lane() {
+fn manual_play_silences_a_same_frame_rival_hit_in_a_different_lane() {
     let dir = write_song_dir_with_chart(
         "manual-rival-same-frame-different-lane",
         &chart_with_rival_offset_at(0, 0, 3, 4),
@@ -1000,8 +1043,50 @@ fn manual_play_keeps_a_same_frame_rival_hit_in_a_different_lane() {
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
-        scheduled.iter().any(|(key, _, _)| key == "rival"),
-        "a rival hit in another lane is independent and keeps its voice: {scheduled:?}"
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "a rival attack at the same arrival must not layer onto the local tap: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_play_silences_a_same_frame_random_lane_rival_hit() {
+    let chart = chart_with_random_lane_pair();
+    let parsed: rbchart::Chart = serde_json::from_str(&chart).unwrap();
+    let runtime = rbsim::Runtime::build(&parsed, 0, 0);
+    assert_ne!(
+        runtime.notes()[1].final_slot,
+        runtime.notes()[2].final_slot,
+        "the fixture must reproduce per-side random lanes"
+    );
+
+    let dir = write_song_dir_with_chart("manual-rival-same-frame-random-lane", &chart);
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "random-lane resolution must not leave a same-arrival rival attack: {scheduled:?}"
     );
     let _ = std::fs::remove_dir_all(dir);
 }
