@@ -457,6 +457,247 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+#[derive(Default)]
+struct AudioLog {
+    loops: Vec<String>,
+    hits: Vec<String>,
+    released_all: usize,
+}
+
+struct AudioLogSink(Arc<Mutex<AudioLog>>);
+
+impl session::AudioSink for AudioLogSink {
+    fn schedule_sfx(&self, key: &str, _gain: f32, stream_frame: u64) -> bool {
+        self.0
+            .lock()
+            .unwrap()
+            .hits
+            .push(format!("{key}@{stream_frame}"));
+        true
+    }
+    fn loop_sfx(&self, loop_id: &str, key: &str, _gain: f32) {
+        self.0
+            .lock()
+            .unwrap()
+            .loops
+            .push(format!("{loop_id}:{key}"));
+    }
+    fn schedule_loop_sfx(&self, loop_id: &str, key: &str, _gain: f32, _stream_frame: u64) {
+        self.loop_sfx(loop_id, key, 0.0);
+    }
+    fn release_sfx_loop(&self, loop_id: &str) {
+        self.0
+            .lock()
+            .unwrap()
+            .loops
+            .push(format!("{loop_id}:release"));
+    }
+    fn release_sfx_loop_at(&self, loop_id: &str, _stream_frame: u64) {
+        self.release_sfx_loop(loop_id);
+    }
+    fn release_all_sfx_loops(&self) {
+        let mut log = self.0.lock().unwrap();
+        log.loops.clear();
+        log.released_all += 1;
+    }
+    fn sample_rate(&self) -> u32 {
+        48_000
+    }
+    fn begin(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+        rbtime::Anchor {
+            monotonic_ns: now_ns,
+            audio_frames: 0,
+        }
+    }
+    fn latest_anchor(&self) -> Option<rbtime::Anchor> {
+        None
+    }
+    fn pause(&mut self) {}
+    fn resume(&mut self, now_ns: MonotonicNs, chart_frames: u64) -> rbtime::Anchor {
+        rbtime::Anchor {
+            monotonic_ns: now_ns,
+            audio_frames: chart_frames,
+        }
+    }
+    fn stop(&mut self) {}
+}
+
+#[test]
+fn pause_keeps_scheduled_autoplay_audio_for_resume() {
+    let dir = write_song_dir("pause-keeps-autoplay-audio");
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        false,
+        true,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+    let (loops_before, hits_before) = {
+        let log = audio_log.lock().unwrap();
+        (log.loops.clone(), log.hits.clone())
+    };
+    assert!(
+        loops_before
+            .iter()
+            .any(|event| event.ends_with(":long_loop")),
+        "AutoPlay schedules long loops before play starts: {loops_before:?}"
+    );
+    assert!(
+        hits_before.iter().any(|event| event.starts_with("rival@")),
+        "AutoPlay pre-schedules opponent one-shots: {hits_before:?}"
+    );
+    assert!(
+        hits_before
+            .iter()
+            .any(|event| event.starts_with("hit_just@")),
+        "AutoPlay pre-schedules local one-shots: {hits_before:?}"
+    );
+
+    session.pause();
+    {
+        let log = audio_log.lock().unwrap();
+        assert_eq!(log.released_all, 0);
+        assert_eq!(log.loops, loops_before);
+        assert_eq!(log.hits, hits_before);
+    }
+    session.resume(1_000_000_000);
+    {
+        let log = audio_log.lock().unwrap();
+        assert_eq!(log.released_all, 0);
+        assert_eq!(log.loops, loops_before);
+        assert_eq!(log.hits, hits_before);
+    }
+
+    session.stop();
+    let log = audio_log.lock().unwrap();
+    assert_eq!(log.released_all, 1);
+    assert!(log.loops.is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn pause_keeps_manual_rival_preschedule_for_resume() {
+    let dir = write_song_dir_with_chart(
+        "pause-keeps-manual-rival-schedule",
+        &chart_with_rival_offset(0, 600),
+    );
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+    let hits_before = audio_log.lock().unwrap().hits.clone();
+    assert!(
+        hits_before.iter().any(|event| event.starts_with("rival@")),
+        "manual play pre-schedules an independent opponent hit: {hits_before:?}"
+    );
+
+    session.pause();
+    session.resume(1_000_000_000);
+    let log = audio_log.lock().unwrap();
+    assert_eq!(log.released_all, 0);
+    assert_eq!(
+        log.hits, hits_before,
+        "resume retains the opponent schedule without duplicating it"
+    );
+    drop(log);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn pause_keeps_a_manual_hold_loop_for_resume() {
+    let dir = write_song_dir("pause-keeps-manual-hold-loop");
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0);
+
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(2)) * 1e9).round() as i64;
+    let (x, y) = session.target_point(2);
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: arrival_ns + 33_333_333,
+    });
+    session.advance(arrival_ns as u128 + 150_000_000);
+    assert!(
+        audio_log
+            .lock()
+            .unwrap()
+            .loops
+            .iter()
+            .any(|event| event == "keep2:long_loop"),
+        "the hold head opens its keyed loop"
+    );
+
+    session.pause();
+    {
+        let log = audio_log.lock().unwrap();
+        assert_eq!(log.released_all, 0);
+        assert!(log.loops.iter().any(|event| event == "keep2:long_loop"));
+        assert!(!log.loops.iter().any(|event| event == "keep2:release"));
+    }
+    session.resume(arrival_ns as u128 + 200_000_000);
+    session.advance(arrival_ns as u128 + 1_000_000_000);
+    assert!(
+        audio_log
+            .lock()
+            .unwrap()
+            .loops
+            .iter()
+            .any(|event| event == "keep2:release"),
+        "the hold tail still releases its loop after resume"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn ready_plays_before_the_chart_clock_and_resumes_at_the_same_tick() {
     let dir = write_song_dir("ready-motion");

@@ -732,7 +732,8 @@ impl Session {
     pub fn pause(&mut self) {
         if self.phase == Phase::Playing {
             self.audio.pause();
-            self.audio.release_all_sfx_loops();
+            // The mixer writes silence and freezes its output position while paused, so
+            // active and scheduled keyed loops resume on the same frame after resume.
             self.phase = Phase::Paused;
         }
     }

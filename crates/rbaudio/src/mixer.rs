@@ -633,6 +633,44 @@ mod tests {
     }
 
     #[test]
+    fn pause_preserves_loops_and_scheduled_events_for_resume() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 128]), 0.0);
+        mixer.play();
+        mixer.schedule_loop_at("active", pcm(1000, 1, vec![0.25; 4]), 1.0, 2);
+        mixer.schedule_loop_at("future", pcm(1000, 1, vec![0.125; 8]), 1.0, 10);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.5]), 1.0, 20);
+
+        let mut first = vec![0.0f32; 4];
+        mixer.render(&mut first);
+        assert!(first[..2].iter().all(|sample| *sample == 0.0));
+        assert!(first[2..]
+            .iter()
+            .all(|sample| (*sample - 0.25f32.tanh()).abs() < 1.0e-6));
+
+        mixer.pause();
+        let mut paused = vec![1.0f32; 8];
+        mixer.render(&mut paused);
+        assert!(paused.iter().all(|sample| *sample == 0.0));
+        assert_eq!(mixer.position_frames(), 4);
+
+        mixer.play();
+        let mut resumed = vec![0.0f32; 20];
+        mixer.render(&mut resumed);
+        assert!(resumed[..6]
+            .iter()
+            .all(|sample| (*sample - 0.25f32.tanh()).abs() < 1.0e-6));
+        assert!(resumed[6..16]
+            .iter()
+            .all(|sample| (*sample - 0.375f32.tanh()).abs() < 1.0e-6));
+        assert!((resumed[16] - 0.875f32.tanh()).abs() < 1.0e-6);
+        assert!(resumed[17..]
+            .iter()
+            .all(|sample| (*sample - 0.375f32.tanh()).abs() < 1.0e-6));
+        assert_eq!(mixer.position_frames(), 24);
+    }
+
+    #[test]
     fn song_starts_after_lead_and_position_advances() {
         let mixer = Mixer::new(1000, 1);
         mixer.set_song(pcm(1000, 1, vec![1.0; 10]), 0.1);
