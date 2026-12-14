@@ -60,8 +60,20 @@ struct AtlasBuild {
     plan: AtlasPlan,
 }
 
+struct AtlasUsage {
+    frames: BTreeMap<(usize, usize), Range<usize>>,
+    images: BTreeSet<usize>,
+    white: bool,
+}
+
+struct AtlasGeometry {
+    vertices: Vec<Vertex>,
+    draws: Vec<Draw>,
+    frames: BTreeMap<(usize, usize), Range<usize>>,
+}
+
 pub(super) struct AtlasLayer {
-    pub(super) bind_group: wgpu::BindGroup,
+    pub(super) bind_group: Arc<wgpu::BindGroup>,
     vertices: wgpu::Buffer,
     /// Remapped CPU vertices kept for frame-coherent batching.
     pub(super) source_vertices: Vec<Vertex>,
@@ -84,7 +96,7 @@ impl AnimationLayer {
     /// Visit every texture bind group this layer can draw with, for pipeline warm-up.
     pub(super) fn for_each_bind_group(&self, mut visit: impl FnMut(&wgpu::BindGroup)) {
         if let Some(atlas) = &self.atlas {
-            visit(&atlas.bind_group);
+            visit(atlas.bind_group.as_ref());
         }
         for texture in &self.textures {
             visit(texture);
@@ -196,14 +208,12 @@ fn atlas_uv(region: AtlasRegion, atlas: (u32, u32), uv: [f32; 2]) -> [f32; 2] {
     ]
 }
 
-fn build_atlas(
+fn analyze_atlas(
     vertices: &[Vertex],
     draws: &[Draw],
     frame_ranges: &[Range<usize>],
-    images: &[Arc<AnimationImage>],
-    max_dimension: u32,
-    max_pixels: u64,
-) -> Option<AtlasBuild> {
+    image_count: usize,
+) -> Option<AtlasUsage> {
     if draws.iter().any(|draw| draw.frame_slot.is_some()) {
         return None;
     }
@@ -220,7 +230,8 @@ fn build_atlas(
         return None;
     }
 
-    let mut used = BTreeSet::new();
+    let mut images = BTreeSet::new();
+    let mut white = false;
     for &(start, end) in frames.keys() {
         for draw in &draws[start..end] {
             if draw.vertices.start == draw.vertices.end {
@@ -241,46 +252,36 @@ fn build_atlas(
                 }
             }
             match draw.texture {
-                Some(index) if index < images.len() => {
-                    used.insert(AtlasKey::Image(index));
+                Some(index) if index < image_count => {
+                    images.insert(index);
                 }
                 Some(_) => return None,
-                None => {
-                    used.insert(AtlasKey::White);
-                }
+                None => white = true,
             }
         }
     }
-    if used.is_empty() {
+    if images.is_empty() && !white {
         return None;
     }
+    Some(AtlasUsage {
+        frames,
+        images,
+        white,
+    })
+}
 
-    let mut inputs = Vec::with_capacity(used.len());
-    for key in used {
-        match key {
-            AtlasKey::Image(index) => {
-                let image = &images[index];
-                inputs.push(AtlasInput {
-                    key,
-                    width: image.width,
-                    height: image.height,
-                    pixels: &image.pixels,
-                });
-            }
-            AtlasKey::White => inputs.push(AtlasInput {
-                key,
-                width: 1,
-                height: 1,
-                pixels: &WHITE_PIXEL,
-            }),
-        }
-    }
-    let plan = pack_atlas(&inputs, max_dimension, max_pixels)?;
+fn remap_atlas(
+    vertices: &[Vertex],
+    draws: &[Draw],
+    usage: &AtlasUsage,
+    plan: &AtlasPlan,
+    map_image: impl Fn(usize) -> Option<usize>,
+) -> Option<AtlasGeometry> {
     let mut remapped = vertices.to_vec();
     let mut atlas_draws: Vec<Draw> = Vec::new();
     let mut mapped_frames = BTreeMap::new();
     let mut remapped_draws = vec![false; draws.len()];
-    for &(start, end) in frames.keys() {
+    for &(start, end) in usage.frames.keys() {
         let first = atlas_draws.len();
         let mut blend = Blend::Normal;
         for (offset, draw) in draws[start..end].iter().enumerate() {
@@ -291,7 +292,7 @@ fn build_atlas(
                 continue;
             }
             let key = match draw.texture {
-                Some(texture) => AtlasKey::Image(texture),
+                Some(texture) => AtlasKey::Image(map_image(texture)?),
                 None => AtlasKey::White,
             };
             let region = *plan.regions.get(&key)?;
@@ -321,12 +322,145 @@ fn build_atlas(
         }
         mapped_frames.insert((start, end), first..atlas_draws.len());
     }
-    Some(AtlasBuild {
+    Some(AtlasGeometry {
         vertices: remapped,
         draws: atlas_draws,
         frames: mapped_frames,
+    })
+}
+
+fn build_atlas(
+    vertices: &[Vertex],
+    draws: &[Draw],
+    frame_ranges: &[Range<usize>],
+    images: &[Arc<AnimationImage>],
+    max_dimension: u32,
+    max_pixels: u64,
+) -> Option<AtlasBuild> {
+    let usage = analyze_atlas(vertices, draws, frame_ranges, images.len())?;
+    let mut inputs = Vec::with_capacity(usage.images.len() + usize::from(usage.white));
+    for &index in &usage.images {
+        let image = &images[index];
+        inputs.push(AtlasInput {
+            key: AtlasKey::Image(index),
+            width: image.width,
+            height: image.height,
+            pixels: &image.pixels,
+        });
+    }
+    if usage.white {
+        inputs.push(AtlasInput {
+            key: AtlasKey::White,
+            width: 1,
+            height: 1,
+            pixels: &WHITE_PIXEL,
+        });
+    }
+    let plan = pack_atlas(&inputs, max_dimension, max_pixels)?;
+    let geometry = remap_atlas(vertices, draws, &usage, &plan, Some)?;
+    Some(AtlasBuild {
+        vertices: geometry.vertices,
+        draws: geometry.draws,
+        frames: geometry.frames,
         plan,
     })
+}
+
+struct SharedClip<'a> {
+    role: Role,
+    vertices: &'a [Vertex],
+    draws: &'a [Draw],
+    ranges: Vec<Range<usize>>,
+    images: &'a [Arc<AnimationImage>],
+}
+
+fn build_shared_atlas(
+    clips: &[SharedClip<'_>],
+    max_dimension: u32,
+    max_pixels: u64,
+) -> Option<(AtlasPlan, Vec<(Role, AtlasGeometry)>)> {
+    let mut image_map: HashMap<*const AnimationImage, usize> = HashMap::new();
+    let mut inputs = Vec::new();
+    let mut usages = Vec::with_capacity(clips.len());
+    let mut white = false;
+    for clip in clips {
+        let usage = analyze_atlas(clip.vertices, clip.draws, &clip.ranges, clip.images.len())?;
+        for &index in &usage.images {
+            let ptr = Arc::as_ptr(&clip.images[index]);
+            if let Entry::Vacant(entry) = image_map.entry(ptr) {
+                let slot = inputs.len();
+                entry.insert(slot);
+                let image = &clip.images[index];
+                inputs.push(AtlasInput {
+                    key: AtlasKey::Image(slot),
+                    width: image.width,
+                    height: image.height,
+                    pixels: &image.pixels,
+                });
+            }
+        }
+        white |= usage.white;
+        usages.push(usage);
+    }
+    if usages.is_empty() {
+        return None;
+    }
+    if white {
+        inputs.push(AtlasInput {
+            key: AtlasKey::White,
+            width: 1,
+            height: 1,
+            pixels: &WHITE_PIXEL,
+        });
+    }
+    let plan = pack_atlas(&inputs, max_dimension, max_pixels)?;
+    let mut geometry = Vec::with_capacity(usages.len());
+    for (clip, usage) in clips.iter().zip(usages.iter()) {
+        let built = remap_atlas(clip.vertices, clip.draws, usage, &plan, |index| {
+            image_map.get(&Arc::as_ptr(&clip.images[index])).copied()
+        })?;
+        geometry.push((clip.role, built));
+    }
+    Some((plan, geometry))
+}
+
+fn upload_atlas_texture(
+    renderer: &super::Renderer,
+    plan: &AtlasPlan,
+    sampler: &wgpu::Sampler,
+    label: &str,
+) -> Arc<wgpu::BindGroup> {
+    let texture = renderer.device.create_texture_with_data(
+        &renderer.queue,
+        &wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: plan.width,
+                height: plan.height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: if renderer.surface_srgb {
+                wgpu::TextureFormat::Rgba8UnormSrgb
+            } else {
+                wgpu::TextureFormat::Rgba8Unorm
+            },
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        },
+        wgpu::util::TextureDataOrder::LayerMajor,
+        &plan.pixels,
+    );
+    Arc::new(super::create_bind_group(
+        &renderer.device,
+        &renderer.bind_group_layout,
+        &renderer.globals,
+        sampler,
+        &texture.create_view(&Default::default()),
+        &renderer.lettering,
+    ))
 }
 
 // The importers share each decoded image across clips in the same archive.
@@ -359,6 +493,8 @@ pub(super) fn upload_layers(
     );
     let mut images = HashMap::new();
     let mut bindings = HashMap::new();
+    let mut groups: BTreeMap<(Option<&'static str>, bool), Vec<Role>> = BTreeMap::new();
+    let mut fallback = Vec::new();
     for (&role, asset) in assets {
         if !include(role) {
             continue;
@@ -367,6 +503,100 @@ pub(super) fn upload_layers(
         if animation.frame_count() == 0 || animation.textures.len() != asset.images.len() {
             return Err("invalid animation texture or frame count".into());
         }
+        let archive = crate::animation::BINDINGS
+            .iter()
+            .find(|(bound, _, _)| *bound == role)
+            .map(|(_, archive, _)| *archive);
+        if animation.frame_textures.is_empty() && archive.is_some() {
+            groups
+                .entry((archive, role.linear_filter()))
+                .or_default()
+                .push(role);
+        } else {
+            fallback.push(role);
+        }
+    }
+
+    for ((_, linear), roles) in groups {
+        let sampler = if linear { &renderer.sampler } else { &nearest };
+        let clips: Vec<SharedClip<'_>> = roles
+            .iter()
+            .map(|&role| {
+                let asset = &assets[&role];
+                SharedClip {
+                    role,
+                    vertices: &asset.animation.vertices,
+                    draws: &asset.animation.draws,
+                    ranges: asset.animation.frames.frame_ranges().cloned().collect(),
+                    images: &asset.images,
+                }
+            })
+            .collect();
+        let Some((plan, geometry)) = build_shared_atlas(
+            &clips,
+            device.limits().max_texture_dimension_2d,
+            ATLAS_PIXEL_BUDGET,
+        ) else {
+            fallback.extend(roles);
+            continue;
+        };
+        let bind_group = upload_atlas_texture(renderer, &plan, sampler, "AFP archive atlas");
+        log::info!(
+            "AFP archive atlas: {}x{} px ({:.1} MiB), {} regions, shared by {} roles",
+            plan.width,
+            plan.height,
+            f64::from(plan.width) * f64::from(plan.height) * 4.0 / (1024.0 * 1024.0),
+            plan.regions.len(),
+            geometry.len(),
+        );
+        for (role, geometry) in geometry {
+            let asset = &assets[&role];
+            let animation = &asset.animation;
+            let contents = bytemuck::cast_slice(&geometry.vertices);
+            let atlas_vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("AFP atlas frames"),
+                contents: if contents.is_empty() {
+                    &[0; 4]
+                } else {
+                    contents
+                },
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            let contents = bytemuck::cast_slice(&animation.vertices);
+            let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("AFP frames"),
+                contents: if contents.is_empty() {
+                    &[0; 4]
+                } else {
+                    contents
+                },
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+            layers.insert(
+                role as u32,
+                AnimationLayer {
+                    frame_textures: animation.frame_textures.clone(),
+                    origin: animation.origin,
+                    textures: vec![white.clone()],
+                    vertices,
+                    draws: animation.draws.clone(),
+                    frames: animation.frames.clone(),
+                    size: animation.size,
+                    atlas: Some(AtlasLayer {
+                        bind_group: Arc::clone(&bind_group),
+                        vertices: atlas_vertices,
+                        source_vertices: geometry.vertices,
+                        draws: geometry.draws,
+                        frame_ranges: geometry.frames,
+                    }),
+                },
+            );
+        }
+    }
+
+    for role in fallback {
+        let asset = &assets[&role];
+        let animation = &asset.animation;
         let linear = role.linear_filter();
         let sampler = if linear { &renderer.sampler } else { &nearest };
         let atlas = upload_atlas(renderer, role, animation, &asset.images, sampler);
@@ -532,37 +762,7 @@ fn upload_atlas(
             return None;
         }
     };
-    let texture = renderer.device.create_texture_with_data(
-        &renderer.queue,
-        &wgpu::TextureDescriptor {
-            label: Some("AFP atlas"),
-            size: wgpu::Extent3d {
-                width: build.plan.width,
-                height: build.plan.height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: if renderer.surface_srgb {
-                wgpu::TextureFormat::Rgba8UnormSrgb
-            } else {
-                wgpu::TextureFormat::Rgba8Unorm
-            },
-            usage: wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        },
-        wgpu::util::TextureDataOrder::LayerMajor,
-        &build.plan.pixels,
-    );
-    let bind_group = super::create_bind_group(
-        &renderer.device,
-        &renderer.bind_group_layout,
-        &renderer.globals,
-        sampler,
-        &texture.create_view(&Default::default()),
-        &renderer.lettering,
-    );
+    let bind_group = upload_atlas_texture(renderer, &build.plan, sampler, "AFP atlas");
     let contents = bytemuck::cast_slice(&build.vertices);
     let vertices = renderer
         .device
@@ -643,7 +843,7 @@ impl AnimationLayer {
                 let draws = &atlas.draws[range.clone()];
                 if !draws.is_empty() {
                     pass.set_vertex_buffer(0, atlas.vertices.slice(..));
-                    pass.set_bind_group(0, &atlas.bind_group, &[]);
+                    pass.set_bind_group(0, atlas.bind_group.as_ref(), &[]);
                     let mut pipeline = None;
                     for draw in draws {
                         let mode = draw.blend as usize;
@@ -796,6 +996,68 @@ mod tests {
         images: &[Arc<AnimationImage>],
     ) -> Option<AtlasBuild> {
         build_atlas(vertices, draws, frames, images, 4096, ATLAS_PIXEL_BUDGET)
+    }
+
+    #[test]
+    #[allow(clippy::single_range_in_vec_init)]
+    fn shared_atlas_packs_identical_images_once_across_roles() {
+        let shared = image(2, 2, 1);
+        let first_local = image(1, 1, 40);
+        let second_local = image(3, 1, 80);
+        let vertices = (0..6).map(|_| vertex([0.5, 0.5])).collect::<Vec<_>>();
+        let draws_a = [
+            draw(0, 3, Some(0), Blend::Add),
+            draw(3, 6, Some(1), Blend::Normal),
+        ];
+        let draws_b = [
+            draw(0, 3, Some(0), Blend::Add),
+            draw(3, 6, Some(1), Blend::Normal),
+        ];
+        let images_a = [Arc::clone(&shared), first_local];
+        let images_b = [shared, second_local];
+        let ranges = [0..2].to_vec();
+        let clips = [
+            SharedClip {
+                role: Role::Hit,
+                vertices: &vertices,
+                draws: &draws_a,
+                ranges: ranges.clone(),
+                images: &images_a,
+            },
+            SharedClip {
+                role: Role::SlideHit,
+                vertices: &vertices,
+                draws: &draws_b,
+                ranges: ranges.clone(),
+                images: &images_b,
+            },
+        ];
+        let (plan, geometry) =
+            build_shared_atlas(&clips, 4096, ATLAS_PIXEL_BUDGET).expect("both clips fit");
+        assert_eq!(
+            plan.regions.len(),
+            3,
+            "the shared image is packed once: {:?}",
+            plan.regions.keys().collect::<Vec<_>>()
+        );
+        assert_eq!(geometry.len(), 2);
+        assert_eq!(geometry[0].0, Role::Hit);
+        assert_eq!(geometry[1].0, Role::SlideHit);
+        assert_eq!(
+            geometry[0].1.vertices[0].uv, geometry[1].1.vertices[0].uv,
+            "both roles sample the shared image from one region"
+        );
+        assert_ne!(
+            geometry[0].1.vertices[3].uv, geometry[1].1.vertices[3].uv,
+            "the role-local images keep separate regions"
+        );
+        assert!(geometry
+            .iter()
+            .all(|(_, built)| built.frames[&(0, 2)] == (0..2)));
+        assert!(
+            build_shared_atlas(&clips, 4096, 1).is_none(),
+            "a group over the pixel budget falls back"
+        );
     }
 
     #[test]

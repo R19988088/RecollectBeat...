@@ -576,7 +576,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 Ok(Command::SetSurface(Some(window))) => {
                     // The field's animation atlases can take more than 130 MiB of GPU memory.
                     // Release the previous presenter's device before uploading the replacement.
-                    presenter = None;
+                    drop(presenter.take());
                     presenter = match Presenter::new(window) {
                         Ok(mut current) => {
                             install_skin(&mut current);
@@ -618,7 +618,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     ..
                 }) => {
                     if let Some(window) = window {
-                        card = None;
+                        drop(card.take());
                         let assets = ANIMATIONS.lock().ok().and_then(|guard| guard.clone());
                         match Presenter::new(window).and_then(|mut p| {
                             p.renderer.enable_transparent_surface()?;

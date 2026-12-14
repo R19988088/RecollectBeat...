@@ -1590,7 +1590,7 @@ impl Renderer {
                             batch_blend = Some(*blend);
                         }
                         if batch_role != Some(*role) {
-                            pass.set_bind_group(0, &atlas.bind_group, &[]);
+                            pass.set_bind_group(0, atlas.bind_group.as_ref(), &[]);
                             batch_role = Some(*role);
                         }
                         if !batch_buffers {
