@@ -26,6 +26,6 @@ lto = true
 # The browser build ships a single multi-megabyte module, so it optimises for size.
 [profile.wasm-release]
 inherits = "release"
-opt-level = "s"
+opt-level = 3
 codegen-units = 1
 panic = "abort"
