@@ -200,18 +200,20 @@ export class ViewerBridge {
     if (!this.raw.step) {
       this.raw.advance(time);
       const total = this.events(0xffffffff).total;
-      onStep?.(total);
+      if (onStep) onStep(total);
       return total;
     }
     const total = this.raw.step(time);
-    onStep?.(total);
+    if (onStep) onStep(total);
     return total;
   }
 
   advance(time, onStep) {
     if (!this.raw.step) return this.step(time, onStep);
     try {
-      return this.step(time, onStep);
+      const total = this.raw.step(time);
+      if (onStep) onStep(total);
+      return total;
     } finally {
       this.raw.draw_pending();
     }

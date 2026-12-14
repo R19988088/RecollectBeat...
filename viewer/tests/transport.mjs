@@ -16,6 +16,13 @@ function clocks() {
   );
   const songEnd = advanceClock({ time: 10, lastNow: 100, now: 10100, speed: 1, audioTime: 10.5 });
   assert.equal(advanceClock({ ...songEnd, now: 10116, speed: 1 }).time, 10.516);
+  const scratch = { time: 0, lastNow: 0 };
+  const first = advanceClock({ time: 1, lastNow: 1000, now: 1016, speed: 1 }, scratch);
+  assert.equal(first, scratch);
+  assert.deepEqual(first, { time: 1.016, lastNow: 1016 });
+  const second = advanceClock({ time: 1.016, lastNow: 1016, now: 1032, speed: 2 }, scratch);
+  assert.equal(second, scratch);
+  assert.deepEqual(second, { time: 1.048, lastNow: 1032 });
 }
 
 function boundaries() {
@@ -35,6 +42,13 @@ function boundaries() {
     resolveBoundary({ time: 1.5, first: 0, end: 5, loop: { a: null, b: null } }),
     { time: 1.5, action: 'continue' },
   );
+  const scratch = { time: 0, action: '' };
+  const stop = resolveBoundary({ time: 6, first: 0, end: 5, loop: {} }, scratch);
+  assert.equal(stop, scratch);
+  assert.deepEqual(stop, { time: 5, action: 'stop' });
+  const loop = resolveBoundary({ time: 3, first: 0, end: 5, loop: { a: 1, b: 2 } }, scratch);
+  assert.equal(loop, scratch);
+  assert.deepEqual(loop, { time: 1, action: 'loop' });
 }
 
 clocks();

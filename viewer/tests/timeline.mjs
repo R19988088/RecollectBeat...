@@ -163,9 +163,135 @@ function pixelRatioChangeInvalidates() {
   assert.equal(clips.length, 2, 'pixel-ratio change must repaint even at the same backing size');
 }
 
+function cachedLayers() {
+  function layerContext(sink) {
+    return {
+      fillStyle: '',
+      fillRect(left, top, width, height) {
+        sink.push({ style: this.fillStyle, left, top, width, height });
+      },
+    };
+  }
+
+  let created = 0;
+  const createdLayers = [];
+  const createLayer = (width, height) => {
+    created += 1;
+    const sink = [];
+    const canvas = {
+      width,
+      height,
+      sink,
+      getContext() {
+        return layerContext(sink);
+      },
+    };
+    createdLayers.push(canvas);
+    return canvas;
+  };
+
+  const clips = [];
+  const blits = [];
+  let layerClip = null;
+  const ctx = {
+    fillStyle: '',
+    font: '',
+    save() {},
+    restore() {},
+    beginPath() {},
+    clip() {},
+    fillRect() {},
+    fillText() {},
+    moveTo() {},
+    lineTo() {},
+    closePath() {},
+    fill() {},
+    rect(left, top, width) {
+      clips.push([left, left + width]);
+      layerClip = [left, left + width];
+    },
+    drawImage(
+      image,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      destinationX,
+      destinationY,
+      destinationWidth,
+      destinationHeight,
+    ) {
+      blits.push({
+        image,
+        clip: layerClip,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        destinationX,
+        destinationY,
+        destinationWidth,
+        destinationHeight,
+      });
+    },
+  };
+  const canvas = { width: 1000, height: 60, getContext: () => ctx };
+  const snapshot = {
+    first: 0,
+    end: 10,
+    time: 5,
+    ab: { a: 1, b: 8 },
+    density: { counts: Array(100).fill(1), max: 1 },
+  };
+  const view = new TimelineView({
+    canvas,
+    getSnapshot: () => snapshot,
+    windowRef: { devicePixelRatio: 2 },
+    createLayer,
+  });
+
+  view.draw();
+  assert.equal(created, 2, 'first paint builds dark and gold density layers');
+  assert.deepEqual(createdLayers[0].sink.slice(0, 2).map(entry => entry.style), [
+    '#14100a',
+    'rgba(240, 200, 90, 0.12)',
+  ]);
+  assert.equal(createdLayers[0].sink[2].style, '#4a3a1c');
+  assert.deepEqual(createdLayers[1].sink.slice(0, 2).map(entry => entry.style), [
+    '#14100a',
+    'rgba(240, 200, 90, 0.12)',
+  ]);
+  assert.equal(createdLayers[1].sink[2].style, '#f0c55e');
+  assert.equal(blits.length, 2, 'first paint blits the dark layer then the gold prefix');
+  assert.equal(blits[0].image, createdLayers[0]);
+  assert.equal(blits[1].image, createdLayers[1]);
+  assert.deepEqual(
+    blits.slice(0, 2).map(entry => [entry.destinationX, entry.destinationWidth]),
+    [[0, 1000], [0, 500]],
+    'first paint blits the whole dark layer and only the played gold prefix',
+  );
+
+  snapshot.time = 5.2;
+  view.draw();
+  assert.equal(created, 2, 'playhead movement reuses cached layers');
+  assert.ok(clips.at(-1)[1] - clips.at(-1)[0] < 80, 'cached repaint stays clipped to the playhead');
+  assert.equal(blits.length, 4);
+
+  snapshot.hoverTime = 2;
+  view.draw();
+  assert.equal(created, 2, 'hover repaint reuses cached layers');
+  assert.deepEqual(clips.at(-1), [0, 1000]);
+
+  snapshot.ab.a = 2;
+  view.draw();
+  assert.equal(created, 4, 'A-B marker changes rebuild layers with the shaded loop region');
+  assert.deepEqual(clips.at(-1), [0, 1000]);
+}
+
 redrawBounds();
 redrawThreshold();
 pixelRatioChangeInvalidates();
+cachedLayers();
 density();
 mapping();
 frames();

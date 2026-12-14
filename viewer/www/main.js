@@ -87,6 +87,22 @@ const state = {
 const HUD_INTERVAL_MS = 100;
 const DIAGNOSTICS_INTERVAL_MS = 1000;
 
+// Reused by the render loop so per-frame clock, boundary and timeline reads do not allocate.
+const clockFields = { time: 0, lastNow: 0, now: 0, speed: 1, audioTime: null };
+const clockResult = { time: 0, lastNow: 0 };
+const boundaryFields = { time: 0, first: 0, end: 0, loop: null };
+const boundaryResult = { time: 0, action: 'continue' };
+const timelineSnapshot = {
+  loaded: false,
+  density: null,
+  first: 0,
+  end: 1,
+  time: 0,
+  ab: state.ab,
+  hoverTime: null,
+  timelineDragging: false,
+};
+
 const playbackView = new PlaybackView({
   diffNames: DIFF_NAMES,
   elements: {
@@ -260,20 +276,24 @@ const detailView = new DetailView({
   },
   onDecide: decidePlay,
 });
+
+function readTimelineSnapshot() {
+  timelineSnapshot.loaded = Boolean(state.loaded);
+  timelineSnapshot.density = state.density;
+  timelineSnapshot.first = state.first;
+  timelineSnapshot.end = state.end;
+  timelineSnapshot.time = state.time;
+  timelineSnapshot.ab = state.ab;
+  timelineSnapshot.hoverTime = state.hoverTime;
+  timelineSnapshot.timelineDragging = playbackControlsView.isDragging();
+  return timelineSnapshot;
+}
+
 const timelineView = new TimelineView({
   canvas: $('timeline'),
   wrap: $('timelineWrap'),
   tip: $('timelineTip'),
-  getSnapshot: () => ({
-    loaded: Boolean(state.loaded),
-    density: state.density,
-    first: state.first,
-    end: state.end,
-    time: state.time,
-    ab: state.ab,
-    hoverTime: state.hoverTime,
-    timelineDragging: playbackControlsView?.isDragging() ?? false,
-  }),
+  getSnapshot: readTimelineSnapshot,
   setHoverTime: (time) => {
     state.hoverTime = time;
   },
@@ -600,12 +620,11 @@ function stepFrame(now) {
     state.time = clock.time;
     state.lastNow = clock.lastNow;
 
-    const boundary = resolveBoundary({
-      time: state.time,
-      first: state.first,
-      end: state.end,
-      loop: state.ab,
-    });
+    boundaryFields.time = state.time;
+    boundaryFields.first = state.first;
+    boundaryFields.end = state.end;
+    boundaryFields.loop = state.ab;
+    const boundary = resolveBoundary(boundaryFields, boundaryResult);
     state.time = boundary.time;
     if (boundary.action === 'loop') {
       seekTo(state.ab.a, true);
@@ -662,16 +681,19 @@ function stepFrame(now) {
 }
 
 function sampleClock(now) {
-  const audioTime = audio.isPlaying()
+  clockFields.time = state.time;
+  clockFields.lastNow = state.lastNow;
+  clockFields.now = now;
+  clockFields.speed = state.speed;
+  clockFields.audioTime = audio.isPlaying()
     ? audio.clockTime(state.time, state.speed) : null;
-  return advanceClock({ time: state.time, lastNow: state.lastNow, now, speed: state.speed, audioTime });
+  return advanceClock(clockFields, clockResult);
 }
 
 function startClock() {
   if (!state.loaded) return;
   if (state.time >= state.end - 1e-6) seekTo(state.first, true);
   state.playing = true;
-  state.lastNow = performance.now();
   audio.ensureContext();
   audio.ensureSfxLoaded(state.useSfx, audio.sfxSetName(), catalog.sfxManifest?.sets?.[audio.sfxSetName()]);
   ensureSfxSchedule();
@@ -679,6 +701,8 @@ function startClock() {
     audio.startAt(state.time, state.speed);
   }
   audio.resetSfxSchedule(state.time, true, state.speed);
+  // Context creation and schedule setup may block; start the fallback clock after they finish.
+  state.lastNow = performance.now();
   updateTransport();
 }
 

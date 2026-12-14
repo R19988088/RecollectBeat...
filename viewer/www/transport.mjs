@@ -8,18 +8,37 @@ const MAX_WALL_CLOCK_STEP = 0.25;
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
-export function advanceClock({ time, lastNow, now, speed, audioTime = null }) {
-  if (audioTime != null) return { time: audioTime, lastNow: now };
+/// Advance the fallback wall clock. The optional `out` object lets the render loop reuse its
+/// result storage instead of allocating on every frame.
+export function advanceClock({ time, lastNow, now, speed, audioTime = null }, out = {}) {
+  out.lastNow = now;
+  if (audioTime != null) {
+    out.time = audioTime;
+    return out;
+  }
   const previous = lastNow || now;
   const elapsed = clamp((now - previous) / 1000, 0, MAX_WALL_CLOCK_STEP);
-  return { time: time + elapsed * speed, lastNow: now };
+  out.time = time + elapsed * speed;
+  return out;
 }
 
-export function resolveBoundary({ time, first, end, loop }) {
+export function resolveBoundary({ time, first, end, loop }, out = {}) {
   if (loop?.a != null && loop?.b != null && time >= loop.b) {
-    return { time: loop.a, action: 'loop' };
+    out.time = loop.a;
+    out.action = 'loop';
+    return out;
   }
-  if (time >= end) return { time: end, action: 'stop' };
-  if (time < first) return { time: first, action: 'clamp' };
-  return { time, action: 'continue' };
+  if (time >= end) {
+    out.time = end;
+    out.action = 'stop';
+    return out;
+  }
+  if (time < first) {
+    out.time = first;
+    out.action = 'clamp';
+    return out;
+  }
+  out.time = time;
+  out.action = 'continue';
+  return out;
 }

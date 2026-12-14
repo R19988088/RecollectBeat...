@@ -11,6 +11,40 @@ const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 // last painted position lets successive sub-threshold steps accumulate.
 const PLAYHEAD_REDRAW_PX = 0.5;
 
+function createBrowserLayer(width, height) {
+  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+function paintDensityLayer(ctx, geometry, color) {
+  const { width, height, dpr, counts, bins, max, first, end, a, b } = geometry;
+  ctx.fillStyle = '#14100a';
+  ctx.fillRect(0, 0, width, height);
+  if (a != null && b != null && b > a) {
+    const x1 = xAtTime(a, width, first, end);
+    const x2 = xAtTime(b, width, first, end);
+    ctx.fillStyle = 'rgba(240, 200, 90, 0.12)';
+    ctx.fillRect(x1, 0, x2 - x1, height);
+  }
+  ctx.fillStyle = color;
+  const logMax = Math.log1p(Math.max(1, max));
+  const baseline = height - 7 * dpr;
+  const usable = Math.max(4 * dpr, baseline - 3 * dpr);
+  const barWidth = width / bins;
+  const gap = Math.min(dpr, barWidth * 0.35);
+  for (let i = 0; i < bins; i += 1) {
+    const count = counts[i];
+    if (!count) continue;
+    const norm = Math.log1p(count) / logMax;
+    const barHeight = 2 * dpr + norm * usable;
+    ctx.fillRect(i * barWidth, baseline - barHeight, Math.max(1, barWidth - gap), barHeight);
+  }
+}
+
 export class TimelineView {
   constructor({
     canvas,
@@ -21,6 +55,7 @@ export class TimelineView {
     formatClock,
     onResize,
     windowRef = globalThis.window,
+    createLayer = createBrowserLayer,
   }) {
     this.canvas = canvas;
     this.wrap = wrap;
@@ -30,8 +65,12 @@ export class TimelineView {
     this.formatClock = formatClock;
     this.onResize = onResize;
     this.window = windowRef;
+    this.createLayer = createLayer;
     this.dpr = null;
     this.previous = null;
+    this.context = null;
+    this.layers = null;
+    this.layersUnavailable = false;
     this.forceDraw = false;
   }
 
@@ -52,6 +91,8 @@ export class TimelineView {
     }
     this.dpr = dpr;
     this.previous = null;
+    this.layers = null;
+    this.layersUnavailable = false;
     this.forceDraw = false;
     this.onResize?.();
   }
@@ -89,7 +130,7 @@ export class TimelineView {
 
   draw() {
     const snapshot = this.getSnapshot();
-    const ctx = this.canvas.getContext('2d');
+    const ctx = this.context ?? (this.context = this.canvas.getContext('2d'));
     if (!ctx) return;
     const width = this.canvas.width;
     const height = this.canvas.height;
@@ -101,6 +142,8 @@ export class TimelineView {
       }
       this.forceDraw = false;
       this.previous = { empty: true, width, height, dpr };
+      this.layers = null;
+      this.layersUnavailable = false;
       ctx.fillStyle = '#14100a';
       ctx.fillRect(0, 0, width, height);
       ctx.strokeStyle = '#3a2c14';
@@ -122,14 +165,17 @@ export class TimelineView {
     const gap = Math.min(dpr, barWidth * 0.35);
     const playhead = xAtTime(snapshot.time, width, snapshot.first, snapshot.end);
     const hover = snapshot.timelineDragging ? null : snapshot.hoverTime;
-    const { first, end, density, ab: { a, b } } = snapshot;
+    const { first, end, density } = snapshot;
+    const { a, b } = snapshot.ab ?? {};
     const prev = this.previous;
     let left = 0;
     let right = width;
+    const sameStatic = prev && prev.density === density && prev.bins === bins &&
+      prev.max === max && prev.first === first && prev.end === end &&
+      prev.width === width && prev.height === height && prev.dpr === dpr;
+    const reuseLayers = sameStatic && prev.a === a && prev.b === b;
     // A changed density, viewport, hover marker or loop marker repaints in full.
-    if (prev && prev.density === density && prev.bins === bins && prev.max === max &&
-        prev.first === first && prev.end === end &&
-        prev.width === width && prev.height === height && prev.dpr === dpr &&
+    if (sameStatic &&
         prev.hover === hover && prev.a === a && prev.b === b) {
       if (!this.forceDraw && Math.abs(prev.playhead - playhead) < PLAYHEAD_REDRAW_PX) return;
       const margin = Math.ceil(Math.max(4 * dpr, barWidth)) + 1;
@@ -142,58 +188,101 @@ export class TimelineView {
     ctx.beginPath();
     ctx.rect(left, 0, right - left, height);
     ctx.clip();
-    ctx.fillStyle = '#14100a';
-    ctx.fillRect(left, 0, right - left, height);
+    try {
+      let layers = this.layers;
+      if (!reuseLayers || (!layers && !this.layersUnavailable)) {
+        layers = this.buildLayers(density, counts, bins, max, first, end, width, height, dpr, a, b);
+        this.layers = layers;
+        this.layersUnavailable = layers === null;
+      }
+      if (layers) {
+        ctx.drawImage(layers.dark, left, 0, right - left, height, left, 0, right - left, height);
+        const span = end - first;
+        const splitBin = span > 0
+          ? Math.floor(((snapshot.time - first) / span) * bins - 0.5 + 1e-9) + 1
+          : (snapshot.time >= first ? bins : 0);
+        const goldEnd = Math.min(right, Math.max(left, Math.floor(splitBin * barWidth)));
+        const goldWidth = goldEnd - left;
+        if (goldWidth > 0) {
+          ctx.drawImage(layers.gold, left, 0, goldWidth, height, left, 0, goldWidth, height);
+        }
+      } else {
+        ctx.fillStyle = '#14100a';
+        ctx.fillRect(left, 0, right - left, height);
+        if (a != null && b != null && b > a) {
+          const x1 = xAtTime(a, width, first, end);
+          const x2 = xAtTime(b, width, first, end);
+          ctx.fillStyle = 'rgba(240, 200, 90, 0.12)';
+          ctx.fillRect(x1, 0, x2 - x1, height);
+        }
+        const startBin = Math.max(0, Math.floor((left - 1) / barWidth) - 1);
+        const endBin = Math.min(bins, Math.ceil(right / barWidth));
+        for (let i = startBin; i < endBin; i += 1) {
+          const count = counts[i];
+          if (!count) continue;
+          const time = first + ((i + 0.5) / bins) * (end - first);
+          const norm = Math.log1p(count) / logMax;
+          const barHeight = 2 * dpr + norm * usable;
+          const x = i * barWidth;
+          ctx.fillStyle = time <= snapshot.time ? '#f0c55e' : '#4a3a1c';
+          ctx.fillRect(x, baseline - barHeight, Math.max(1, barWidth - gap), barHeight);
+        }
+      }
 
-    if (snapshot.ab.a != null && snapshot.ab.b != null && snapshot.ab.b > snapshot.ab.a) {
-      const x1 = xAtTime(snapshot.ab.a, width, snapshot.first, snapshot.end);
-      const x2 = xAtTime(snapshot.ab.b, width, snapshot.first, snapshot.end);
-      ctx.fillStyle = 'rgba(240, 200, 90, 0.12)';
-      ctx.fillRect(x1, 0, x2 - x1, height);
-    }
+      if (a != null) {
+        const x = xAtTime(a, width, first, end);
+        ctx.fillStyle = '#8cd060';
+        ctx.fillRect(x, 0, 2 * dpr, height);
+        ctx.font = `${10 * dpr}px monospace`;
+        ctx.fillText('A', Math.min(width - 10 * dpr, x + 4 * dpr), 11 * dpr);
+      }
+      if (b != null) {
+        const x = xAtTime(b, width, first, end);
+        ctx.fillStyle = '#ff7a6b';
+        ctx.fillRect(x, 0, 2 * dpr, height);
+        ctx.font = `${10 * dpr}px monospace`;
+        ctx.fillText('B', Math.max(0, x - 12 * dpr), 11 * dpr);
+      }
 
-    const startBin = Math.max(0, Math.floor((left - 1) / barWidth) - 1);
-    const endBin = Math.min(bins, Math.ceil(right / barWidth));
-    for (let i = startBin; i < endBin; i += 1) {
-      const count = counts[i];
-      if (!count) continue;
-      const time = snapshot.first + ((i + 0.5) / bins) * (snapshot.end - snapshot.first);
-      const norm = Math.log1p(count) / logMax;
-      const barHeight = 2 * dpr + norm * usable;
-      const x = i * barWidth;
-      ctx.fillStyle = time <= snapshot.time ? '#f0c55e' : '#4a3a1c';
-      ctx.fillRect(x, baseline - barHeight, Math.max(1, barWidth - gap), barHeight);
-    }
+      if (hover != null) {
+        const x = xAtTime(hover, width, first, end);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x, 0, Math.max(1, dpr), height);
+      }
 
-    if (snapshot.ab.a != null) {
-      const x = xAtTime(snapshot.ab.a, width, snapshot.first, snapshot.end);
-      ctx.fillStyle = '#8cd060';
-      ctx.fillRect(x, 0, 2 * dpr, height);
-      ctx.font = `${10 * dpr}px monospace`;
-      ctx.fillText('A', Math.min(width - 10 * dpr, x + 4 * dpr), 11 * dpr);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.fillRect(playhead - Math.max(1, dpr), 0, Math.max(2, 2 * dpr), height);
+      ctx.beginPath();
+      ctx.moveTo(playhead - 4 * dpr, 0);
+      ctx.lineTo(playhead + 4 * dpr, 0);
+      ctx.lineTo(playhead, 5 * dpr);
+      ctx.closePath();
+      ctx.fill();
+    } finally {
+      ctx.restore();
     }
-    if (snapshot.ab.b != null) {
-      const x = xAtTime(snapshot.ab.b, width, snapshot.first, snapshot.end);
-      ctx.fillStyle = '#ff7a6b';
-      ctx.fillRect(x, 0, 2 * dpr, height);
-      ctx.font = `${10 * dpr}px monospace`;
-      ctx.fillText('B', Math.max(0, x - 12 * dpr), 11 * dpr);
-    }
+  }
 
-    if (snapshot.hoverTime != null && !snapshot.timelineDragging) {
-      const x = xAtTime(snapshot.hoverTime, width, snapshot.first, snapshot.end);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x, 0, Math.max(1, dpr), height);
+  buildLayers(density, counts, bins, max, first, end, width, height, dpr, a, b) {
+    if (!this.createLayer) return null;
+    try {
+      const dark = this.createLayer(width, height);
+      const gold = this.createLayer(width, height);
+      if (!dark || !gold) return null;
+      if (dark.width !== width) dark.width = width;
+      if (dark.height !== height) dark.height = height;
+      if (gold.width !== width) gold.width = width;
+      if (gold.height !== height) gold.height = height;
+      const darkContext = dark.getContext('2d');
+      const goldContext = gold.getContext('2d');
+      if (!darkContext || !goldContext) return null;
+      const geometry = { width, height, dpr, counts, bins, max, first, end, a, b };
+      // Both layers are opaque, so blitting the gold prefix replaces the dark pixels entirely.
+      paintDensityLayer(darkContext, geometry, '#4a3a1c');
+      paintDensityLayer(goldContext, geometry, '#f0c55e');
+      return { density, bins, max, first, end, width, height, dpr, a, b, dark, gold };
+    } catch {
+      return null;
     }
-
-    ctx.fillStyle = '#ffe9a8';
-    ctx.fillRect(playhead - Math.max(1, dpr), 0, Math.max(2, 2 * dpr), height);
-    ctx.beginPath();
-    ctx.moveTo(playhead - 4 * dpr, 0);
-    ctx.lineTo(playhead + 4 * dpr, 0);
-    ctx.lineTo(playhead, 5 * dpr);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
   }
 }
