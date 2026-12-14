@@ -9,11 +9,22 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 ### 修复
 
+- 真机游玩中触摸滑动导致 `SIGABRT` 崩溃：NDK `AMotionEvent_getHistoricalX/Y` 的
+  `pointer_index` 与 `history_index` 参数顺序写反，单指历史采样越界；已恢复正确顺序
+- 每次触摸由 `AMotionEvent_fromJava` 创建的 native `MotionEvent` 副本从未释放，长时间游玩
+  持续泄漏原生内存；现用 RAII 在正常与 panic 展开路径都恰好调用一次 `AInputEvent_release`
+- 原生初始化改为用 JNI 全局引用保活 Android `Context`，避免 `ndk-context` 保存短生命周期
+  局部引用带来的悬空风险；异常零指针触摸事件直接忽略
+- 暂停后恢复会丢失 AutoPlay 预排程对手音与手动长按循环：暂停现在冻结混音器输出位置并静音，
+  恢复后原定事件与循环继续生效
 - 手动游玩不再出现「本地触控音 + 对手完美帧音」的双击：对手声部在本地音符名义到达帧附近
   让位给本地反馈音；没有本地对应物的对手音符仍正常发声，AutoPlay 保留双方声部；网页端
   与 Android 一致，对手半场不再额外播放长条尾音
 - 打击音效延迟：判定打击音改走 SoundPool 低延迟通道（此前排在曲目音频缓冲尾部，在走
  legacy 路径的设备上可迟到上百毫秒）；长音循环仍经混音器，加载未完成时回落混音器
+- 命中音效的 SoundPool 样本按文件路径、大小与修改时间缓存，重复进入游玩不再反复解码和
+  销毁系统解码器；同时移除把 sampleID 误当 streamID 的 `SoundPool.stop()` 调用，避免偶发
+  误停其他打击音
 - 网页端本地触控在 `pointerdown` 当刻推进判定并触发打击音，不再等待下一次动画帧；画面仍在
   下一次渲染帧统一提交
 - 曲包浏览字段统一为 `tags`：不再解析 `version_name`/`genre`/`genre_id`，筛选与自动分类
@@ -22,7 +33,13 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 ### 性能
 
 - 网页渲染改用紧凑实例上传、合并相邻普通绘制、缓存管线全局量，并在 AutoPlay 下跳过多余的
-  判定轮询；密集 2000 音符压力谱的 240 Hz 帧预算超限为 0
+  判定轮询；网页时间轴改用双静态密度层缓存与按播放头脏区重绘，复用 2D 上下文，主循环
+  复用 clock/boundary/timeline 快照，消除每 tick 分配；密集 2000 音符压力谱的完整绘制循环
+  p99 1.6–2.1 ms、最大 2.5–3.3 ms，240 Hz 帧预算超限 0/570，独立 WASM 核心 0/5700 超过
+  1920 Hz 单步预算
+- 模拟核心移除每 tick 的路由/运动 `HashMap` 分配与克隆；密集 2000 音符压力谱的原生
+  `Game` tick p50 0.026 ms、p99 0.058 ms、最大 0.064 ms，0/570 超过 1920 Hz 单步预算
+- 渲染场景合并链式与收藏标记扫描，只对实际带收藏数据的音符生成标记
 - Android 游玩 Surface 请求面板支持的最高刷新率并只排队一帧；模拟仍由固定 60 Hz 逻辑步进
   驱动，不随渲染帧率改变判定
 
