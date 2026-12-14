@@ -153,7 +153,9 @@ fn automatic_key(event: &JudgementEvent) -> Option<(u8, bool)> {
     match event.kind {
         EventKind::Hit => Some((event.grade.index() as u8, true)),
         EventKind::PointKeep => Some((0, false)),
-        EventKind::TailKeep => Some((3, false)),
+        // The rival half never plays long-note voices. Manual local tails are handled by the
+        // live touch path; AutoPlay keeps only the local half's long_end in this schedule.
+        EventKind::TailKeep if event.player == 0 => Some((3, false)),
         _ => None,
     }
 }
@@ -405,6 +407,37 @@ mod tests {
 
         let preview = playback(&chart(true, true), Mode::Preview);
         assert!(automatic_sfx_schedule(&preview).is_empty());
+    }
+
+    #[test]
+    fn autoplay_schedules_only_the_local_long_tail() {
+        let mut long_tap = tap(0, 0, 3);
+        long_tap["type"] = serde_json::json!(1);
+        long_tap["lolength"] = serde_json::json!(500);
+        let mut rival_long = tap(1, 1, 4);
+        rival_long["type"] = serde_json::json!(1);
+        rival_long["lolength"] = serde_json::json!(500);
+        let text = serde_json::json!({
+            "header": 1179009618,
+            "type": 20,
+            "startbpm": 120.0,
+            "length": 6000,
+            "numnotes": 2,
+            "numbpmchanges": 0,
+            "numgeneratednotes": 2,
+            "numsopoints": 0,
+            "notes": [long_tap, rival_long],
+            "bpmchanges": [],
+            "sopoints": []
+        })
+        .to_string();
+        let schedule = automatic_sfx_schedule(&playback(&text, Mode::Auto));
+        assert!(schedule
+            .iter()
+            .any(|event| event.player == 0 && event.key == 3));
+        assert!(!schedule
+            .iter()
+            .any(|event| event.player == 1 && event.key == 3));
     }
 
     #[test]
