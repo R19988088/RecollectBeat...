@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.math.roundToLong
 
 private const val TAG = "RecollectBeat"
 private const val DUAL_PLAYER_SIDE = 2
@@ -232,6 +234,76 @@ internal data class HudState(
     }
 }
 
+/** Debug-overlay clock rounded once per poll so text updates avoid per-frame formatting. */
+internal data class HudClock(val frame: Int, val timeMillis: Long) {
+    companion object {
+        fun from(frame: Int, t: Double): HudClock {
+            val millis = if (t.isFinite()) (t * 1000.0).roundToLong() else 0L
+            return HudClock(frame, millis)
+        }
+    }
+}
+
+internal fun formatHudTime(timeMillis: Long): String {
+    val negative = timeMillis < 0L
+    val magnitude = if (negative) -timeMillis else timeMillis
+    val seconds = magnitude / 1000L
+    val fraction = magnitude % 1000L
+    return buildString(9) {
+        if (negative) append('-')
+        append(seconds)
+        append('.')
+        if (fraction < 100L) append('0')
+        if (fraction < 10L) append('0')
+        append(fraction)
+    }
+}
+
+/** A screen-facing snapshot with polling-only clock and judgement slots cleared. */
+internal fun HudState.screenSnapshot(): HudState =
+    if (frame == 0 && t == 0.0 && judgements.isEmpty() && keeps.isEmpty()) {
+        this
+    } else {
+        copy(frame = 0, t = 0.0, judgements = emptyList(), keeps = emptyList())
+    }
+
+/** Compares every field that drives PlayScreen's layout and result page, ignoring live slots. */
+internal fun HudState.hasSameScreenState(other: HudState): Boolean =
+    session == other.session &&
+        phase == other.phase &&
+        autoplay == other.autoplay &&
+        score == other.score &&
+        combo == other.combo &&
+        maxCombo == other.maxCombo &&
+        judgementUnits == other.judgementUnits &&
+        reflecLaunches == other.reflecLaunches &&
+        reflecLimit == other.reflecLimit &&
+        resultRate == other.resultRate &&
+        resultRank == other.resultRank &&
+        resultRankArt == other.resultRankArt &&
+        resultSide == other.resultSide &&
+        collection == other.collection &&
+        rival == other.rival &&
+        resultRecordArt == other.resultRecordArt &&
+        resultTitleArt == other.resultTitleArt &&
+        resultStartNs == other.resultStartNs &&
+        entranceFrames == other.entranceFrames &&
+        entranceLead == other.entranceLead &&
+        entranceSkipped == other.entranceSkipped &&
+        normalClear == other.normalClear &&
+        countsInField == other.countsInField &&
+        scoreInField == other.scoreInField &&
+        comboInField == other.comboInField &&
+        displayScore == other.displayScore &&
+        just == other.just &&
+        great == other.great &&
+        good == other.good &&
+        keep == other.keep &&
+        miss == other.miss &&
+        objects == other.objects &&
+        total == other.total &&
+        judgeAreaPercent == other.judgeAreaPercent
+
 private fun parseLoadReply(json: String): LoadState = runCatching {
     val o = JSONObject(json)
     if (!o.optBoolean("ok", false)) {
@@ -279,7 +351,13 @@ fun PlayScreen(
     val context = LocalContext.current
     val songDir = entry.dir.absolutePath
     var load by remember { mutableStateOf<LoadState>(LoadState.Loading) }
+    // Screen-facing snapshot; polling-only clock and judgement slots live in dedicated states so
+    // their 20 Hz updates cannot invalidate the whole play screen.
     var hud by remember { mutableStateOf<HudState?>(null) }
+    val hudFrame = remember { mutableIntStateOf(0) }
+    val hudClock = remember { mutableStateOf(HudClock(0, 0L)) }
+    val judgementFlashes = remember { mutableStateOf<List<JudgementFlash>>(emptyList()) }
+    val keepCaptions = remember { mutableStateOf<List<KeepCaption>>(emptyList()) }
     var surfaceView by remember { mutableStateOf<RbSurfaceView?>(null) }
     var pausedByLifecycle by remember { mutableStateOf(false) }
     // Retrying from the pause menu reloads the chart and starts it straight away, skipping
@@ -296,6 +374,10 @@ fun PlayScreen(
     LaunchedEffect(songDir, difficulty, settings.playColor, settings.hiSpeed, settings.gaugeRule, settings.dualPlay, settings.justCollection, settings.showOpponent, settings.autoplay, settings.judgeAreaPercent, reloadId) {
         load = LoadState.Loading
         hud = null
+        hudFrame.intValue = 0
+        hudClock.value = HudClock(0, 0L)
+        judgementFlashes.value = emptyList()
+        keepCaptions.value = emptyList()
         val reply = withContext(songLoadDispatcher) {
             runCatching {
                 RbPlayer.nativeLoadSong(
@@ -418,13 +500,22 @@ fun PlayScreen(
         if (songReady) RbPlayer.nativeSetAudioOffset(settings.audioOffsetMs)
     }
 
-    // Poll the native snapshot while anything is on screen; it is a cached string, so 20 Hz is cheap.
-    // Until the render thread adopts a load, `nativeState` still reports the previous session, so
-    // only snapshots tagged with the loaded session become `hud`.
+    // Poll the native snapshot while anything is on screen; it is a cached string, so 20 Hz is
+    // cheap. Until the render thread adopts a load, `nativeState` still reports the previous
+    // session, so only snapshots tagged with the loaded session are applied.
     LaunchedEffect(Unit) {
         while (true) {
             val next = withContext(Dispatchers.Default) { HudState.parse(RbPlayer.nativeState()) }
-            if (next != null && next.session == (load as? LoadState.Ready)?.session) hud = next
+            if (next != null && next.session == (load as? LoadState.Ready)?.session) {
+                hudFrame.intValue = next.frame
+                hudClock.value = HudClock.from(next.frame, next.t)
+                judgementFlashes.value = next.judgements
+                keepCaptions.value = next.keeps
+                val current = hud
+                if (current == null || !current.hasSameScreenState(next)) {
+                    hud = next.screenSnapshot()
+                }
+            }
             delay(HUD_POLL_MS)
         }
     }
@@ -446,7 +537,10 @@ fun PlayScreen(
                 }
                 // Coming back from the background does NOT resume playback: the pause menu
                 // is up (the game stayed paused) and the player taps 继续 explicitly.
-                Lifecycle.Event.ON_RESUME -> pausedByLifecycle = false
+                Lifecycle.Event.ON_RESUME -> {
+                    pausedByLifecycle = false
+                    surfaceView?.requestPeakRefreshRate()
+                }
                 else -> Unit
             }
         }
@@ -552,25 +646,44 @@ fun PlayScreen(
             }
         }
         if (hud?.phase == Phase.PLAYING || hud?.phase == Phase.PAUSED) {
-            JudgementOverlay(
-                flashes = hud?.judgements.orEmpty(),
-                frame = hud?.frame ?: 0,
-                keeps = hud?.keeps.orEmpty(),
+            JudgementLayer(
+                frameState = hudFrame,
+                flashesState = judgementFlashes,
+                keepsState = keepCaptions,
                 sizePercent = settings.judgeTextSize,
                 posPercent = settings.judgeTextPos,
             )
         }
-        if (settings.debugMode && hud != null) {
-            hud?.let { DebugOverlay(it, Modifier.align(Alignment.TopEnd)) }
+        if (settings.debugMode && phase != null) {
+            DebugOverlay(
+                phase = phase,
+                clockState = hudClock,
+                modifier = Modifier.align(Alignment.TopEnd),
+            )
         }
         // Centre score block in the original's position (upper-middle of the field), plus the
         // bottom judgement-counter strip, both translucent so the field reads through.
         if (hud?.phase == Phase.PLAYING || hud?.phase == Phase.PAUSED) {
             hud?.let {
                 if (!it.scoreInField || !it.comboInField) {
-                    ScoreBlock(it, Modifier.align(Alignment.Center).padding(bottom = 260.dp))
+                    ScoreBlock(
+                        displayScore = it.displayScore,
+                        combo = it.combo,
+                        scoreInField = it.scoreInField,
+                        comboInField = it.comboInField,
+                        modifier = Modifier.align(Alignment.Center).padding(bottom = 260.dp),
+                    )
                 }
-                if (!it.countsInField) Hud(it, Modifier.align(Alignment.BottomCenter))
+                if (!it.countsInField) {
+                    Hud(
+                        just = it.just,
+                        great = it.great,
+                        good = it.good,
+                        keep = it.keep,
+                        miss = it.miss,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
         }
         when (val state = load) {
@@ -690,7 +803,14 @@ private fun FailureCard(message: String, modifier: Modifier = Modifier, onRetry:
 }
 
 @Composable
-private fun Hud(state: HudState, modifier: Modifier = Modifier) {
+private fun Hud(
+    just: Int,
+    great: Int,
+    good: Int,
+    keep: Int,
+    miss: Int,
+    modifier: Modifier = Modifier,
+) {
     // Both gauges are drawn by the shared renderer at simulation cadence.
     val mono = GameSerif
     Column(
@@ -703,22 +823,28 @@ private fun Hud(state: HudState, modifier: Modifier = Modifier) {
             Modifier.fillMaxWidth().padding(top = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("JUST ${state.just}", fontFamily = mono, color = GameTheme.GoldBright, style = MaterialTheme.typography.bodySmall)
-            Text("GREAT ${state.great}", fontFamily = mono, color = GameTheme.InkLight, style = MaterialTheme.typography.bodySmall)
-            Text("GOOD ${state.good}", fontFamily = mono, color = GameTheme.InkMuted, style = MaterialTheme.typography.bodySmall)
-            Text("KEEP ${state.keep}", fontFamily = mono, color = GameTheme.InkLight, style = MaterialTheme.typography.bodySmall)
-            Text("MISS ${state.miss}", fontFamily = mono, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text("JUST $just", fontFamily = mono, color = GameTheme.GoldBright, style = MaterialTheme.typography.bodySmall)
+            Text("GREAT $great", fontFamily = mono, color = GameTheme.InkLight, style = MaterialTheme.typography.bodySmall)
+            Text("GOOD $good", fontFamily = mono, color = GameTheme.InkMuted, style = MaterialTheme.typography.bodySmall)
+            Text("KEEP $keep", fontFamily = mono, color = GameTheme.InkLight, style = MaterialTheme.typography.bodySmall)
+            Text("MISS $miss", fontFamily = mono, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
 
 /** Text rows for skins without the corresponding score or combo artwork. */
 @Composable
-private fun ScoreBlock(state: HudState, modifier: Modifier = Modifier) {
+private fun ScoreBlock(
+    displayScore: Int,
+    combo: Int,
+    scoreInField: Boolean,
+    comboInField: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!state.scoreInField) {
+        if (!scoreInField) {
             Text(
-                state.displayScore.toString(),
+                displayScore.toString(),
                 style = MaterialTheme.typography.displayMedium,
                 fontFamily = GameSerif,
  color = Color(0xFFFF6FA8),
@@ -730,9 +856,9 @@ private fun ScoreBlock(state: HudState, modifier: Modifier = Modifier) {
  color = Color(0xCCA04070),
             )
         }
-        if (!state.comboInField) {
+        if (!comboInField) {
             Text(
-                "${state.combo}",
+                combo.toString(),
                 style = MaterialTheme.typography.headlineMedium,
                 fontFamily = GameSerif,
                 color = GameTheme.InkLight,
@@ -1022,6 +1148,27 @@ private fun ColorOrb(label: String, color: Color, selected: Boolean, onClick: ()
 private const val PLAY_W = 768f
 private const val PLAY_H = 1360f
 
+@Composable
+private fun JudgementLayer(
+    frameState: State<Int>,
+    flashesState: State<List<JudgementFlash>>,
+    keepsState: State<List<KeepCaption>>,
+    sizePercent: Int,
+    posPercent: Int,
+) {
+    val flashes = flashesState.value
+    val keeps = keepsState.value
+    if (flashes.isEmpty() && keeps.isEmpty()) return
+    // Persistent KEEP captions do not animate, so only active flashes read the clock.
+    JudgementOverlay(
+        flashes = flashes,
+        keeps = keeps,
+        sizePercent = sizePercent,
+        posPercent = posPercent,
+        frame = if (flashes.isEmpty()) 0 else frameState.value,
+    )
+}
+
 /**
  * Draws the text fallback for grades missing from the imported animation pack, plus the
  * persistent KEEP captions of active holds. The native snapshot supplies the live slots.
@@ -1171,7 +1318,11 @@ private fun judgementColor(grade: String): Color = when (grade) {
  * snapshot dump button. The dump is the renderer-owner's own JSON (scene + diagnostics);
  * files land in `files/debug-dumps/` and are pulled with adb run-as or the device-files shell. */
 @Composable
-private fun DebugOverlay(state: HudState, modifier: Modifier = Modifier) {
+private fun DebugOverlay(
+    phase: Phase,
+    clockState: State<HudClock>,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf("") }
@@ -1180,18 +1331,13 @@ private fun DebugOverlay(state: HudState, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            "t=${"%.3f".format(state.t)} f=${state.frame} ${state.phase}",
- color = Color(0xFF80FF80),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
-        )
+        DebugClockText(clockState, phase)
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             OutlinedButton(
                 onClick = {
-                    if (state.phase == Phase.PLAYING) RbPlayer.nativePause() else RbPlayer.nativeResume()
+                    if (phase == Phase.PLAYING) RbPlayer.nativePause() else RbPlayer.nativeResume()
                 },
-            ) { Text(if (state.phase == Phase.PLAYING) "⏸" else "▶", fontSize = 12.sp) }
+            ) { Text(if (phase == Phase.PLAYING) "⏸" else "▶", fontSize = 12.sp) }
             OutlinedButton(
                 onClick = {
                     scope.launch {
@@ -1217,4 +1363,15 @@ private fun DebugOverlay(state: HudState, modifier: Modifier = Modifier) {
  Text(status, color = Color(0xFF80FF80), fontFamily = FontFamily.Monospace, fontSize = 10.sp)
         }
     }
+}
+
+@Composable
+private fun DebugClockText(clockState: State<HudClock>, phase: Phase) {
+    val clock = clockState.value
+    Text(
+        "t=${formatHudTime(clock.timeMillis)} f=${clock.frame} $phase",
+        color = Color(0xFF80FF80),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
+    )
 }

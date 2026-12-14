@@ -34,6 +34,8 @@ use crate::song::LoadedSong;
 pub enum Command {
     /// Present to this window from now on; `None` releases the current one (surface destroyed).
     SetSurface(Option<NativeWindow>),
+    /// Main surface dimensions reported from `SurfaceHolder.Callback.surfaceChanged`.
+    SetSurfaceSize(u32, u32),
     SetResultSurface(usize, i64, Option<NativeWindow>),
     SetCardSurface {
         id: i64,
@@ -327,7 +329,8 @@ struct Presenter {
     movie_failed: [bool; RESULT_SURFACES],
     instance: wgpu::Instance,
     renderer: Renderer,
-    window: NativeWindow,
+    /// Keeps the acquired native window alive while the surface reference uses it.
+    _window: NativeWindow,
     width: u32,
     height: u32,
     /// A choreographer callback is outstanding; none is posted until it fires.
@@ -444,7 +447,7 @@ impl Presenter {
             movie_failed: [false; RESULT_SURFACES],
             instance,
             renderer,
-            window,
+            _window: window,
             width,
             height,
             posted: false,
@@ -507,14 +510,17 @@ impl Presenter {
         (self.width, self.height)
     }
 
-    fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) {
-        let width = self.window.width().max(1) as u32;
-        let height = self.window.height().max(1) as u32;
+    fn set_surface_size(&mut self, width: u32, height: u32) {
+        let width = width.max(1);
+        let height = height.max(1);
         if (width, height) != (self.width, self.height) {
             self.renderer.resize(width, height);
             self.width = width;
             self.height = height;
         }
+    }
+
+    fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) {
         self.renderer.render(scene, show_opponent);
     }
 }
@@ -595,6 +601,11 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     };
                     if let (Some(current), Some(active)) = (presenter.as_mut(), session.as_mut()) {
                         current.attach_session(active);
+                    }
+                }
+                Ok(Command::SetSurfaceSize(width, height)) => {
+                    if let Some(current) = presenter.as_mut() {
+                        current.set_surface_size(width, height);
                     }
                 }
                 Ok(Command::SetCardSurface {
@@ -1042,15 +1053,18 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 let state_due = state_built_at
                     .is_none_or(|last| frame_time.saturating_sub(last) >= HUD_STATE_REFRESH_NS);
                 if state_due {
+                    // Build outside the lock: `nativeState` clones the snapshot from the JNI
+                    // thread and must never wait for chart/JSON work on the render thread.
+                    let snapshot = active.state_json_for_field(
+                        session_serial,
+                        current.renderer.draws_judge_counts(),
+                        rows,
+                        available,
+                        entrance_frames,
+                        |grade| current.renderer.draws_caption(grade),
+                    );
                     if let Ok(mut guard) = state.lock() {
-                        *guard = active.state_json_for_field(
-                            session_serial,
-                            current.renderer.draws_judge_counts(),
-                            rows,
-                            available,
-                            entrance_frames,
-                            |grade| current.renderer.draws_caption(grade),
-                        );
+                        *guard = snapshot;
                     }
                     state_built_at = Some(frame_time);
                 }

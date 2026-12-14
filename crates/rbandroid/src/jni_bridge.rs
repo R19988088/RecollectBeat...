@@ -206,6 +206,19 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetSurface<'local
 }
 
 #[unsafe(no_mangle)]
+extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetSurfaceSize<'local>(
+    _env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    width: jint,
+    height: jint,
+) {
+    shell::send(Command::SetSurfaceSize(
+        u32::try_from(width).unwrap_or(0),
+        u32::try_from(height).unwrap_or(0),
+    ));
+}
+
+#[unsafe(no_mangle)]
 extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetResultSurface<'local>(
     env: EnvUnowned<'local>,
     _this: JObject<'local>,

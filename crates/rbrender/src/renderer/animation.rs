@@ -80,6 +80,18 @@ pub(super) struct AnimationLayer {
     pub(super) atlas: Option<AtlasLayer>,
 }
 
+impl AnimationLayer {
+    /// Visit every texture bind group this layer can draw with, for pipeline warm-up.
+    pub(super) fn for_each_bind_group(&self, mut visit: impl FnMut(&wgpu::BindGroup)) {
+        if let Some(atlas) = &self.atlas {
+            visit(&atlas.bind_group);
+        }
+        for texture in &self.textures {
+            visit(texture);
+        }
+    }
+}
+
 fn ceil_sqrt(value: u64) -> u64 {
     let root = value.isqrt();
     if root * root == value {

@@ -1,0 +1,115 @@
+package io.recollectbeat.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlayScreenHudStateTest {
+    private fun playingHud(): HudState = requireNotNull(
+        HudState.parse(
+            """
+            {
+              "session": 7,
+              "phase": "playing",
+              "frame": 120,
+              "t": 2.345,
+              "score": 10,
+              "combo": 2,
+              "max_combo": 2,
+              "display_score": 10,
+              "just": 2,
+              "great": 1,
+              "good": 0,
+              "keep": 0,
+              "miss": 0,
+              "objects": 3,
+              "total": 16,
+              "judgements": [
+                {"frame": 120, "note": 3, "grade": "JUST", "x": 128, "y": 1098}
+              ]
+            }
+            """.trimIndent(),
+        ),
+    )
+
+    @Test
+    fun screen_snapshot_ignores_transient_clock_and_caption_changes() {
+        val base = playingHud()
+        val later = base.copy(
+            frame = 180,
+            t = 3.5,
+            judgements = listOf(JudgementFlash(180, 4, "GREAT", 384, 1098, 1098, 1098)),
+            keeps = listOf(KeepCaption(5, 128, 1098, 1098, 1098)),
+        )
+
+        assertTrue(base.hasSameScreenState(later))
+        val snapshot = base.screenSnapshot()
+        assertEquals(0, snapshot.frame)
+        assertEquals(0.0, snapshot.t, 0.0)
+        assertTrue(snapshot.judgements.isEmpty())
+        assertTrue(snapshot.keeps.isEmpty())
+        assertTrue(base.hasSameScreenState(snapshot))
+    }
+
+    @Test
+    fun screen_state_detects_every_visible_field_change() {
+        val base = playingHud()
+        val variants = listOf(
+            base.copy(session = 8),
+            base.copy(phase = Phase.PAUSED),
+            base.copy(autoplay = true),
+            base.copy(score = 11),
+            base.copy(combo = 3),
+            base.copy(maxCombo = 3),
+            base.copy(judgementUnits = 1),
+            base.copy(reflecLaunches = 1),
+            base.copy(reflecLimit = 2),
+            base.copy(resultRate = 9800),
+            base.copy(resultRank = "S"),
+            base.copy(resultRankArt = true),
+            base.copy(resultSide = 1),
+            base.copy(collection = ResultCollection(listOf(1, 0), listOf(2, 0), 1, true)),
+            base.copy(rival = ResultValues(1, listOf(0, 0, 0, 0, 0), 1, 0, 0, 0, 0, "C", false)),
+            base.copy(resultRecordArt = true),
+            base.copy(resultTitleArt = true),
+            base.copy(resultStartNs = 1L),
+            base.copy(entranceFrames = 10),
+            base.copy(entranceLead = 10),
+            base.copy(entranceSkipped = true),
+            base.copy(normalClear = true),
+            base.copy(countsInField = true),
+            base.copy(scoreInField = true),
+            base.copy(comboInField = true),
+            base.copy(displayScore = 11),
+            base.copy(just = 3),
+            base.copy(great = 2),
+            base.copy(good = 1),
+            base.copy(keep = 1),
+            base.copy(miss = 1),
+            base.copy(objects = 4),
+            base.copy(total = 17),
+            base.copy(judgeAreaPercent = 90),
+        )
+
+        variants.forEachIndexed { index, variant ->
+            assertFalse("variant $index must invalidate the screen snapshot", base.hasSameScreenState(variant))
+        }
+    }
+
+    @Test
+    fun debug_clock_formats_milliseconds_without_string_format() {
+        assertEquals("0.000", formatHudTime(0L))
+        assertEquals("1.000", formatHudTime(1000L))
+        assertEquals("-0.001", formatHudTime(-1L))
+        assertEquals("5.917", formatHudTime(5917L))
+        assertEquals("-5.917", formatHudTime(-5917L))
+        assertEquals("60.000", formatHudTime(60000L))
+
+        val clock = HudClock.from(150, -5.9176)
+        assertEquals(150, clock.frame)
+        assertEquals(-5918L, clock.timeMillis)
+        assertEquals("-5.918", formatHudTime(clock.timeMillis))
+        assertEquals(0L, HudClock.from(1, Double.NaN).timeMillis)
+    }
+}

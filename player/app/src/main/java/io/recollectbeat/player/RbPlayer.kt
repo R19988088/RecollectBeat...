@@ -24,6 +24,8 @@ object RbPlayer {
 
     /** Hands a `SurfaceView`'s surface to the render thread, or `null` when it is destroyed. */
     external fun nativeSetSurface(surface: Surface?)
+    /** Reports the main surface dimensions without rebuilding the renderer. */
+    external fun nativeSetSurfaceSize(width: Int, height: Int)
     external fun nativeSetResultSurface(slot: Int, owner: Long, surface: Surface?)
     external fun nativeSetCardSurface(id: Long, slot: Int, playing: Boolean, origin: Long, surface: Surface?)
     external fun nativeCardComplete(directory: String, diff: String, records: String, dual: Boolean): Boolean

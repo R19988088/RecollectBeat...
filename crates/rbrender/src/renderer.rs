@@ -284,6 +284,8 @@ pub struct Renderer {
     batch_vertex_slot: usize,
     batch_vertex_capacity: usize,
     identity_instance: wgpu::Buffer,
+    warmup_vertices: wgpu::Buffer,
+    warmup_target: Option<wgpu::Texture>,
     render_ops: Vec<RenderOp>,
     coalesced_ops: Vec<RenderOp>,
     staged_instances: Vec<Instance>,
@@ -568,6 +570,34 @@ impl Renderer {
             contents: bytemuck::bytes_of(&GpuInstance::IDENTITY),
             usage: wgpu::BufferUsages::VERTEX,
         });
+        let warmup_triangle = [
+            crate::animation::Vertex {
+                position: [-1.0, -1.0],
+                uv: [0.0, 0.0],
+                mult: [1.0; 4],
+                add: [0.0; 4],
+                w: 1.0,
+            },
+            crate::animation::Vertex {
+                position: [0.0, -1.0],
+                uv: [1.0, 0.0],
+                mult: [1.0; 4],
+                add: [0.0; 4],
+                w: 1.0,
+            },
+            crate::animation::Vertex {
+                position: [-1.0, 0.0],
+                uv: [0.0, 1.0],
+                mult: [1.0; 4],
+                add: [0.0; 4],
+                w: 1.0,
+            },
+        ];
+        let warmup_vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("rbviewer warmup vertices"),
+            contents: bytemuck::cast_slice(&warmup_triangle),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
 
         Ok(Renderer {
             surface,
@@ -599,6 +629,8 @@ impl Renderer {
             batch_vertex_slot: 0,
             batch_vertex_capacity: INITIAL_BATCH_VERTEX_CAPACITY,
             identity_instance,
+            warmup_vertices,
+            warmup_target: None,
             render_ops: Vec::with_capacity(64),
             coalesced_ops: Vec::with_capacity(64),
             staged_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
@@ -852,6 +884,7 @@ impl Renderer {
         skin.has_counter_row = gauges::has_counter_row(&skin);
         self.skin = Some(skin);
         self.skin_enabled = true;
+        self.prewarm();
         Ok(serde_json::json!({
             "sprites": sprite_count,
             "roles": role_count,
@@ -894,7 +927,85 @@ impl Renderer {
             self.animation_pipelines = Some(animation::pipelines(self));
         }
         self.animations = layers;
+        self.prewarm();
         Ok(())
+    }
+
+    /// Execute one tiny offscreen pass covering every blend pipeline and texture binding.
+    ///
+    /// ANGLE compiles/initializes shader and texture state lazily on first use. Left until the
+    /// first dense playfield frame, those one-time 20-75 ms stalls show up as dropped frames.
+    /// Warming during skin/animation installation moves that work into loading instead.
+    fn prewarm(&mut self) {
+        if self.warmup_target.is_none() {
+            self.warmup_target = Some(self.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("rbviewer warmup target"),
+                size: wgpu::Extent3d {
+                    width: 8,
+                    height: 8,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.config.format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+            }));
+        }
+        let view = self
+            .warmup_target
+            .as_ref()
+            .expect("warmup target was just created")
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("rbviewer warmup"),
+            });
+        {
+            let attachment = Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(clear_color(self.surface_srgb)),
+                    store: wgpu::StoreOp::Store,
+                },
+            });
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("rbviewer warmup"),
+                color_attachments: &[attachment],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_vertex_buffer(0, self.identity_instance.slice(..));
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            pass.draw(0..3, 0..1);
+            pass.set_bind_group(0, &self.ready_letters, &[]);
+            pass.draw(0..3, 0..1);
+
+            if let Some(pipelines) = &self.animation_pipelines {
+                pass.set_vertex_buffer(0, self.warmup_vertices.slice(..));
+                pass.set_vertex_buffer(1, self.identity_instance.slice(..));
+                pass.set_bind_group(0, &self.bind_group, &[]);
+                for pipeline in pipelines {
+                    pass.set_pipeline(pipeline);
+                    pass.draw(0..3, 0..1);
+                }
+                pass.set_pipeline(&pipelines[0]);
+                for layer in self.animations.values() {
+                    layer.for_each_bind_group(|group| {
+                        pass.set_bind_group(0, group, &[]);
+                        pass.draw(0..3, 0..1);
+                    });
+                }
+            }
+        }
+        self.queue.submit(Some(encoder.finish()));
     }
 
     pub fn set_animations_enabled(&mut self, enabled: bool) {

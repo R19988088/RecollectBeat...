@@ -30,7 +30,9 @@ class RbSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Call
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        // The native side polls the window size every frame, so no message is needed here.
+        RbPlayer.nativeSetSurfaceSize(width, height)
+        // A resize can renegotiate the buffer's refresh-rate hint, so reassert the peak mode.
+        requestPeakRefreshRate(holder)
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
@@ -54,6 +56,10 @@ class RbSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Call
      * when the panel supports more. [Surface.setFrameRate] lets the platform select the closest
      * mode to the panel's peak, so `AChoreographer` can pace rendering at that rate.
      */
+    internal fun requestPeakRefreshRate() {
+        requestPeakRefreshRate(holder)
+    }
+
     private fun requestPeakRefreshRate(holder: SurfaceHolder) {
         val surface = holder.surface
         if (!surface.isValid) return
