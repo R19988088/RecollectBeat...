@@ -926,6 +926,42 @@ fn manual_play_keeps_rival_hits_without_a_local_counterpart() {
 }
 
 #[test]
+fn manual_play_keeps_a_rival_hit_one_logic_frame_off_a_local_arrival() {
+    let dir = write_song_dir_with_chart(
+        "manual-rival-one-frame-apart",
+        &chart_with_rival_offset(0, 17),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().any(|(key, _, _)| key == "rival"),
+        "the exact-frame guard must not mute a rival hit one frame away: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn autoplay_keeps_both_halves_of_a_mirrored_chart() {
     let dir = write_song_dir_with_chart(
         "autoplay-mirrored-both-halves",
