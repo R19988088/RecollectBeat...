@@ -262,6 +262,17 @@ async function main() {
     // ---- default page: AutoPlay + the full-library surface -------------------------------------
     await cdp.send('Page.navigate', { url: base }, sessionId);
     await waitFor(cdp, sessionId, 'window.__rbViewer && window.__rbViewer.ready');
+    const context = await evaluate(
+      cdp,
+      sessionId,
+      'document.querySelector("#canvas").getContext("webgl2").getContextAttributes()',
+    );
+    assert.equal(context.alpha, false, 'the canvas is opaque');
+    assert.equal(context.antialias, false, 'the art is already authored; skip MSAA');
+    assert.equal(context.depth, false, 'the playfield is a 2D painter-order render');
+    assert.equal(context.stencil, false);
+    assert.equal(context.desynchronized, true, 'the game canvas requests the low-latency path');
+    assert.equal(context.powerPreference, 'high-performance');
     const defaultState = await evaluate(cdp, sessionId, 'window.__rbViewer.state()');
     assert.equal(defaultState.options.mode, 'auto', 'the web page defaults to AutoPlay');
     assert.equal(defaultState.options.show_opponent, false, 'the opponent half is hidden by default');

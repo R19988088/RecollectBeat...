@@ -327,6 +327,21 @@ main().catch(showBootError);
 
 async function main() {
   sizeCanvas();
+  // Create the context before wgpu so the browser honours the game-oriented attributes.
+  // `desynchronized` is a hint that may be ignored; the renderer still presents through rAF.
+  const context = $('canvas').getContext('webgl2', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    desynchronized: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: false,
+  });
+  if (!context) {
+    showBootError(new Error('浏览器没有可用的 WebGL2 上下文'));
+    return;
+  }
   try {
     await init();
   } catch (error) {
