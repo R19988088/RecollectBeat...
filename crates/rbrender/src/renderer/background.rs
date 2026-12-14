@@ -4,6 +4,7 @@ use rbviewer_core::layout::{BORDER_BOTTOM, BORDER_TOP, BORDER_X, HIT_ZONE_INSET,
 use rbviewer_core::SceneGeo;
 
 use super::primitives::{push_rect, push_rotated_rect, push_sprite};
+use super::skin::HotRole;
 use super::{Instance, Skin};
 
 ///, /. Both sides share the clock-driven band
@@ -19,14 +20,14 @@ pub(super) fn draw_judge_line(
     // Historical atlas names: local is pink, opponent is blue.
     let (band, centre, rgb) = if red {
         (
-            ("judge_bg_local", "line_normal_red_bg"),
-            ("judge_line_local", "line_normal_red"),
+            HotRole::JudgeBgLocal,
+            HotRole::JudgeLineLocal,
             [1.0, 0.35, 0.56],
         )
     } else {
         (
-            ("judge_bg_opponent", "line_normal_blue_bg"),
-            ("judge_line_opponent", "line_normal_blue"),
+            HotRole::JudgeBgOpponent,
+            HotRole::JudgeLineOpponent,
             [0.40, 0.70, 1.0],
         )
     };
@@ -39,7 +40,7 @@ pub(super) fn draw_judge_line(
     let x = PLAY_W / 2.0;
     for (role, alpha, additive) in [(band, glow, true), (centre, line, false)] {
         let start = out.len();
-        if let Some((sk, part)) = skin.and_then(|sk| Some((sk, sk.role_or(role.0, role.1)?))) {
+        if let Some((sk, part)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) {
             push_sprite(
                 out,
                 x,
@@ -227,6 +228,7 @@ mod tests {
             ]
             .into_iter()
             .collect(),
+            hot: Default::default(),
         };
         for glow in [1.0, 0.3] {
             let mut red = Vec::new();

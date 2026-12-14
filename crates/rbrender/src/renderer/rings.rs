@@ -1,6 +1,7 @@
 //! Auxiliary judgement circles (, / ).
 use super::note_animation::NoteClips;
 use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use crate::animation::Role;
 
@@ -41,28 +42,28 @@ impl RingRow {
             return;
         }
         let mark = match (self.upper, self.red) {
-            (false, true) => "line_top_red_mark_you",
-            (false, false) => "line_top_blue_mark_you",
-            (true, true) => "line_top_red_mark_rival",
-            (true, false) => "line_top_blue_mark_rival",
+            (false, true) => HotRole::LineTopRedMarkYou,
+            (false, false) => HotRole::LineTopBlueMarkYou,
+            (true, true) => HotRole::LineTopRedMarkRival,
+            (true, false) => HotRole::LineTopBlueMarkRival,
         };
         let line = if self.red {
-            "line_top_red"
+            HotRole::LineTopRed
         } else {
-            "line_top_blue"
+            HotRole::LineTopBlue
         };
-        let part = |name| skin.and_then(|sk| Some((sk, sk.role_or(name, name)?)));
-        let outline = part("line_top_parts");
+        let part = |role| skin.and_then(|sk| Some((sk, sk.hot(role)?)));
+        let outline = part(HotRole::LineTopParts);
         let direction = part(mark);
         let stripe = part(line);
-        let highlight = part("line_top_eff");
+        let highlight = part(HotRole::LineTopEff);
         let combined = skin.and_then(|sk| {
             let role = if self.upper {
-                "sub_ring_up"
+                HotRole::SubRingUp
             } else {
-                "sub_ring_down"
+                HotRole::SubRingDown
             };
-            Some((sk, sk.role(role).or_else(|| sk.role("sub_ring"))?))
+            Some((sk, sk.hot(role).or_else(|| sk.hot(HotRole::SubRing))?))
         });
         let inner_alpha = pulse * 0.5;
         let angle = top_ring_angle(tick);
@@ -275,6 +276,7 @@ mod tests {
                     )
                 })
                 .collect(),
+            hot: Default::default(),
         };
         for (upper, red, mark, line) in [
             (false, true, 1, 2),
@@ -317,6 +319,7 @@ mod tests {
         }
         let mut partial = skin;
         partial.sprites.retain(|name, _| name == "line_top_eff");
+        partial.invalidate_hot();
         let row = RingRow {
             upper: false,
             red: true,

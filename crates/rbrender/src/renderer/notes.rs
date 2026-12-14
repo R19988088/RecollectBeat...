@@ -3,8 +3,6 @@
 //! This module owns the mapping from `rbviewer_core::SceneNote` to textured or fallback note
 //! instances. GPU resource creation and background construction stay in the parent renderer.
 
-use std::sync::LazyLock;
-
 use rbviewer_core::{scene::Kind, Scene, SceneNote};
 use rustc_hash::FxHashMap;
 
@@ -12,6 +10,7 @@ use super::note_animation::NoteClips;
 use super::primitives::{
     note_color, push_rect, push_rotated_rect, push_sprite, push_sprite_rotated,
 };
+use super::skin::HotRole;
 use super::{Instance, MultiFx, Skin};
 use crate::animation::Role;
 
@@ -49,14 +48,14 @@ fn push_chain_link(
     if length < 36.0 {
         return;
     }
-    let (role, name, rgb) = if note.red {
-        ("chain_local", "eff_chain_red", [0.82, 0.03, 0.44])
+    let (role, rgb) = if note.red {
+        (HotRole::ChainLocal, [0.82, 0.03, 0.44])
     } else {
-        ("chain_opponent", "eff_chain_blue", [0.03, 0.61, 0.83])
+        (HotRole::ChainOpponent, [0.03, 0.61, 0.83])
     };
     let alpha = note.opacity() * next.opacity();
     let rotation = (-dx).atan2(-dy);
-    if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(role, name)?))) {
+    if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) {
         // Anchor (3, 2) is bottom centre. The native 46 px image spans the
         // chord. A shorter replacement ends proportionally closer to its owner.
         let ratio = sprite.h as f32 / 46.0;
@@ -105,28 +104,16 @@ fn push_textured_note(
 
     // Opponent slides use the round material. Older atlases can also use it as a fallback.
     let colors = if note.gold {
-        [
-            ("gold_local", "obj_gold_red"),
-            ("gold_opponent", "obj_gold_blue"),
-        ]
+        [HotRole::GoldLocal, HotRole::GoldOpponent]
     } else if note.top {
-        [
-            ("top_local", "obj_top_red"),
-            ("top_opponent", "obj_top_blue"),
-        ]
+        [HotRole::TopLocal, HotRole::TopOpponent]
     } else if note.head_kind == Kind::Slide {
-        [
-            ("slide_local", "obj_normal_red"),
-            ("slide_opponent", "obj_normal_blue"),
-        ]
+        [HotRole::SlideLocal, HotRole::SlideOpponent]
     } else {
-        [
-            ("tap_local", "obj_normal_red"),
-            ("tap_opponent", "obj_normal_blue"),
-        ]
+        [HotRole::TapLocal, HotRole::TapOpponent]
     };
-    let (role, fallback) = colors[usize::from(!note.red)];
-    let Some(sprite) = skin.role_or(role, fallback) else {
+    let role = colors[usize::from(!note.red)];
+    let Some(sprite) = skin.hot(role) else {
         return false;
     };
     let w = sprite.w as f32 * scale;
@@ -168,16 +155,14 @@ pub(super) fn push_douji_rings(
     let opacity = note.opacity();
     let mut draw = |(x, y), diagonal: bool, alpha: f32| {
         let start = out.len();
-        let (role, fallback) = match (style, diagonal, note.red) {
-            (MultiFx::Classic, ..) => ("douji_ring_classic", "eff_douji_classic"),
-            (_, true, true) => ("douji_ring_diagonal_red", "eff_douji_naname_red"),
-            (_, true, false) => ("douji_ring_diagonal_blue", "eff_douji_naname_blue"),
-            _ => ("douji_ring", "eff_douji_normal"),
+        let role = match (style, diagonal, note.red) {
+            (MultiFx::Classic, ..) => HotRole::DoujiRingClassic,
+            (_, true, true) => HotRole::DoujiRingDiagonalRed,
+            (_, true, false) => HotRole::DoujiRingDiagonalBlue,
+            _ => HotRole::DoujiRing,
         };
         if let Some((sk, sprite)) = skin.and_then(|sk| {
-            let sprite = sk
-                .role_or(role, fallback)
-                .or_else(|| sk.role_or("douji_ring", "eff_douji_normal"))?;
+            let sprite = sk.hot(role).or_else(|| sk.hot(HotRole::DoujiRing))?;
             Some((sk, sprite))
         }) {
             push_sprite(
@@ -260,39 +245,33 @@ pub(super) fn push_collection_marks(
         };
         let (sprite, w, h, angle) = match role {
             Role::CollectionBig | Role::CollectionSmall => {
-                let (roles, originals, width) = if role == Role::CollectionBig {
+                let (roles, width) = if role == Role::CollectionBig {
                     (
                         [
-                            "collection_wide_big_2",
-                            "collection_wide_big_1",
-                            "collection_wide_big_0",
+                            HotRole::CollectionWideBig2,
+                            HotRole::CollectionWideBig1,
+                            HotRole::CollectionWideBig0,
                         ],
-                        ["ef_jc_bigbang_02", "ef_jc_bigbang_01", "ef_jc_bigbang_00"],
                         400.0,
                     )
                 } else {
                     (
                         [
-                            "collection_wide_small_2",
-                            "collection_wide_small_1",
-                            "collection_wide_small_0",
-                        ],
-                        [
-                            "ef_jc_bigbang_s_02",
-                            "ef_jc_bigbang_s_01",
-                            "ef_jc_bigbang_s_00",
+                            HotRole::CollectionWideSmall2,
+                            HotRole::CollectionWideSmall1,
+                            HotRole::CollectionWideSmall0,
                         ],
                         280.0,
                     )
                 };
                 let pose = age.rem_euclid(15) as usize / 5;
-                let Some(&cell) = sk.role_or(roles[pose], originals[pose]) else {
+                let Some(&cell) = sk.hot(roles[pose]) else {
                     return;
                 };
                 (cell, width, 100.0, 0.0)
             }
             _ => {
-                let Some(&ring) = sk.role_or("collection_ring", "ef_jc_ring") else {
+                let Some(&ring) = sk.hot(HotRole::CollectionRing) else {
                     return;
                 };
                 let frame = age.rem_euclid(62).min(60) as f32;
@@ -360,31 +339,11 @@ fn draw_slide(
     scale: f32,
     srgb: bool,
 ) -> bool {
-    let (movie, role, name, glow_x_scale) = match (note.slide_variant, note.red) {
-        (0, true) => (
-            Role::SlideBigRed,
-            "wide_big_local",
-            "obj_bigbang_big_red",
-            2.6992188,
-        ),
-        (0, false) => (
-            Role::SlideBigBlue,
-            "wide_big_opponent",
-            "obj_bigbang_big_blue",
-            2.6992188,
-        ),
-        (1, true) => (
-            Role::SlideSmallRed,
-            "wide_small_local",
-            "obj_bigbang_small_red",
-            1.7998047,
-        ),
-        (1, false) => (
-            Role::SlideSmallBlue,
-            "wide_small_opponent",
-            "obj_bigbang_small_blue",
-            1.7998047,
-        ),
+    let (movie, role, glow_x_scale) = match (note.slide_variant, note.red) {
+        (0, true) => (Role::SlideBigRed, HotRole::WideBigLocal, 2.6992188),
+        (0, false) => (Role::SlideBigBlue, HotRole::WideBigOpponent, 2.6992188),
+        (1, true) => (Role::SlideSmallRed, HotRole::WideSmallLocal, 1.7998047),
+        (1, false) => (Role::SlideSmallBlue, HotRole::WideSmallOpponent, 1.7998047),
         _ => return false,
     };
     let (x, y) = note_position(note);
@@ -392,7 +351,7 @@ fn draw_slide(
     if clips.sprite(out, movie, (x, y), note.age, scale, 0.0, alpha) {
         return true;
     }
-    let Some((sk, plate)) = skin.and_then(|sk| Some((sk, sk.role_or(role, name)?))) else {
+    let Some((sk, plate)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) else {
         return false;
     };
     let tint = [1.0, 1.0, 1.0, alpha];
@@ -409,14 +368,8 @@ fn draw_slide(
         tint,
         srgb,
     );
-    static SPARK_FRAMES: LazyLock<[String; 60]> =
-        LazyLock::new(|| std::array::from_fn(|i| format!("eff_bt_{i:02}")));
     let pose = note.age.rem_euclid(120) as u32 / 2;
-    let name = &SPARK_FRAMES[pose as usize];
-    let glow = sk.role_or(name, name).copied().or_else(|| {
-        sk.role("slide_sparks")
-            .and_then(|sheet| sheet.cell(pose, 10, 6))
-    });
+    let glow = sk.slide_spark(pose as usize).copied();
     if let Some(glow) = glow {
         // : the parent places (46,15) at the head. Inside it, the 92x30
         // bitmap has a zero pivot, so its centre is already at that point.
@@ -681,6 +634,7 @@ mod tests {
             atlas_h: 256,
             has_counter_row: false,
             score_panel: Default::default(),
+            hot: Default::default(),
         };
         let draw = |note: &SceneNote| {
             let mut out = vec![];
@@ -758,6 +712,7 @@ mod tests {
             .collect(),
             roles: Default::default(),
             score_panel: Default::default(),
+            hot: Default::default(),
         };
         let mut out = Vec::new();
         for distance in [0.0, 35.0, 36.0] {

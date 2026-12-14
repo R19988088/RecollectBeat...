@@ -71,10 +71,14 @@ impl log::Log for ConsoleLogger {
 async fn create_renderer(canvas: HtmlCanvasElement) -> Result<Renderer, JsValue> {
     let width = canvas.width().max(1);
     let height = canvas.height().max(1);
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+    let mut descriptor = wgpu::InstanceDescriptor {
         backends: wgpu::Backends::GL,
         ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
+    };
+    // The browser compositor already orders canvas frames. GL fences only add two
+    // fenceSync and three getSyncParameter calls per frame on this path.
+    descriptor.backend_options.gl.fence_behavior = wgpu::GlFenceBehavior::AutoFinish;
+    let instance = wgpu::Instance::new(descriptor);
     let surface = instance
         .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
         .map_err(|e| js_error(format!("canvas surface: {e}")))?;

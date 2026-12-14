@@ -1,5 +1,6 @@
 //! Built-in border MISS, placed by and the hit pool (/).
 use super::primitives::{push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use rbviewer_core::scene::SceneImpact;
 
@@ -34,12 +35,12 @@ pub(super) fn stage_band(
         BORDER_BOTTOM - height / 2.0
     };
     let alpha = f32::from(opacity) / 255.0;
-    let name = if red {
-        "damage_eff_red"
+    let role = if red {
+        HotRole::DamageEffRed
     } else {
-        "damage_eff_blue"
+        HotRole::DamageEffBlue
     };
-    if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(name, name)?))) {
+    if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) {
         push_sprite_rotated(
             out,
             x,
@@ -108,7 +109,7 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
             quad.uv_max[1] = middle;
         }
     };
-    let sparks = skin.and_then(|s| Some((s, s.role("miss_sparks")?.cell(pose, 7, 2)?)));
+    let sparks = skin.and_then(|s| Some((s, s.hot(HotRole::MissSparks)?.cell(pose, 7, 2)?)));
     if let Some((s, cell)) = sparks {
         draw_half(out, s, cell, 240.0, 1.0);
     } else {
@@ -136,7 +137,7 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
     if age == 0 {
         return;
     }
-    if let Some((s, flare)) = skin.and_then(|s| Some((s, s.role("miss_flare")?))) {
+    if let Some((s, flare)) = skin.and_then(|s| Some((s, s.hot(HotRole::MissFlare)?))) {
         let (scale, alpha) = if age <= 10 {
             (age.min(9) as f32 / 10.0, 1.0)
         } else {
@@ -208,6 +209,7 @@ mod tests {
             sprites: manifest.sprites,
             score_panel: Default::default(),
             has_counter_row: false,
+            hot: Default::default(),
         };
         let draw_at = |age, upper| {
             let miss = SceneImpact {

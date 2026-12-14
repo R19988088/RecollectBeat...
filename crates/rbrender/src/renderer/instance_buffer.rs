@@ -16,10 +16,11 @@ pub(super) const BUFFER_SLOTS: usize = 64;
 
 /// Compact GPU-side view of an [`Instance`].
 ///
-/// Animation ids and ticks stay CPU-only, colours and the corner radius use half floats, and
-/// flags share their word with the radius. UVs use normalized 16-bit pairs, which are more
-/// precise than half floats at atlas extents. This cuts each upload from 80 to 44 bytes and the
-/// vertex layout from six attributes to three without changing the instance-building code.
+/// Animation ids and ticks stay CPU-only, the corner radius, rotation and perspective use half
+/// floats, and flags share their word with the radius. Colours and UVs use normalized 16-bit
+/// pairs, which are both faster and more precise than half floats for 0..1 values. This cuts
+/// each upload from 80 to 44 bytes and the vertex layout from six attributes to three without
+/// changing the instance-building code.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(super) struct GpuInstance {
@@ -31,17 +32,53 @@ pub(super) struct GpuInstance {
 impl GpuInstance {
     pub(super) const IDENTITY: Self = Self {
         placement: [0.0, 0.0, 1.0, 1.0],
-        color_bounds: [0x3c003c00, 0x3c003c00, 0, u32::MAX],
+        color_bounds: [u32::MAX, u32::MAX, 0, u32::MAX],
         radius_transform: [0, 0x3c00_0000, 0],
     };
+}
+
+/// Bit-exact `half::f16::from_f32` for the normal finite range used by instance fields.
+///
+/// wasm32 has no float16 hardware conversion and the crate fallback costs several
+/// nanoseconds per call. Colours, rotations and radii are finite and nearly always
+/// normal half values, so take an integer-only round-to-nearest-even path and keep
+/// the crate for zero, subnormals, overflow and NaN.
+#[cfg(any(target_arch = "wasm32", test))]
+#[inline(always)]
+fn f16_bits_fast(value: f32) -> u16 {
+    let bits = value.to_bits();
+    let sign = (bits >> 16) & 0x8000;
+    let abs = bits & 0x7fff_ffff;
+    if abs == 0 {
+        return sign as u16;
+    }
+    let exp = abs >> 23;
+    if (113..=142).contains(&exp) {
+        let rem = abs & 0x1fff;
+        let lsb = (abs >> 13) & 1;
+        let round = u32::from(rem > 0x1000 || (rem == 0x1000 && lsb == 1));
+        let half = ((abs - (112 << 23)) >> 13) + round;
+        return (sign | half) as u16;
+    }
+    f16::from_f32(value).to_bits()
+}
+
+#[cfg(target_arch = "wasm32")]
+#[inline(always)]
+fn f16_bits(value: f32) -> u16 {
+    f16_bits_fast(value)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[inline(always)]
+fn f16_bits(value: f32) -> u16 {
+    f16::from_f32(value).to_bits()
 }
 
 impl From<&Instance> for GpuInstance {
     fn from(instance: &Instance) -> Self {
         debug_assert_eq!(instance.flags & !0xffff, 0);
-        let pair = |a: f32, b: f32| {
-            u32::from(f16::from_f32(a).to_bits()) | (u32::from(f16::from_f32(b).to_bits()) << 16)
-        };
+        let pair = |a: f32, b: f32| u32::from(f16_bits(a)) | (u32::from(f16_bits(b)) << 16);
         let unorm_pair = |a: f32, b: f32| {
             let quantize = |value: f32| (value.clamp(0.0, 1.0) * 65535.0 + 0.5) as u32;
             quantize(a) | (quantize(b) << 16)
@@ -54,13 +91,13 @@ impl From<&Instance> for GpuInstance {
                 instance.half[1],
             ],
             color_bounds: [
-                pair(instance.color[0], instance.color[1]),
-                pair(instance.color[2], instance.color[3]),
+                unorm_pair(instance.color[0], instance.color[1]),
+                unorm_pair(instance.color[2], instance.color[3]),
                 unorm_pair(instance.uv_min[0], instance.uv_min[1]),
                 unorm_pair(instance.uv_max[0], instance.uv_max[1]),
             ],
             radius_transform: [
-                (u32::from(f16::from_f32(instance.radius).to_bits()) << 16) | instance.flags,
+                (u32::from(f16_bits(instance.radius)) << 16) | instance.flags,
                 pair(instance.rotation_sin, instance.rotation_cos),
                 pair(instance.perspective[0], instance.perspective[1]),
             ],
@@ -171,6 +208,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn fast_f16_matches_the_crate_bit_for_bit() {
+        let mantissas = [
+            0, 1, 0x0fff, 0x1000, 0x1001, 0x1fff, 0x2000, 0x2a5a5a, 0x400000, 0x7fe000, 0x7fffff,
+        ];
+        for exponent in 0u32..=255 {
+            for mantissa in mantissas {
+                for sign in [0u32, 0x8000_0000] {
+                    let bits = sign | (exponent << 23) | mantissa;
+                    let value = f32::from_bits(bits);
+                    assert_eq!(
+                        f16_bits_fast(value),
+                        f16::from_f32(value).to_bits(),
+                        "bits {bits:#010x}"
+                    );
+                }
+            }
+        }
+        let mut state = 0x1234_5678u32;
+        for _ in 0..10_000 {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let value = f32::from_bits(state);
+            assert_eq!(f16_bits_fast(value), f16::from_f32(value).to_bits());
+        }
+    }
+
+    #[test]
     fn gpu_instance_is_compact_and_preserves_hot_fields() {
         assert_eq!(size_of::<GpuInstance>(), 44);
         let instance = Instance {
@@ -203,21 +268,8 @@ mod tests {
         };
         assert!(close(unpack_unorm(packed.color_bounds[2]), [0.125, 0.25]));
         assert!(close(unpack_unorm(packed.color_bounds[3]), [0.5, 0.75]));
-        assert_eq!(
-            packed.color_bounds[..2]
-                .iter()
-                .map(|word| {
-                    [
-                        f16::from_bits(*word as u16),
-                        f16::from_bits((*word >> 16) as u16),
-                    ]
-                })
-                .collect::<Vec<_>>(),
-            [
-                [f16::from_f32(1.0), f16::from_f32(0.5)],
-                [f16::from_f32(0.25), f16::from_f32(0.75)],
-            ]
-        );
+        assert!(close(unpack_unorm(packed.color_bounds[0]), [1.0, 0.5]));
+        assert!(close(unpack_unorm(packed.color_bounds[1]), [0.25, 0.75]));
         assert_eq!(packed.radius_transform[0] & 0xffff, instance.flags);
         assert_eq!(
             f16::from_bits((packed.radius_transform[0] >> 16) as u16),

@@ -1,5 +1,6 @@
 //! Built-in ordinary hit and KEEP artwork for the pools in.
 use super::primitives::push_sprite_rotated;
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use rbviewer_core::scene::{ImpactKind, SceneImpact};
 
@@ -28,14 +29,16 @@ pub(super) fn draw(
             true,
         );
     };
-    let sparks = skin.role("hit_sparks").and_then(|s| s.cell(age, 10, 3));
+    let sparks = skin
+        .hot(HotRole::HitSparks)
+        .and_then(|s| s.cell(age, 10, 3));
     if let Some(sparks) = &sparks {
         draw(sparks, y, 250.0, 266.0);
     }
     // Only the default ordinary hit adds the two upward columns. Their bottom
     // edges remain on the contact point even for an upper-half hit.
     if impact.kind == ImpactKind::Hit && !alternate && (1..12).contains(&age) {
-        if let Some(column) = skin.role("hit_column") {
+        if let Some(column) = skin.hot(HotRole::HitColumn) {
             let fade = age.saturating_sub(2);
             let fixed_tenth = |tenths: u32| ((tenths * 1024) / 10) as f32 / 1024.0;
             let w = 64.0 * fixed_tenth(20 - 2 * fade);
@@ -94,6 +97,7 @@ mod tests {
             atlas_h: 256,
             score_panel: Default::default(),
             has_counter_row: false,
+            hot: Default::default(),
         };
         for (upper, y) in [(true, 204), (false, 1098)] {
             let at = |age, kind, alternate| {

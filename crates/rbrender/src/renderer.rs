@@ -879,6 +879,7 @@ impl Renderer {
             roles,
             atlas_w: width,
             atlas_h: height,
+            hot: Default::default(),
         };
         skin.score_panel = score::ScorePanel::load(&skin);
         skin.has_counter_row = gauges::has_counter_row(&skin);

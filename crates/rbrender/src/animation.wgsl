@@ -22,7 +22,7 @@ fn vs_main(@location(0) position_uv: vec4<f32>, @location(1) mult: vec4<f32>,
     let angle = unpack2x16float(radius_transform.y);
     let rotation = mat2x2<f32>(vec2(angle.y, -angle.x), angle);
     let logical = center + rotation * (position * extent);
-    let color = vec4<f32>(unpack2x16float(color_bounds.x), unpack2x16float(color_bounds.y));
+    let color = vec4<f32>(unpack2x16unorm(color_bounds.x), unpack2x16unorm(color_bounds.y));
     let tint = vec4(1.0, 1.0, 1.0, color.a);
     return VertexOut(vec4<f32>(logical * globals.scale + globals.offset, 0.0, 1.0) * w, uv, mult * tint, add * tint);
 }

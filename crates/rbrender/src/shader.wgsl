@@ -40,8 +40,8 @@ fn vs_main(
     let center = placement.xy;
     let half_size = placement.zw;
     let color = vec4<f32>(
-        unpack2x16float(color_bounds.x),
-        unpack2x16float(color_bounds.y),
+        unpack2x16unorm(color_bounds.x),
+        unpack2x16unorm(color_bounds.y),
     );
     let bounds = vec4<f32>(
         unpack2x16unorm(color_bounds.z),

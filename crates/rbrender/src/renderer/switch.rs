@@ -2,6 +2,7 @@
 
 use super::note_animation::{switch_body, switch_head, tag, NoteClips};
 use super::primitives::{note_color, push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin};
 use crate::animation::Role;
 use rbviewer_core::scene::{Kind, SceneNote};
@@ -64,15 +65,15 @@ pub(super) fn draw(
             continue;
         }
         let on = i.is_multiple_of(2);
-        let (role, name) = if on {
-            ("switch_body_on", "swich_long_body_on")
+        let role = if on {
+            HotRole::SwitchBodyOn
         } else {
-            ("switch_body_off", "swich_long_body_off")
+            HotRole::SwitchBodyOff
         };
         // A static skin supplies one whole segment regardless of its image resolution.
         let pos = center(length);
         let first = out.len();
-        if !art.atlas(out, (role, name), pos, Some(length), opacity) {
+        if !art.atlas(out, role, pos, Some(length), opacity) {
             let shade = if on { 0.62 } else { 0.62 * 0.58 };
             push_rotated_rect(
                 out,
@@ -173,13 +174,13 @@ impl SwitchArt<'_> {
     fn atlas(
         &self,
         out: &mut Vec<Instance>,
-        (role, name): (&str, &str),
+        role: HotRole,
         (x, y): (f32, f32),
         height: Option<f32>,
         alpha: f32,
     ) -> bool {
         let Some(skin) = self.skin else { return false };
-        let Some(sprite) = skin.role_or(role, name) else {
+        let Some(sprite) = skin.hot(role) else {
             return false;
         };
         push_sprite_rotated(
@@ -201,11 +202,11 @@ impl SwitchArt<'_> {
 
     fn tail(&self, out: &mut Vec<Instance>, note: &SceneNote, pos: (f32, f32), fill: [f32; 2]) {
         let (bg, rim) = if note.top {
-            ("switch_tail_bg_top", "switch_tail_top")
+            (HotRole::SwitchTailBgTop, HotRole::SwitchTailTop)
         } else if note.red {
-            ("switch_tail_bg_local", "switch_tail_local")
+            (HotRole::SwitchTailBgLocal, HotRole::SwitchTailLocal)
         } else {
-            ("switch_tail_bg_opponent", "switch_tail_opponent")
+            (HotRole::SwitchTailBgOpponent, HotRole::SwitchTailOpponent)
         };
         let tick = self.clips.layer(Role::SwitchTail).map_or(0, |layer| {
             layer
@@ -223,12 +224,11 @@ impl SwitchArt<'_> {
         );
         let opacity = note.opacity();
         let first = out.len();
-        let background =
-            animated || self.atlas(out, (bg, "long_tail_bg_switch"), pos, None, opacity);
+        let background = animated || self.atlas(out, bg, pos, None, opacity);
         if background && !animated {
             apply_fill(out, first, fill);
         }
-        let edge = self.atlas(out, (rim, "long_tail_switch"), pos, None, opacity);
+        let edge = self.atlas(out, rim, pos, None, opacity);
         if !background && !edge {
             let mut color = note_color(Kind::SwitchLong, note.top, note.red);
             color[3] = opacity;
@@ -250,9 +250,9 @@ impl SwitchArt<'_> {
             return;
         }
         let key = if on {
-            ("switch_head_on", "swich_on")
+            HotRole::SwitchHeadOn
         } else {
-            ("switch_head_off", "swich_off_00")
+            HotRole::SwitchHeadOff
         };
         if !self.atlas(out, key, pos, None, opacity) {
             let tint = if on {
@@ -267,7 +267,7 @@ impl SwitchArt<'_> {
         if tick >= 0 {
             let (alpha, rotation) = switch_head_pulse(tick);
             let highlight = if on {
-                ("switch_head_on_highlight", "swich_eff_on")
+                HotRole::SwitchHeadOnHighlight
             } else {
                 key
             };
@@ -278,18 +278,12 @@ impl SwitchArt<'_> {
                 angle: self.angle - rotation,
                 ..*self
             };
-            if rotating.atlas(out, ("switch_head_glint", "swich_eff"), pos, None, opacity) {
+            if rotating.atlas(out, HotRole::SwitchHeadGlint, pos, None, opacity) {
                 out.last_mut().unwrap().flags |= 8;
             }
         }
         if !on {
-            self.atlas(
-                out,
-                ("switch_head_off_overlay", "swich_off_01"),
-                pos,
-                None,
-                opacity,
-            );
+            self.atlas(out, HotRole::SwitchHeadOffOverlay, pos, None, opacity);
         }
     }
 
@@ -373,6 +367,7 @@ mod tests {
             atlas_h: 1024,
             has_counter_row: false,
             score_panel: Default::default(),
+            hot: Default::default(),
         }
     }
 

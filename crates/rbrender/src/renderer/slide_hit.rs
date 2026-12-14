@@ -1,5 +1,6 @@
 //! Built-in art for the two slide hit pools (, / ).
 use super::primitives::push_sprite_rotated;
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use rbviewer_core::scene::SceneImpact;
 
@@ -10,11 +11,11 @@ pub(super) fn draw(
     alternate: bool,
     srgb: bool,
 ) -> bool {
-    let flash = sk.role("slide_burst_flash");
-    let column = sk.role("slide_burst_column");
-    let orbit = sk.role("slide_burst_orbit");
-    let streaks = sk.role("slide_burst_streaks");
-    let embers = sk.role("slide_burst_embers");
+    let flash = sk.hot(HotRole::SlideBurstFlash);
+    let column = sk.hot(HotRole::SlideBurstColumn);
+    let orbit = sk.hot(HotRole::SlideBurstOrbit);
+    let streaks = sk.hot(HotRole::SlideBurstStreaks);
+    let embers = sk.hot(HotRole::SlideBurstEmbers);
     if flash.is_none()
         && column.is_none()
         && orbit.is_none()

@@ -10,6 +10,7 @@ use rustc_hash::FxHashMap;
 use super::note_animation::NoteClips;
 use super::notes::{note_position, push_chain_links, push_douji_rings, push_note};
 use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin, VisualStyle};
 
 pub(super) struct SceneInstanceBuilder {
@@ -296,7 +297,7 @@ fn push_lane_guides(
             continue;
         }
         let texture = |out: &mut Vec<Instance>, role, y, w, h, opacity| {
-            let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(role, role)?))) else {
+            let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) else {
                 return false;
             };
             push_sprite_rotated(
@@ -318,7 +319,7 @@ fn push_lane_guides(
         let tick = guide.tick.rem_euclid(60);
         let y = line + 148.0 * direction;
         let opacity = alpha * f32::from(COLUMN[tick.min(60 - tick) as usize]) / 255.0;
-        if !texture(out, "top_assist_bg", y, 74.0, 200.0, opacity) {
+        if !texture(out, HotRole::TopAssistBg, y, 74.0, 200.0, opacity) {
             push_rect(
                 out,
                 x,
@@ -338,7 +339,7 @@ fn push_lane_guides(
             };
             let y = line + (45 + index * 56) as f32 * direction;
             let opacity = alpha * f32::from(level) / 255.0;
-            if !texture(out, "top_assist_line", y, 68.0, 62.0, opacity) {
+            if !texture(out, HotRole::TopAssistLine, y, 68.0, 62.0, opacity) {
                 let color = [0.16, 0.67, 0.16, opacity];
                 let start = out.len();
                 push_rect(

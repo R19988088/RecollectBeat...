@@ -3,11 +3,12 @@
 use super::note_animation::NoteClips;
 use super::notes::fallback_head;
 use super::primitives::{note_color, push_rect, push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use crate::animation::Role;
 use rbviewer_core::scene::{Kind, SceneNote};
 
-type Part = (&'static str, &'static str);
+type Part = HotRole;
 
 /// A skin may replace each layer independently. Keep the four sets of names
 /// static so that drawing a hold does not allocate strings per visible frame.
@@ -22,31 +23,31 @@ struct HoldParts {
 impl HoldParts {
     fn for_note(note: &SceneNote) -> Self {
         let head = match (note.top, note.red) {
-            (false, true) => ("long_head_local", "long_head_red"),
-            (false, false) => ("long_head_opponent", "long_head_blue"),
-            (true, true) => ("long_head_top_local", "long_head_top_red"),
-            (true, false) => ("long_head_top_opponent", "long_head_top_blue"),
+            (false, true) => HotRole::LongHeadLocal,
+            (false, false) => HotRole::LongHeadOpponent,
+            (true, true) => HotRole::LongHeadTopLocal,
+            (true, false) => HotRole::LongHeadTopOpponent,
         };
         let (fill, body, tail, tail_fill) = if note.top {
             (
-                ("long_head_bg_top", "long_head_bg_top"),
-                ("long_body_top", "long_body_top"),
-                ("long_tail_top", "long_tail_top"),
-                ("long_tail_bg_top", "long_tail_bg_top"),
+                HotRole::LongHeadBgTop,
+                HotRole::LongBodyTop,
+                HotRole::LongTailTop,
+                HotRole::LongTailBgTop,
             )
         } else if note.red {
             (
-                ("long_head_bg_local", "long_head_bg_red"),
-                ("long_body_local", "long_body_red"),
-                ("long_tail_local", "long_tail_red"),
-                ("long_tail_bg_local", "long_tail_bg_red"),
+                HotRole::LongHeadBgLocal,
+                HotRole::LongBodyLocal,
+                HotRole::LongTailLocal,
+                HotRole::LongTailBgLocal,
             )
         } else {
             (
-                ("long_head_bg_opponent", "long_head_bg_blue"),
-                ("long_body_opponent", "long_body_blue"),
-                ("long_tail_opponent", "long_tail_blue"),
-                ("long_tail_bg_opponent", "long_tail_bg_blue"),
+                HotRole::LongHeadBgOpponent,
+                HotRole::LongBodyOpponent,
+                HotRole::LongTailOpponent,
+                HotRole::LongTailBgOpponent,
             )
         };
         Self {
@@ -77,44 +78,40 @@ pub(super) fn draw(
     let tail = note.tail_pos.unwrap_or(head);
     let tint = [1.0, 1.0, 1.0, alpha];
     let color = note_color(Kind::Long, note.top, note.red);
-    let draw_sprite = |out: &mut Vec<_>,
-                       (role, name): Part,
-                       pos: (f32, f32),
-                       angle,
-                       chord: Option<f32>,
-                       additive| {
-        let Some(sk) = skin else { return false };
-        let Some(s) = sk.role_or(role, name).filter(|s| s.w > 0 && s.h > 0) else {
-            return false;
-        };
-        // anchors the body at its top centre (the tail).
-        // scales its native height by the chord / 312.
-        let ((x, y), height) = if let Some(length) = chord {
-            let ratio = s.h as f32 / 312.0;
-            let center = (
-                tail.0 + (head.0 - tail.0) * (ratio * 0.5),
-                tail.1 + (head.1 - tail.1) * (ratio * 0.5),
+    let draw_sprite =
+        |out: &mut Vec<_>, role: Part, pos: (f32, f32), angle, chord: Option<f32>, additive| {
+            let Some(sk) = skin else { return false };
+            let Some(s) = sk.hot(role).filter(|s| s.w > 0 && s.h > 0) else {
+                return false;
+            };
+            // anchors the body at its top centre (the tail).
+            // scales its native height by the chord / 312.
+            let ((x, y), height) = if let Some(length) = chord {
+                let ratio = s.h as f32 / 312.0;
+                let center = (
+                    tail.0 + (head.0 - tail.0) * (ratio * 0.5),
+                    tail.1 + (head.1 - tail.1) * (ratio * 0.5),
+                );
+                (center, length * ratio)
+            } else {
+                (pos, s.h as f32 * scale)
+            };
+            push_sprite_rotated(
+                out,
+                x,
+                y,
+                s.w as f32 * scale,
+                height,
+                s,
+                sk.atlas_w,
+                sk.atlas_h,
+                tint,
+                srgb,
+                angle,
+                additive,
             );
-            (center, length * ratio)
-        } else {
-            (pos, s.h as f32 * scale)
+            true
         };
-        push_sprite_rotated(
-            out,
-            x,
-            y,
-            s.w as f32 * scale,
-            height,
-            s,
-            sk.atlas_w,
-            sk.atlas_h,
-            tint,
-            srgb,
-            angle,
-            additive,
-        );
-        true
-    };
     let length = note.body_visible_px;
     if length > 0.0 {
         let center = ((head.0 + tail.0) * 0.5, (head.1 + tail.1) * 0.5);
@@ -200,11 +197,11 @@ pub(super) fn draw(
             // : two visible steps, two blank, starting on contact. The
             // built-in 130-square canvas includes the offset towards the cap.
             let key = if note.red {
-                "hold_tail_light_red"
+                HotRole::HoldTailLightRed
             } else {
-                "hold_tail_light_blue"
+                HotRole::HoldTailLightBlue
             };
-            draw_sprite(out, (key, key), tail, note.tail_angle, None, true);
+            draw_sprite(out, key, tail, note.tail_angle, None, true);
         }
     }
 }
@@ -237,12 +234,12 @@ fn contact_light(
         );
     };
     if let Some(cell) = skin
-        .role("hold_loop_sparks")
+        .hot(HotRole::HoldLoopSparks)
         .and_then(|s| s.cell(tick / 2, 6, 5))
     {
         draw(&cell, 1.8, 0.0);
     }
-    if let Some(ring) = skin.role("hold_loop_ring") {
+    if let Some(ring) = skin.hot(HotRole::HoldLoopRing) {
         // The last placement retains the preceding rotation terms and adjusts
         // its scale. It does not land at zero degrees until the next cycle.
         let (size, angle) = if tick == 59 {
@@ -252,7 +249,7 @@ fn contact_light(
         };
         draw(ring, size, angle);
     }
-    if let Some(glow) = skin.role("hold_loop_glow") {
+    if let Some(glow) = skin.hot(HotRole::HoldLoopGlow) {
         let size = if tick <= 30 {
             0.8 - 0.2 * tick as f32 / 30.0
         } else {
@@ -290,6 +287,7 @@ mod tests {
             has_counter_row: false,
             atlas_w: 256,
             atlas_h: 512,
+            hot: Default::default(),
         };
         play.advance_to(time_at_frame(arrival));
         let scene = play.scene();
@@ -299,7 +297,7 @@ mod tests {
         // must survive both a missing neighbour and the zero-length chord.
         for (x, key) in [(0, parts.body), (128, parts.tail_fill)] {
             skin.sprites.insert(
-                key.1.into(),
+                key.names().1.unwrap().into(),
                 Sprite {
                     x,
                     y: 0,
@@ -328,7 +326,11 @@ mod tests {
             .unwrap();
         assert_eq!(cap.center, [tail.0, tail.1]);
         assert_eq!(cap.flags, 9);
-        skin.sprites.get_mut(parts.body.1).unwrap().h = 312;
+        skin.sprites
+            .get_mut(parts.body.names().1.unwrap())
+            .unwrap()
+            .h = 312;
+        skin.invalidate_hot();
         out.clear();
         draw(&mut out, note, Some(&skin), NoteClips(None), 1.5, false);
         assert_eq!(out[0].half, [54.0, note.body_visible_px * 0.5]);

@@ -1,4 +1,5 @@
 use super::animation::AnimationLayer;
+use super::instance_buffer::GpuInstance;
 use super::Instance;
 use crate::animation::Role;
 
@@ -35,7 +36,7 @@ impl MovieSurface {
         surface.configure(&renderer.device, &config);
         let quad = renderer.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("UI movie quad"),
-            size: size_of::<Instance>() as u64,
+            size: size_of::<GpuInstance>() as u64,
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -192,7 +193,6 @@ impl super::Renderer {
         cover: bool,
         clear: wgpu::Color,
     ) -> Result<bool, String> {
-        use bytemuck::Zeroable;
         let (w, h) = (config.width, config.height);
         let texture = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(t)
@@ -208,20 +208,7 @@ impl super::Renderer {
                 return Err("overlay surface acquisition failed".into())
             }
         };
-        // Fill the viewport uniformly so the authored full-screen scrim also
-        // covers the margins on taller / wider Android screens.
-        let sx = w as f32 / layer.size[0];
-        let sy = h as f32 / layer.size[1];
-        let scale = if cover { sx.max(sy) } else { sx.min(sy) };
-        let quad = Instance {
-            half: [
-                scale * layer.size[0] / w as f32,
-                scale * layer.size[1] / h as f32,
-            ],
-            color: [1.0; 4],
-            rotation_cos: 1.0,
-            ..Instance::zeroed()
-        };
+        let quad = movie_quad(layer.size, w, h, cover);
         let globals = super::Globals {
             scale: [1.0, -1.0],
             offset: [0.0; 2],
@@ -255,5 +242,42 @@ impl super::Renderer {
         self.queue.submit(Some(encoder.finish()));
         self.queue.present(texture);
         Ok(true)
+    }
+}
+
+fn movie_quad(layer_size: [f32; 2], width: u32, height: u32, cover: bool) -> GpuInstance {
+    use bytemuck::Zeroable;
+    // Fill the viewport uniformly so the authored full-screen scrim also
+    // covers the margins on taller / wider Android screens.
+    let sx = width as f32 / layer_size[0];
+    let sy = height as f32 / layer_size[1];
+    let scale = if cover { sx.max(sy) } else { sx.min(sy) };
+    GpuInstance::from(&Instance {
+        half: [
+            scale * layer_size[0] / width as f32,
+            scale * layer_size[1] / height as f32,
+        ],
+        color: [1.0; 4],
+        rotation_cos: 1.0,
+        ..Instance::zeroed()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn movie_quad_matches_the_animation_instance_layout() {
+        assert_eq!(std::mem::size_of::<GpuInstance>(), 44);
+        let fit = movie_quad([768.0, 1360.0], 1080, 2340, false);
+        assert_eq!((fit.placement[0], fit.placement[1]), (0.0, 0.0));
+        assert_eq!(fit.placement[2], 1.0);
+        let expected_fit_y = (1080.0 / 768.0) * (1360.0 / 2340.0);
+        assert!((fit.placement[3] - expected_fit_y).abs() < 1e-6);
+        let cover = movie_quad([768.0, 1360.0], 1080, 2340, true);
+        let expected_cover_x = (2340.0 / 1360.0) * (768.0 / 1080.0);
+        assert!((cover.placement[2] - expected_cover_x).abs() < 1e-6);
+        assert_eq!(cover.placement[3], 1.0);
     }
 }
