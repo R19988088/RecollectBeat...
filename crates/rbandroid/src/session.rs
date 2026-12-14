@@ -184,6 +184,12 @@ struct ScheduledSfx {
     action: ScheduledAction,
 }
 
+const LOCAL_SFX_JUST: u16 = 1 << 0;
+const LOCAL_SFX_GREAT: u16 = 1 << 1;
+const LOCAL_SFX_GOOD: u16 = 1 << 2;
+const LOCAL_SFX_LONG_ON: u16 = 1 << 3;
+const LOCAL_SFX_LONG_END: u16 = 1 << 4;
+
 // waits for the 40-step transition, then waits 60 more steps.
 pub(crate) const RESULT_ENTRANCE_LEAD: i32 = 40 + 60;
 
@@ -207,6 +213,10 @@ pub struct Session {
     scheduled_sfx: Vec<ScheduledSfx>,
     /// Number of judgement events already scanned for sound triggers.
     sfx_cursor: usize,
+    /// One-shot dedupe for the current local judgement frame. Simultaneous chord objects and
+    /// a head with a same-frame switch point sound once per voice, matching the viewer.
+    local_sfx_frame: std::cell::Cell<i32>,
+    local_sfx_mask: std::cell::Cell<u16>,
     /// The next real DAC anchor after a start/resume rebases instead of smoothing away the
     /// difference from the nominal write-head estimate.
     rebase_clock_on_anchor: bool,
@@ -305,6 +315,15 @@ fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
     }
 }
 
+fn local_hit_bit(grade: Grade) -> Option<u16> {
+    match grade {
+        Grade::Just => Some(LOCAL_SFX_JUST),
+        Grade::Great => Some(LOCAL_SFX_GREAT),
+        Grade::Good => Some(LOCAL_SFX_GOOD),
+        _ => None,
+    }
+}
+
 /// Chart arrivals may round to adjacent logic frames even when two objects are authored as a
 /// mirror pair. Pairing therefore allows this many steps around the nominal local arrival.
 const RIVAL_PAIR_WINDOW_STEPS: i32 = 2;
@@ -365,6 +384,27 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
             .get(index)
             .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
     };
+    let mut seen_one_shots = std::collections::HashSet::new();
+    let mut push_one_shot = |schedule: &mut Vec<ScheduledSfx>,
+                             frame: i32,
+                             note_index: usize,
+                             key: &'static str,
+                             fallback: Option<&'static str>,
+                             rival: bool,
+                             layer: ScheduledLayer| {
+        if !seen_one_shots.insert((frame, key, rival)) {
+            return;
+        }
+        schedule.push(ScheduledSfx {
+            frame,
+            note_index,
+            action: ScheduledAction::OneShot {
+                key,
+                fallback,
+                layer,
+            },
+        });
+    };
     let manual = source.options().mode != Mode::Auto;
     let local_frames = manual.then(|| LocalSoundFrames::collect(source));
     replay.advance_to(time_at_frame(replay.end_frame()));
@@ -397,39 +437,39 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
                     } else {
                         (grade_key, None)
                     };
-                    schedule.push(ScheduledSfx {
-                        frame: event.frame,
-                        note_index: event.note_index,
-                        action: ScheduledAction::OneShot {
-                            key,
-                            fallback,
-                            layer: ScheduledLayer::Hit { rival },
-                        },
-                    });
+                    push_one_shot(
+                        &mut schedule,
+                        event.frame,
+                        event.note_index,
+                        key,
+                        fallback,
+                        rival,
+                        ScheduledLayer::Hit { rival },
+                    );
                     if !rival && event.grade == Grade::Just {
-                        schedule.push(ScheduledSfx {
-                            frame: event.frame,
-                            note_index: event.note_index,
-                            action: ScheduledAction::OneShot {
-                                key: "hit_correct",
-                                fallback: None,
-                                layer: ScheduledLayer::Correct,
-                            },
-                        });
+                        push_one_shot(
+                            &mut schedule,
+                            event.frame,
+                            event.note_index,
+                            "hit_correct",
+                            None,
+                            false,
+                            ScheduledLayer::Correct,
+                        );
                     }
                     if !rival
                         && event.kind == EventKind::Hit
                         && note_meta(event.note_index).is_some_and(|(long, _)| long)
                     {
-                        schedule.push(ScheduledSfx {
-                            frame: event.frame,
-                            note_index: event.note_index,
-                            action: ScheduledAction::OneShot {
-                                key: "long_on",
-                                fallback: None,
-                                layer: ScheduledLayer::Hit { rival: false },
-                            },
-                        });
+                        push_one_shot(
+                            &mut schedule,
+                            event.frame,
+                            event.note_index,
+                            "long_on",
+                            None,
+                            false,
+                            ScheduledLayer::Hit { rival: false },
+                        );
                         schedule.push(ScheduledSfx {
                             frame: event.frame,
                             note_index: event.note_index,
@@ -450,15 +490,15 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
                     action: ScheduledAction::LoopEnd,
                 });
                 if event.kind == EventKind::TailKeep {
-                    schedule.push(ScheduledSfx {
-                        frame: event.frame,
-                        note_index: event.note_index,
-                        action: ScheduledAction::OneShot {
-                            key: "long_end",
-                            fallback: None,
-                            layer: ScheduledLayer::Hit { rival: false },
-                        },
-                    });
+                    push_one_shot(
+                        &mut schedule,
+                        event.frame,
+                        event.note_index,
+                        "long_end",
+                        None,
+                        false,
+                        ScheduledLayer::Hit { rival: false },
+                    );
                 }
             }
             _ => {}
@@ -576,6 +616,8 @@ impl Session {
             sfx: SfxConfig::default(),
             scheduled_sfx,
             sfx_cursor: 0,
+            local_sfx_frame: std::cell::Cell::new(i32::MIN),
+            local_sfx_mask: std::cell::Cell::new(0),
             rebase_clock_on_anchor: false,
             judge_area_percent,
             active_holds: std::collections::HashMap::new(),
@@ -673,6 +715,8 @@ impl Session {
                 self.clock.reset();
                 self.chart_t = None;
                 self.sfx_cursor = 0;
+                self.local_sfx_frame.set(i32::MIN);
+                self.local_sfx_mask.set(0);
                 self.active_holds.clear();
                 self.audio.release_all_sfx_loops();
                 let anchor = self.audio.begin(now_ns);
@@ -718,6 +762,8 @@ impl Session {
         self.clock.reset();
         self.rebase_clock_on_anchor = false;
         self.sfx_cursor = 0;
+        self.local_sfx_frame.set(i32::MIN);
+        self.local_sfx_mask.set(0);
         self.active_holds.clear();
         self.chart_t = None;
         self.phase = Phase::Ready;
@@ -781,6 +827,20 @@ impl Session {
     /// Live-update the judgement sound configuration (volumes double as on/off switches).
     pub fn set_sfx_config(&mut self, sfx: SfxConfig) {
         self.sfx = sfx;
+    }
+
+    /// Mark one local one-shot voice in a judgement frame. Chord objects and a long head with
+    /// a same-frame switch point share one voice, matching the viewer's frame-grouped playback.
+    fn allow_local_sfx(&self, frame: i32, bit: u16) -> bool {
+        if self.local_sfx_frame.get() != frame {
+            self.local_sfx_frame.set(frame);
+            self.local_sfx_mask.set(0);
+        }
+        if self.local_sfx_mask.get() & bit != 0 {
+            return false;
+        }
+        self.local_sfx_mask.set(self.local_sfx_mask.get() | bit);
+        true
     }
 
     /// Sound a tap or a switch point. The rival half takes the family's `rival` voice when the
@@ -852,7 +912,9 @@ impl Session {
             match event.kind {
                 EventKind::Hit => {
                     if let Some(key) = hit_key {
-                        let sounded = self.sound_tap(key, event.grade, rival);
+                        let sounded = local_hit_bit(event.grade)
+                            .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
+                            && self.sound_tap(key, event.grade, rival);
                         self.sfx_telemetry.record(rival, sounded);
                     }
                     if !rival && hit_key.is_some() {
@@ -860,7 +922,9 @@ impl Session {
                             if is_long {
                                 let loop_id = format!("keep{}", event.note_index);
                                 if self.sfx.hit_gain > 0.0 {
-                                    self.audio.trigger_sfx("long_on", self.sfx.hit_gain);
+                                    if self.allow_local_sfx(event.frame, LOCAL_SFX_LONG_ON) {
+                                        self.audio.trigger_sfx("long_on", self.sfx.hit_gain);
+                                    }
                                     self.audio.loop_sfx(
                                         &loop_id,
                                         "long_loop",
@@ -878,7 +942,9 @@ impl Session {
                     // graded one-shot (the families ship no dedicated point sound). The keep
                     // loop and caption continue; a point never ends them.
                     if let Some(key) = hit_key {
-                        let sounded = self.sound_tap(key, event.grade, rival);
+                        let sounded = local_hit_bit(event.grade)
+                            .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
+                            && self.sound_tap(key, event.grade, rival);
                         self.sfx_telemetry.record(rival, sounded);
                     }
                 }
@@ -897,7 +963,10 @@ impl Session {
                     if self.active_holds.remove(&event.note_index).is_some() {
                         self.audio
                             .release_sfx_loop(&format!("keep{}", event.note_index));
-                        if event.kind == EventKind::TailKeep && self.sfx.hit_gain > 0.0 {
+                        if event.kind == EventKind::TailKeep
+                            && self.sfx.hit_gain > 0.0
+                            && self.allow_local_sfx(event.frame, LOCAL_SFX_LONG_END)
+                        {
                             self.audio.trigger_sfx("long_end", self.sfx.hit_gain);
                         }
                     }

@@ -96,6 +96,45 @@ fn chart_with_rival_offset_at(
     .to_string()
 }
 
+fn chart_with_local_pair() -> String {
+    let note = |id: i32, position: i32| {
+        serde_json::json!({
+            "starttime": 0,
+            "flytime": 2300,
+            "id": id,
+            "source": -1,
+            "numreflectnotes": 0,
+            "reflectnotes": [],
+            "numalsoreflectednotes": 0,
+            "side": 0,
+            "istop": 0,
+            "type": 0,
+            "lolength": 0,
+            "position": position,
+            "isset": 0,
+            "magicnumber": 16,
+            "chainlastid": -1,
+            "chainnextid": -1,
+            "chainid": 0,
+            "chaindeltatime": 0
+        })
+    };
+    serde_json::json!({
+        "header": 1179009618,
+        "type": 20,
+        "startbpm": 120.0,
+        "length": 6000,
+        "numnotes": 2,
+        "numbpmchanges": 0,
+        "numgeneratednotes": 2,
+        "numsopoints": 0,
+        "notes": [note(0, 3), note(1, 4)],
+        "bpmchanges": [],
+        "sopoints": []
+    })
+    .to_string()
+}
+
 fn chart_with_random_lane_pair() -> String {
     let note = |id: i32, starttime: i32, flytime: i32, side: i32| {
         serde_json::json!({
@@ -939,6 +978,95 @@ fn manual_mirrored_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
             "one touch requests one local attack at offset {offset_ms}ms: {sounds:?}"
         );
     }
+}
+
+#[test]
+fn manual_chord_dedupes_one_shot_voices_within_a_judgement_frame() {
+    let dir = write_song_dir_with_chart("manual-chord-dedup", &chart_with_local_pair());
+    let (sounds, _, sink) = recorder(&LOCAL_BANK);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0);
+
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(0)) * 1e9).round() as i64;
+    for (pointer, index) in [(1, 0), (2, 1)] {
+        let (x, y) = session.target_point(index);
+        session.push_touch(input::RawTouch {
+            pointer,
+            action: input::TouchAction::Down,
+            x: x as f32,
+            y: y as f32,
+            event_time_ns: arrival_ns,
+        });
+        session.push_touch(input::RawTouch {
+            pointer,
+            action: input::TouchAction::Up,
+            x: x as f32,
+            y: y as f32,
+            event_time_ns: arrival_ns + 8_000_000,
+        });
+    }
+    session.advance(arrival_ns as u128 + 100_000_000);
+
+    assert_eq!(state(&session)["just"], 2, "both chord objects are judged");
+    let sounds = sounds.lock().unwrap().clone();
+    assert_eq!(
+        sounds.iter().filter(|(key, _)| key == "hit_just").count(),
+        1,
+        "a chord shares one local one-shot voice: {sounds:?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn autoplay_schedule_dedupes_one_shot_voices_within_a_frame() {
+    let dir = write_song_dir_with_chart("autoplay-chord-schedule-dedup", &chart_with_local_pair());
+    let (_, scheduled, sink) = recorder(&LOCAL_BANK);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        true,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert_eq!(
+        scheduled
+            .iter()
+            .filter(|(key, _, _)| key == "hit_just")
+            .count(),
+        1,
+        "AutoPlay schedules one voice per frame and key: {scheduled:?}"
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
