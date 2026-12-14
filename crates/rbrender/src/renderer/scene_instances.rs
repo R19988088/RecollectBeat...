@@ -17,6 +17,7 @@ pub(super) struct SceneInstanceBuilder {
     visible_note_indices: Vec<u32>,
     beam_group_indices: FxHashMap<(u8, bool, i32), usize>,
     beam_groups: Vec<Vec<(f32, f32)>>,
+    collection_note_indices: Vec<usize>,
 }
 
 impl SceneInstanceBuilder {
@@ -26,6 +27,7 @@ impl SceneInstanceBuilder {
             visible_note_indices: Vec::new(),
             beam_group_indices: FxHashMap::default(),
             beam_groups: Vec::new(),
+            collection_note_indices: Vec::new(),
         }
     }
 
@@ -67,11 +69,15 @@ impl SceneInstanceBuilder {
         if style.lane_guide {
             push_lane_guides(out, scene, surface_srgb, skin, clips);
         }
-        if scene
-            .notes
-            .iter()
-            .any(|note| note.chain_next_index().is_some())
-        {
+        self.collection_note_indices.clear();
+        let mut has_chain = false;
+        for (index, note) in scene.notes.iter().enumerate() {
+            has_chain |= note.chain_next_index().is_some();
+            if note.collection_head.is_some() || !note.collection_points.is_empty() {
+                self.collection_note_indices.push(index);
+            }
+        }
+        if has_chain {
             self.refresh_visible_notes(&scene.notes);
             push_chain_links(out, scene, surface_srgb, skin, &self.visible_notes);
         }
@@ -117,7 +123,8 @@ impl SceneInstanceBuilder {
                 style.multi_fx,
             );
         }
-        for note in &scene.notes {
+        for &index in &self.collection_note_indices {
+            let note = &scene.notes[index];
             super::notes::push_collection_marks(
                 out,
                 note,
