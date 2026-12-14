@@ -60,11 +60,13 @@ struct AtlasBuild {
     plan: AtlasPlan,
 }
 
-struct AtlasLayer {
-    bind_group: wgpu::BindGroup,
+pub(super) struct AtlasLayer {
+    pub(super) bind_group: wgpu::BindGroup,
     vertices: wgpu::Buffer,
-    draws: Vec<Draw>,
-    frame_ranges: BTreeMap<(usize, usize), Range<usize>>,
+    /// Remapped CPU vertices kept for frame-coherent batching.
+    pub(super) source_vertices: Vec<Vertex>,
+    pub(super) draws: Vec<Draw>,
+    pub(super) frame_ranges: BTreeMap<(usize, usize), Range<usize>>,
 }
 
 pub(super) struct AnimationLayer {
@@ -75,7 +77,7 @@ pub(super) struct AnimationLayer {
     draws: Vec<Draw>,
     pub(super) frames: AnimationFrames,
     pub size: [f32; 2],
-    atlas: Option<AtlasLayer>,
+    pub(super) atlas: Option<AtlasLayer>,
 }
 
 fn ceil_sqrt(value: u64) -> u64 {
@@ -564,6 +566,7 @@ fn upload_atlas(
     Some(AtlasLayer {
         bind_group,
         vertices,
+        source_vertices: build.vertices,
         draws: build.draws,
         frame_ranges: build.frames,
     })

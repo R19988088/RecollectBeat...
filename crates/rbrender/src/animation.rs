@@ -639,7 +639,7 @@ pub(crate) struct Draw {
 }
 
 /// Pixel pipelines selected by the gameplay driver.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd, Hash)]
 pub(crate) enum Blend {
     Normal,
     Add,

@@ -20,6 +20,10 @@ pub(super) struct FrameDiagnostics {
     pub(super) animation_instances: usize,
     /// `draw` calls issued by the ordinary quad path.
     pub(super) ordinary_quad_draw_calls: usize,
+    /// Draw calls issued by the frame-coherent animation batch path.
+    pub(super) animation_batch_draws: usize,
+    /// Vertices uploaded for the frame-coherent animation batch path.
+    pub(super) animation_batch_vertices: usize,
 }
 
 #[derive(Debug, Default)]
@@ -93,6 +97,8 @@ impl DiagnosticsHandle {
             "animation_single_runs": frame.animation_single_runs,
             "animation_instances": frame.animation_instances,
             "ordinary_quad_draw_calls": frame.ordinary_quad_draw_calls,
+            "animation_batch_draws": frame.animation_batch_draws,
+            "animation_batch_vertices": frame.animation_batch_vertices,
         })
         .to_string()
     }

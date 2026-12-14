@@ -10,6 +10,7 @@
 //! surface. Platform shells create the [`wgpu::Instance`] and the [`wgpu::Surface`]; everything
 //! after that is shared.
 
+use std::collections::HashMap;
 use std::mem::size_of;
 
 use bytemuck::{Pod, Zeroable};
@@ -83,11 +84,86 @@ struct Instance {
     animation_tick: i32,
 }
 
+const IDENTITY_INSTANCE: Instance = Instance {
+    center: [0.0; 2],
+    half: [1.0; 2],
+    color: [1.0; 4],
+    radius: 0.0,
+    uv_min: [0.0; 2],
+    uv_max: [1.0; 2],
+    flags: 0,
+    rotation_sin: 0.0,
+    rotation_cos: 1.0,
+    perspective: [0.0; 2],
+    animation_id: 0,
+    animation_tick: 0,
+};
+
 const INSTANCE_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
     0 => Float32x4, 1 => Float32x4, 2 => Float32, 3 => Float32x4, 4 => Uint32, 5 => Float32x4
 ];
 
 const INITIAL_INSTANCE_CAPACITY: usize = 2048;
+const BATCH_BUFFER_SLOTS: usize = 8;
+const INITIAL_BATCH_VERTEX_CAPACITY: usize = 16 * 1024;
+
+/// One frame-coherent animation draw bucket: every instance of a role samples the same authored
+/// subdraw group, so their transformed vertices can share one non-instanced draw.
+struct BatchBucket {
+    first: u32,
+    vertices: Vec<crate::animation::Vertex>,
+}
+
+/// One ordered unit of the playfield draw list. Ordinary quads keep their original ranges;
+/// animation vertices are folded into frame-coherent buckets.
+enum RenderOp {
+    Quads {
+        order: u32,
+        start: u32,
+        end: u32,
+    },
+    Batch {
+        order: u32,
+        rank: u32,
+        role: u32,
+        group: u16,
+        blend: crate::animation::Blend,
+        vertices: std::ops::Range<u32>,
+    },
+    Fallback {
+        order: u32,
+        rank: u32,
+        role: u32,
+        sampled: (usize, usize),
+        start: u32,
+        end: u32,
+    },
+}
+
+impl RenderOp {
+    fn key(&self) -> (u32, u32, u32, u16, u8) {
+        match self {
+            RenderOp::Quads { order, .. } => (*order, 0, 0, 0, 0),
+            RenderOp::Batch {
+                order,
+                rank,
+                group,
+                blend,
+                ..
+            } => (*order, 1, *rank, *group, *blend as u8),
+            RenderOp::Fallback { order, rank, .. } => (*order, 1, *rank, 0, 0),
+        }
+    }
+}
+
+#[derive(Default)]
+struct BatchStats {
+    draws: usize,
+    vertices: usize,
+    runs: usize,
+    single_runs: usize,
+    instances: usize,
+}
 
 /// Visual-style bundle handed to the scene instance builder every frame: the user's customize
 /// choices that affect drawing but never judgement.
@@ -204,6 +280,13 @@ pub struct Renderer {
     globals: wgpu::Buffer,
     sampler: wgpu::Sampler,
     instance_buffer: InstanceBuffer,
+    batch_buckets: HashMap<(u32, u16, crate::animation::Blend), BatchBucket>,
+    batch_vertices: Vec<crate::animation::Vertex>,
+    batch_vertex_buffers: [wgpu::Buffer; BATCH_BUFFER_SLOTS],
+    batch_vertex_slot: usize,
+    batch_vertex_capacity: usize,
+    identity_instance: wgpu::Buffer,
+    render_ops: Vec<RenderOp>,
     peak_frame_instances: usize,
     frame_diagnostics: FrameDiagnostics,
     background_cache: BackgroundCache,
@@ -469,6 +552,14 @@ impl Renderer {
             &lettering,
         );
         let instance_buffer = InstanceBuffer::new(&device, INITIAL_INSTANCE_CAPACITY);
+        let batch_vertex_buffers = std::array::from_fn(|_| {
+            create_batch_vertex_buffer(&device, INITIAL_BATCH_VERTEX_CAPACITY)
+        });
+        let identity_instance = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("rbviewer batch identity instance"),
+            contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
 
         Ok(Renderer {
             surface,
@@ -493,6 +584,13 @@ impl Renderer {
             globals,
             sampler,
             instance_buffer,
+            batch_buckets: HashMap::new(),
+            batch_vertices: Vec::with_capacity(INITIAL_BATCH_VERTEX_CAPACITY),
+            batch_vertex_buffers,
+            batch_vertex_slot: 0,
+            batch_vertex_capacity: INITIAL_BATCH_VERTEX_CAPACITY,
+            identity_instance,
+            render_ops: Vec::new(),
             peak_frame_instances: 0,
             frame_diagnostics: FrameDiagnostics::default(),
             background_cache: BackgroundCache::new(),
@@ -829,6 +927,158 @@ impl Renderer {
             .map_or(0, animation::AnimationLayer::duration)
     }
 
+    /// Fold this frame's animation instances into role/subdraw buckets. Every instance of a
+    /// bucket shares the authored subdraw, so one non-instanced draw covers all of them. The
+    /// authored subdraw order stays intact; only different instances of the same role are
+    /// coalesced.
+    fn prepare_animation_batches(&mut self, enabled: bool) -> BatchStats {
+        self.render_ops.clear();
+        self.batch_vertices.clear();
+        for bucket in self.batch_buckets.values_mut() {
+            bucket.first = u32::MAX;
+            bucket.vertices.clear();
+        }
+        let mut stats = BatchStats::default();
+        let instances_len = self.instance_buffer.len();
+        if instances_len == 0 {
+            return stats;
+        }
+        if !enabled {
+            self.render_ops.push(RenderOp::Quads {
+                order: 0,
+                start: 0,
+                end: instances_len as u32,
+            });
+            return stats;
+        }
+        let animations = &self.animations;
+        let instances = self.instance_buffer.instances();
+        let mut ranks: HashMap<u32, u32> = HashMap::new();
+        let mut next_rank = 0u32;
+        let mut ordinary_start = 0usize;
+        let mut i = 0usize;
+        while i < instances.len() {
+            let role = instances[i].animation_id;
+            let Some(layer) = animations.get(&role) else {
+                i += 1;
+                continue;
+            };
+            let sampled = layer.sample_key(instances[i].animation_tick);
+            if ordinary_start < i {
+                self.render_ops.push(RenderOp::Quads {
+                    order: ordinary_start as u32,
+                    start: ordinary_start as u32,
+                    end: i as u32,
+                });
+            }
+            let rank = *ranks.entry(role).or_insert_with(|| {
+                let rank = next_rank;
+                next_rank += 1;
+                rank
+            });
+            let end = animation_run_end(instances, i, sampled, |tick| layer.sample_key(tick));
+            stats.runs += 1;
+            stats.instances += end - i;
+            stats.single_runs += usize::from(end - i == 1);
+            let batch = layer
+                .atlas
+                .as_ref()
+                .and_then(|atlas| atlas.frame_ranges.get(&sampled).map(|range| (atlas, range)));
+            if let Some((atlas, range)) = batch {
+                for (group, draw) in atlas.draws[range.clone()].iter().enumerate() {
+                    let key = (role, group as u16, draw.blend);
+                    let bucket = self
+                        .batch_buckets
+                        .entry(key)
+                        .or_insert_with(|| BatchBucket {
+                            first: u32::MAX,
+                            vertices: Vec::new(),
+                        });
+                    bucket.first = bucket.first.min(i as u32);
+                    for instance in &instances[i..end] {
+                        push_transformed_vertices(
+                            &mut bucket.vertices,
+                            &atlas.source_vertices
+                                [draw.vertices.start as usize..draw.vertices.end as usize],
+                            instance,
+                        );
+                    }
+                }
+            } else {
+                self.render_ops.push(RenderOp::Fallback {
+                    order: i as u32,
+                    rank,
+                    role,
+                    sampled,
+                    start: i as u32,
+                    end: end as u32,
+                });
+            }
+            i = end;
+            ordinary_start = i;
+        }
+        if ordinary_start < instances.len() {
+            self.render_ops.push(RenderOp::Quads {
+                order: ordinary_start as u32,
+                start: ordinary_start as u32,
+                end: instances.len() as u32,
+            });
+        }
+        for (&(role, group, blend), bucket) in &self.batch_buckets {
+            if bucket.vertices.is_empty() {
+                continue;
+            }
+            self.render_ops.push(RenderOp::Batch {
+                order: bucket.first,
+                rank: ranks.get(&role).copied().unwrap_or(0),
+                role,
+                group,
+                blend,
+                vertices: 0..0,
+            });
+        }
+        self.render_ops.sort_by_key(RenderOp::key);
+        let mut offset = 0u32;
+        for op in &mut self.render_ops {
+            if let RenderOp::Batch {
+                role,
+                group,
+                blend,
+                vertices,
+                ..
+            } = op
+            {
+                let bucket = &self.batch_buckets[&(*role, *group, *blend)];
+                let len = bucket.vertices.len() as u32;
+                stats.draws += 1;
+                stats.vertices += len as usize;
+                self.batch_vertices.extend_from_slice(&bucket.vertices);
+                *vertices = offset..offset + len;
+                offset += len;
+            }
+        }
+        self.upload_batch_vertices();
+        stats
+    }
+
+    fn upload_batch_vertices(&mut self) {
+        if self.batch_vertices.len() > self.batch_vertex_capacity {
+            self.batch_vertex_capacity = self.batch_vertices.len().next_power_of_two();
+            self.batch_vertex_buffers = std::array::from_fn(|_| {
+                create_batch_vertex_buffer(&self.device, self.batch_vertex_capacity)
+            });
+            self.batch_vertex_slot = 0;
+        }
+        self.batch_vertex_slot = (self.batch_vertex_slot + 1) % BATCH_BUFFER_SLOTS;
+        if !self.batch_vertices.is_empty() {
+            self.queue.write_buffer(
+                &self.batch_vertex_buffers[self.batch_vertex_slot],
+                0,
+                bytemuck::cast_slice(&self.batch_vertices),
+            );
+        }
+    }
+
     /// Draw one scene. `show_opponent` controls the upper-half guide lines; the scene itself has
     /// already been filtered by the playback layer.
     pub fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) -> bool {
@@ -1021,6 +1271,14 @@ impl Renderer {
         let globals = Globals { scale, offset };
         self.queue
             .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+        let batch_stats = self.prepare_animation_batches(
+            scene.is_some() && self.animations_enabled && self.animation_pipelines.is_some(),
+        );
+        frame_diagnostics.animation_runs = batch_stats.runs;
+        frame_diagnostics.animation_single_runs = batch_stats.single_runs;
+        frame_diagnostics.animation_instances = batch_stats.instances;
+        frame_diagnostics.animation_batch_draws = batch_stats.draws;
+        frame_diagnostics.animation_batch_vertices = batch_stats.vertices;
 
         let texture = match self.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture) => texture,
@@ -1072,76 +1330,106 @@ impl Renderer {
             let (sx, sy, sw, sh) =
                 playfield_rect_fit(self.config.width, self.config.height, self.fit);
             pass.set_scissor_rect(sx, sy, sw, sh);
-            let mut first = 0;
-            if let (Some(scene), Some(pipelines)) = (
-                scene.filter(|_| self.animations_enabled),
-                &self.animation_pipelines,
-            ) {
-                let instances = self.instance_buffer.instances();
-                let mut i = 0;
-                while i < instances.len() {
-                    let instance = &instances[i];
-                    let id = instance.animation_id;
-                    let Some(layer) = self.animations.get(&id) else {
-                        i += 1;
-                        continue;
-                    };
-                    let sampled = layer.sample_key(instance.animation_tick);
-                    if first < i as u32 {
+            for op in &self.render_ops {
+                match op {
+                    RenderOp::Quads { start, end, .. } => {
                         frame_diagnostics.ordinary_quad_draw_calls +=
-                            self.draw_quads(&mut pass, first..i as u32, &ready_range);
+                            self.draw_quads(&mut pass, *start..*end, &ready_range);
                     }
-                    let end =
-                        animation_run_end(instances, i, sampled, |tick| layer.sample_key(tick));
-                    let offset = (i * size_of::<Instance>()) as u64;
-                    pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
-                    let count = (end - i) as u32;
-                    frame_diagnostics.animation_runs += 1;
-                    frame_diagnostics.animation_instances += count as usize;
-                    frame_diagnostics.animation_single_runs += usize::from(count == 1);
-                    if id == crate::animation::Role::Damage as u32 {
-                        // The cabinet frame covers the portion of a border flash outside
-                        // gameplay. Clip in screen space, for either anchor.
-                        // The semantic border used by follows HI-SPEED.
-                        let (x, y, w, h) = field_effect_rect_between_fit(
-                            self.config.width,
-                            self.config.height,
-                            self.fit,
-                            scene.geo.border_opponent as f32,
-                            scene.geo.border_local as f32,
-                        );
-                        if h > 0 {
-                            pass.set_scissor_rect(x, y, w, h);
-                            layer.draw_sampled_instances(
-                                &mut pass,
-                                pipelines,
-                                sampled,
-                                self.half_red,
-                                scene.difficulty,
-                                0..count,
+                    RenderOp::Batch {
+                        role,
+                        blend,
+                        vertices,
+                        ..
+                    } => {
+                        let Some(layer) = self.animations.get(role) else {
+                            continue;
+                        };
+                        let Some(atlas) = &layer.atlas else {
+                            continue;
+                        };
+                        let Some(pipelines) = &self.animation_pipelines else {
+                            continue;
+                        };
+                        let damage_scissor = if *role == crate::animation::Role::Damage as u32 {
+                            let Some(scene) = scene else {
+                                continue;
+                            };
+                            // The cabinet frame covers the portion of a border flash outside
+                            // gameplay. Clip in screen space, for either anchor.
+                            let (x, y, w, h) = field_effect_rect_between_fit(
+                                self.config.width,
+                                self.config.height,
+                                self.fit,
+                                scene.geo.border_opponent as f32,
+                                scene.geo.border_local as f32,
                             );
+                            if h == 0 {
+                                continue;
+                            }
+                            pass.set_scissor_rect(x, y, w, h);
+                            true
+                        } else {
+                            false
+                        };
+                        pass.set_pipeline(&pipelines[*blend as usize]);
+                        pass.set_bind_group(0, &atlas.bind_group, &[]);
+                        pass.set_vertex_buffer(
+                            0,
+                            self.batch_vertex_buffers[self.batch_vertex_slot].slice(..),
+                        );
+                        pass.set_vertex_buffer(1, self.identity_instance.slice(..));
+                        pass.draw(vertices.clone(), 0..1);
+                        if damage_scissor {
                             pass.set_scissor_rect(sx, sy, sw, sh);
                         }
-                    } else {
+                    }
+                    RenderOp::Fallback {
+                        role,
+                        sampled,
+                        start,
+                        end,
+                        ..
+                    } => {
+                        let Some(layer) = self.animations.get(role) else {
+                            continue;
+                        };
+                        let Some(pipelines) = &self.animation_pipelines else {
+                            continue;
+                        };
+                        let Some(scene) = scene else {
+                            continue;
+                        };
+                        let offset = (*start as usize * size_of::<Instance>()) as u64;
+                        pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
+                        let count = *end - *start;
+                        let damage_scissor = *role == crate::animation::Role::Damage as u32;
+                        if damage_scissor {
+                            let (x, y, w, h) = field_effect_rect_between_fit(
+                                self.config.width,
+                                self.config.height,
+                                self.fit,
+                                scene.geo.border_opponent as f32,
+                                scene.geo.border_local as f32,
+                            );
+                            if h == 0 {
+                                continue;
+                            }
+                            pass.set_scissor_rect(x, y, w, h);
+                        }
                         layer.draw_sampled_instances(
                             &mut pass,
                             pipelines,
-                            sampled,
+                            *sampled,
                             self.half_red,
                             scene.difficulty,
                             0..count,
                         );
+                        if damage_scissor {
+                            pass.set_scissor_rect(sx, sy, sw, sh);
+                        }
                     }
-                    i = end;
-                    first = i as u32;
                 }
-            }
-            if !self.instance_buffer.is_empty() {
-                frame_diagnostics.ordinary_quad_draw_calls += self.draw_quads(
-                    &mut pass,
-                    first..self.instance_buffer.len() as u32,
-                    &ready_range,
-                );
             }
         }
         self.frame_diagnostics = frame_diagnostics;
@@ -1214,6 +1502,44 @@ fn animation_run_end(
         end += 1;
     }
     end
+}
+
+fn push_transformed_vertices(
+    out: &mut Vec<crate::animation::Vertex>,
+    source: &[crate::animation::Vertex],
+    instance: &Instance,
+) {
+    let alpha = instance.color[3];
+    let (sin, cos) = (instance.rotation_sin, instance.rotation_cos);
+    for vertex in source {
+        let x = vertex.position[0] * instance.half[0];
+        let y = vertex.position[1] * instance.half[1];
+        let rotated_x = cos * x + sin * y;
+        let rotated_y = -sin * x + cos * y;
+        let mut mult = vertex.mult;
+        let mut add = vertex.add;
+        mult[3] *= alpha;
+        add[3] *= alpha;
+        out.push(crate::animation::Vertex {
+            position: [
+                instance.center[0] + rotated_x,
+                instance.center[1] + rotated_y,
+            ],
+            uv: vertex.uv,
+            mult,
+            add,
+            w: vertex.w,
+        });
+    }
+}
+
+fn create_batch_vertex_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("rbviewer batch vertices"),
+        size: (capacity * size_of::<crate::animation::Vertex>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
 }
 
 async fn request_adapter(
@@ -1411,8 +1737,8 @@ mod danger_tests {
 
 #[cfg(test)]
 mod animation_batch_tests {
-    use super::{animation_run_end, Instance};
-    use crate::animation::Role;
+    use super::{animation_run_end, push_transformed_vertices, Instance, RenderOp};
+    use crate::animation::{Blend, Role, Vertex};
     use bytemuck::Zeroable;
 
     fn instance(animation_id: u32, animation_tick: i32) -> Instance {
@@ -1461,5 +1787,63 @@ mod animation_batch_tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn batch_transform_matches_the_instanced_shader() {
+        let instance = Instance {
+            center: [100.0, 200.0],
+            half: [2.0, 3.0],
+            color: [0.0, 0.0, 0.0, 0.5],
+            rotation_sin: 0.6,
+            rotation_cos: 0.8,
+            ..Instance::zeroed()
+        };
+        let source = [Vertex {
+            position: [1.0, -1.0],
+            uv: [0.25, 0.75],
+            mult: [0.1, 0.2, 0.3, 0.4],
+            add: [0.5, 0.6, 0.7, 0.8],
+            w: 1.5,
+        }];
+        let mut out = Vec::new();
+        push_transformed_vertices(&mut out, &source, &instance);
+        assert_eq!(out.len(), 1);
+        // rotation * (vertex * extent), with the shader's column-major matrix.
+        let x = 2.0;
+        let y = -3.0;
+        assert!((out[0].position[0] - (100.0 + 0.8 * x + 0.6 * y)).abs() < 1e-4);
+        assert!((out[0].position[1] - (200.0 - 0.6 * x + 0.8 * y)).abs() < 1e-4);
+        assert_eq!(out[0].uv, [0.25, 0.75]);
+        assert_eq!(out[0].mult, [0.1, 0.2, 0.3, 0.2]);
+        assert_eq!(out[0].add, [0.5, 0.6, 0.7, 0.4]);
+        assert_eq!(out[0].w, 1.5);
+    }
+
+    #[test]
+    fn render_ops_keep_ordinary_ranges_before_animation_at_the_same_index() {
+        let quads = RenderOp::Quads {
+            order: 4,
+            start: 0,
+            end: 4,
+        };
+        let batch = RenderOp::Batch {
+            order: 4,
+            rank: 0,
+            role: Role::HoldLoop as u32,
+            group: 0,
+            blend: Blend::Add,
+            vertices: 0..0,
+        };
+        let later_group = RenderOp::Batch {
+            order: 4,
+            rank: 0,
+            role: Role::HoldLoop as u32,
+            group: 1,
+            blend: Blend::Normal,
+            vertices: 0..0,
+        };
+        assert!(quads.key() < batch.key());
+        assert!(batch.key() < later_group.key());
     }
 }

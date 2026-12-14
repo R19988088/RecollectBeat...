@@ -56,10 +56,6 @@ impl InstanceBuffer {
         self.slot = (self.slot + 1) % BUFFER_SLOTS;
     }
 
-    pub(super) fn is_empty(&self) -> bool {
-        self.data.is_empty()
-    }
-
     /// Grow the storage buffer when a frame contains more instances than the current capacity.
     /// Returns whether a new GPU buffer was created, so caches that upload into its prefix can
     /// invalidate their upload state.

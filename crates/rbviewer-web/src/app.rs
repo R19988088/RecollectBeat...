@@ -72,9 +72,12 @@ async fn create_renderer(canvas: HtmlCanvasElement) -> Result<Renderer, JsValue>
     let surface = instance
         .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
         .map_err(|e| js_error(format!("canvas surface: {e}")))?;
-    Renderer::new_web(&instance, surface, width, height)
+    let mut renderer = Renderer::new_web(&instance, surface, width, height)
         .await
-        .map_err(|e| js_error(e.to_string()))
+        .map_err(|e| js_error(e.to_string()))?;
+    // The browser loop is the presentation clock; do not let the surface queue an extra frame.
+    renderer.set_maximum_frame_latency(1);
+    Ok(renderer)
 }
 
 #[derive(Clone, Copy)]
