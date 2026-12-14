@@ -22,9 +22,13 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   与 Android 一致，对手半场不再额外播放长条尾音
 - 打击音效延迟：判定打击音改走 SoundPool 低延迟通道（此前排在曲目音频缓冲尾部，在走
  legacy 路径的设备上可迟到上百毫秒）；长音循环仍经混音器，加载未完成时回落混音器
-- 命中音效的 SoundPool 样本按文件路径、大小与修改时间缓存，重复进入游玩不再反复解码和
-  销毁系统解码器；同时移除把 sampleID 误当 streamID 的 `SoundPool.stop()` 调用，避免偶发
-  误停其他打击音
+- 每次开始游玩数秒内崩溃：`SoundPool` 并发解码多个样本，并在加载超时后卸载仍未完成的样本，
+  触发系统 NDK MediaCodec 解码器销毁竞态；现在 UI 音效、判定音与试听共用进程级单一
+  `SoundPool`，样本由后台线程逐个串行加载，按文件路径、大小与修改时间缓存且加载后不再卸载；
+  同时移除把 sampleID 误当 streamID 的 `SoundPool.stop()` 调用，避免偶发误停其他打击音
+- 开局音频锚点与预排程时序：先安装曲目并排入整首 AutoPlay/对手音效，再启动输出流；音频锚点
+  携带 transport generation，只接受当前播放/恢复代次的回调锚点，避免排程耗时或旧锚点造成
+  时钟回退与开局跳帧；载入新曲目前先关闭旧输出流，避免重叠 AAudio 流被降级到深缓冲路由
 - 网页端本地触控在 `pointerdown` 当刻推进判定并触发打击音，不再等待下一次动画帧；画面仍在
   下一次渲染帧统一提交
 - 曲包浏览字段统一为 `tags`：不再解析 `version_name`/`genre`/`genre_id`，筛选与自动分类
@@ -42,6 +46,11 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 - 渲染场景合并链式与收藏标记扫描，只对实际带收藏数据的音符生成标记
 - Android 游玩 Surface 请求面板支持的最高刷新率并只排队一帧；模拟仍由固定 60 Hz 逻辑步进
   驱动，不随渲染帧率改变判定
+- Android 皮肤与动画安装后对全部混合管线和纹理绑定做一次离屏预热，把首次重度绘制时的
+  管线初始化停顿移到加载阶段；主 Surface 尺寸由 `surfaceChanged` 直接上报，渲染帧不再
+  轮询 native window 尺寸
+- Android HUD 快照改为在锁外构建后发布，避免 JNI 线程等待图表/JSON 工作；20 Hz 时钟与判定槽
+  拆成独立 Compose 状态，避免每帧重构整屏
 
 ## [v1.3.0] - 2026-12-13
 

@@ -67,6 +67,7 @@ release 的升级覆盖，要先卸载旧版。
 | `nativeVersion: String` | 构建标识 |
 | `nativeInit(context)` | 装 `android_logger`、初始化 ndk-context（cpal 需要）、启动渲染线程；`RbApp.onCreate` 调一次 |
 | `nativeSetSurface(Surface?)` | `SurfaceView` 创建/销毁时传窗口或 `null` |
+| `nativeSetSurfaceSize(width, height)` | `surfaceChanged` 上报主 Surface 尺寸，渲染线程直接调整视口，不再每帧读取 native window 尺寸 |
 | `nativeLoadSong(dir, difficulty, playerSide, hiSpeed, recordsDir, justCollection, gaugeMode, showOpponent, autoplay, judgeAreaPercent): String` | 读 `song.json` 与谱面、解码音频（调用线程，放 `Dispatchers.IO`）；`gaugeMode` 是 `standard`/`hard`，默认 `standard`；`showOpponent` 是单人游玩的对手半场显示开关（双人忽略，强制显示）；`autoplay` 装载成 AutoPlay 模式：机器全 JUST、忽略输入、不写成绩与 Just Collection 记录，对手半场仍由 `showOpponent` 控制；`judgeAreaPercent` 是判定矩形倍率（50–150，100 为原版，产品扩展），越界由原生钳制；返回 `{"ok":true,session,min_bpm,max_bpm,title,artist,difficulty,level,notes,duration_s}` 或 `{"ok":false,error}`；`session` 是这次装载的流水号
 | `nativePlay: Boolean` / `nativePause` / `nativeResume` / `nativeStop` | 传输控制；`Play` 从 Ready/Ended 从头开始、从 Paused 继续 |
 | `nativeState: String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
@@ -83,7 +84,9 @@ release 的升级覆盖，要先卸载旧版。
 `rbaudio` 的 DAC 锚点经 `rbtime::ClockModel` 映射为谱面时间（谱面时间从 `-lead` 起，即开场前有一段
 静音前导：入场 74 帧 + READY 131 帧 + 谱面预留 150 帧，默认约 5.9 s；导入 READY 动画或谱面起点更早时
 `lead` 随之变化）。cpal 的 `playback` 时间戳描述本次回调首帧到达 DAC 的时刻，`StreamAnchor::song_frames`
-因此在 `render` 前读取；开始/恢复时名义锚点补偿已测输出延迟，第一个真实回调锚点直接重置平滑模型，
+因此在 `render` 前读取；`StreamAnchor` 同时携带渲染该块的 transport generation，`Sink` 只接受
+当前播放/恢复代次的回调锚点。开始播放时先 `prepare` 安装曲目并排入全部预计算音效，再 `start`
+启动输出流并取名义锚点；开始/恢复时名义锚点补偿已测输出延迟，第一个真实回调锚点直接重置平滑模型，
 避免恢复瞬间把写头排队时间当成谱面时间。触摸按
 "首个开始时刻 ≥ 事件时刻的逻辑步"注入 `rbviewer_core::PointerTracker`；`ACTION_DOWN`/`POINTER_DOWN`
 请求 `requestUnbufferedDispatch`，`ACTION_MOVE` 按时间顺序回放 NDK historical samples，避免触摸批处理
@@ -143,6 +146,8 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
 - **音效**（`SfxPlayer`）：SoundPool 播 Kenney UI 音（`assets/sfx/ui/`）与合成提示音
  （`assets/sfx/game/`，`synth.py` 确定性合成：hit_just/great/good、long_hold、countdown、
  result_in、decide）。aapt 会压缩 ogg，SoundPool 不能 openFd 直读——首次解压到 cacheDir 再 load。
+ UI 音效、判定音与试听共用进程级 `SharedSoundPool`：加载在后台单线程逐个串行执行，已加载样本
+ 按文件路径、大小与修改时间缓存且永不卸载，避免并发解码/卸载触发系统 NDK MediaCodec 竞态。
  **判定打击音**：实时本地输入的 one-shot（分级音、`hit_correct`、`long_on`、`long_end`）经
  `HitSfxPlayer` 走 SoundPool 通道，渲染线程只投递非阻塞消息；`installHitSfx` 先解包内置 WAV，
  每个主文件加载失败时用同 key 的内置样本重试，只有解码成功的 ID 才进入播放表，原生音库同步换用
