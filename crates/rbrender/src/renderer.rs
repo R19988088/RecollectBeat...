@@ -114,11 +114,22 @@ struct BatchBucket {
     vertices: Vec<crate::animation::Vertex>,
 }
 
+/// Which vertex buffer a coalesced ordinary-quad range reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum QuadSource {
+    /// The frame's original instance buffer, used when a draw range stands alone.
+    Instances,
+    /// The compact staging buffer that removes gaps left by folded animation instances.
+    Staged,
+}
+
 /// One ordered unit of the playfield draw list. Ordinary quads keep their original ranges;
 /// animation vertices are folded into frame-coherent buckets.
 enum RenderOp {
     Quads {
         order: u32,
+        source: QuadSource,
+        ready: bool,
         start: u32,
         end: u32,
     },
@@ -287,6 +298,11 @@ pub struct Renderer {
     batch_vertex_capacity: usize,
     identity_instance: wgpu::Buffer,
     render_ops: Vec<RenderOp>,
+    coalesced_ops: Vec<RenderOp>,
+    staged_instances: Vec<Instance>,
+    staged_instance_buffers: [wgpu::Buffer; BATCH_BUFFER_SLOTS],
+    staged_instance_slot: usize,
+    staged_instance_capacity: usize,
     role_ranks: Vec<(u32, u32)>,
     peak_frame_instances: usize,
     frame_diagnostics: FrameDiagnostics,
@@ -556,6 +572,9 @@ impl Renderer {
         let batch_vertex_buffers = std::array::from_fn(|_| {
             create_batch_vertex_buffer(&device, INITIAL_BATCH_VERTEX_CAPACITY)
         });
+        let staged_instance_buffers = std::array::from_fn(|_| {
+            create_instance_staging_buffer(&device, INITIAL_INSTANCE_CAPACITY)
+        });
         let identity_instance = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("rbviewer batch identity instance"),
             contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
@@ -592,6 +611,11 @@ impl Renderer {
             batch_vertex_capacity: INITIAL_BATCH_VERTEX_CAPACITY,
             identity_instance,
             render_ops: Vec::with_capacity(64),
+            coalesced_ops: Vec::with_capacity(64),
+            staged_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
+            staged_instance_buffers,
+            staged_instance_slot: 0,
+            staged_instance_capacity: INITIAL_INSTANCE_CAPACITY,
             role_ranks: Vec::with_capacity(32),
             peak_frame_instances: 0,
             frame_diagnostics: FrameDiagnostics::default(),
@@ -933,9 +957,14 @@ impl Renderer {
     /// bucket shares the authored subdraw, so one non-instanced draw covers all of them. The
     /// authored subdraw order stays intact; only different instances of the same role are
     /// coalesced.
-    fn prepare_animation_batches(&mut self, enabled: bool) -> BatchStats {
+    fn prepare_animation_batches(
+        &mut self,
+        enabled: bool,
+        ready: &std::ops::Range<u32>,
+    ) -> BatchStats {
         self.render_ops.clear();
         self.batch_vertices.clear();
+        self.staged_instances.clear();
         for bucket in self.batch_buckets.values_mut() {
             bucket.first = u32::MAX;
             bucket.vertices.clear();
@@ -946,11 +975,13 @@ impl Renderer {
             return stats;
         }
         if !enabled {
-            self.render_ops.push(RenderOp::Quads {
-                order: 0,
-                start: 0,
-                end: instances_len as u32,
-            });
+            push_quad_splits(
+                &mut self.render_ops,
+                QuadSource::Instances,
+                0,
+                instances_len as u32,
+                ready,
+            );
             return stats;
         }
         let animations = &self.animations;
@@ -968,6 +999,8 @@ impl Renderer {
             if ordinary_start < i {
                 self.render_ops.push(RenderOp::Quads {
                     order: ordinary_start as u32,
+                    source: QuadSource::Instances,
+                    ready: false,
                     start: ordinary_start as u32,
                     end: i as u32,
                 });
@@ -1024,6 +1057,8 @@ impl Renderer {
         if ordinary_start < instances.len() {
             self.render_ops.push(RenderOp::Quads {
                 order: ordinary_start as u32,
+                source: QuadSource::Instances,
+                ready: false,
                 start: ordinary_start as u32,
                 end: instances.len() as u32,
             });
@@ -1046,6 +1081,8 @@ impl Renderer {
             });
         }
         self.render_ops.sort_by_key(RenderOp::key);
+        self.coalesce_quad_ops(ready);
+        self.upload_staged_instances();
         let mut offset = 0u32;
         for op in &mut self.render_ops {
             if let RenderOp::Batch {
@@ -1067,6 +1104,43 @@ impl Renderer {
         }
         self.upload_batch_vertices();
         stats
+    }
+
+    /// Fold every ordinary range that is adjacent in the final draw order into one staged
+    /// range. Animation batches sort at the first instance of their role/group/blend, so later
+    /// animation instances leave gaps in the instance buffer even when no draw op separates the
+    /// ordinary ranges. Copying those ranges back-to-back preserves their exact draw order.
+    fn coalesce_quad_ops(&mut self, ready: &std::ops::Range<u32>) {
+        let mut remaining = std::mem::take(&mut self.render_ops);
+        let mut out = std::mem::take(&mut self.coalesced_ops);
+        out.clear();
+        coalesce_quads(
+            &mut remaining,
+            self.instance_buffer.instances(),
+            ready,
+            &mut self.staged_instances,
+            &mut out,
+        );
+        self.render_ops = out;
+        self.coalesced_ops = remaining;
+    }
+
+    fn upload_staged_instances(&mut self) {
+        if self.staged_instances.len() > self.staged_instance_capacity {
+            self.staged_instance_capacity = self.staged_instances.len().next_power_of_two();
+            self.staged_instance_buffers = std::array::from_fn(|_| {
+                create_instance_staging_buffer(&self.device, self.staged_instance_capacity)
+            });
+            self.staged_instance_slot = 0;
+        }
+        self.staged_instance_slot = (self.staged_instance_slot + 1) % BATCH_BUFFER_SLOTS;
+        if !self.staged_instances.is_empty() {
+            self.queue.write_buffer(
+                &self.staged_instance_buffers[self.staged_instance_slot],
+                0,
+                bytemuck::cast_slice(&self.staged_instances),
+            );
+        }
     }
 
     fn upload_batch_vertices(&mut self) {
@@ -1281,6 +1355,7 @@ impl Renderer {
             .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
         let batch_stats = self.prepare_animation_batches(
             scene.is_some() && self.animations_enabled && self.animation_pipelines.is_some(),
+            &ready_range,
         );
         frame_diagnostics.animation_runs = batch_stats.runs;
         frame_diagnostics.animation_single_runs = batch_stats.single_runs;
@@ -1339,17 +1414,26 @@ impl Renderer {
                 playfield_rect_fit(self.config.width, self.config.height, self.fit);
             pass.set_scissor_rect(sx, sy, sw, sh);
             let mut quads_active = false;
+            let mut quad_source = None;
             let mut batch_buffers = false;
             let mut batch_blend = None;
             let mut batch_role = None;
             for op in &self.render_ops {
                 match op {
-                    RenderOp::Quads { start, end, .. } => {
+                    RenderOp::Quads {
+                        source,
+                        ready,
+                        start,
+                        end,
+                        ..
+                    } => {
                         frame_diagnostics.ordinary_quad_draw_calls += self.draw_quads(
                             &mut pass,
+                            *source,
                             *start..*end,
-                            &ready_range,
+                            *ready,
                             &mut quads_active,
+                            &mut quad_source,
                         );
                         batch_buffers = false;
                         batch_blend = None;
@@ -1408,6 +1492,7 @@ impl Renderer {
                             batch_buffers = true;
                         }
                         quads_active = false;
+                        quad_source = None;
                         pass.draw(vertices.clone(), 0..1);
                         if damage_scissor {
                             pass.set_scissor_rect(sx, sy, sw, sh);
@@ -1430,6 +1515,7 @@ impl Renderer {
                             continue;
                         };
                         quads_active = false;
+                        quad_source = None;
                         batch_buffers = false;
                         batch_blend = None;
                         batch_role = None;
@@ -1474,39 +1560,41 @@ impl Renderer {
     fn draw_quads(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
+        source: QuadSource,
         range: std::ops::Range<u32>,
-        ready: &std::ops::Range<u32>,
+        ready: bool,
         active: &mut bool,
+        active_source: &mut Option<QuadSource>,
     ) -> usize {
         if range.is_empty() {
             return 0;
         }
         if !*active {
             pass.set_pipeline(&self.pipeline);
-            pass.set_vertex_buffer(0, self.instance_buffer.buffer().slice(..));
             *active = true;
+            *active_source = None;
         }
-        let overlap = range.start.max(ready.start)..range.end.min(ready.end);
-        if overlap.is_empty() {
-            pass.set_bind_group(0, &self.bind_group, &[]);
-            pass.draw(0..6, range);
-            return 1;
+        if *active_source != Some(source) {
+            let buffer = match source {
+                QuadSource::Instances => self.instance_buffer.buffer().slice(..),
+                QuadSource::Staged => {
+                    self.staged_instance_buffers[self.staged_instance_slot].slice(..)
+                }
+            };
+            pass.set_vertex_buffer(0, buffer);
+            *active_source = Some(source);
         }
-        // READY is between the playfield and cabinet frame. A partial skin
-        // can replace either of those neighbours without supplying its own lettering.
-        let mut calls = 0;
-        for (span, texture) in [
-            (range.start..overlap.start, &self.bind_group),
-            (overlap.clone(), &self.ready_letters),
-            (overlap.end..range.end, &self.bind_group),
-        ] {
-            if !span.is_empty() {
-                pass.set_bind_group(0, texture, &[]);
-                pass.draw(0..6, span);
-                calls += 1;
-            }
-        }
-        calls
+        pass.set_bind_group(
+            0,
+            if ready {
+                &self.ready_letters
+            } else {
+                &self.bind_group
+            },
+            &[],
+        );
+        pass.draw(0..6, range);
+        1
     }
 
     fn record_surface_error(&self, message: &str) {
@@ -1570,10 +1658,138 @@ fn push_transformed_vertices(
     }
 }
 
+/// Split one ordinary range at the READY text texture boundary. `stage_quad_splits` uses this
+/// to keep the lettering bind group in exactly the same spans as `draw_quads` did.
+fn quad_spans(
+    start: u32,
+    end: u32,
+    ready: &std::ops::Range<u32>,
+) -> ([(u32, u32, bool); 3], usize) {
+    let mut spans = [(0, 0, false); 3];
+    if start >= end {
+        return (spans, 0);
+    }
+    if ready.is_empty() {
+        spans[0] = (start, end, false);
+        return (spans, 1);
+    }
+
+    let mut count = 0;
+    let before_end = end.min(ready.start);
+    if start < before_end {
+        spans[count] = (start, before_end, false);
+        count += 1;
+    }
+    let ready_start = start.max(ready.start);
+    let ready_end = end.min(ready.end);
+    if ready_start < ready_end {
+        spans[count] = (ready_start, ready_end, true);
+        count += 1;
+    }
+    let after_start = start.max(ready.end);
+    if after_start < end {
+        spans[count] = (after_start, end, false);
+        count += 1;
+    }
+    (spans, count)
+}
+
+fn push_quad_splits(
+    out: &mut Vec<RenderOp>,
+    source: QuadSource,
+    start: u32,
+    end: u32,
+    ready: &std::ops::Range<u32>,
+) {
+    let (spans, count) = quad_spans(start, end, ready);
+    for &(span_start, span_end, ready_letters) in &spans[..count] {
+        out.push(RenderOp::Quads {
+            order: span_start,
+            source,
+            ready: ready_letters,
+            start: span_start,
+            end: span_end,
+        });
+    }
+}
+
+fn coalesce_quads(
+    ops: &mut Vec<RenderOp>,
+    instances: &[Instance],
+    ready: &std::ops::Range<u32>,
+    staged: &mut Vec<Instance>,
+    out: &mut Vec<RenderOp>,
+) {
+    let mut iter = ops.drain(..).peekable();
+    let mut in_staged_run = false;
+    while let Some(op) = iter.next() {
+        match op {
+            RenderOp::Quads { start, end, .. } => {
+                let followed_by_quad = matches!(iter.peek(), Some(RenderOp::Quads { .. }));
+                if followed_by_quad || in_staged_run {
+                    stage_quad_splits(out, staged, instances, start, end, ready);
+                    in_staged_run = true;
+                } else {
+                    push_quad_splits(out, QuadSource::Instances, start, end, ready);
+                }
+            }
+            other => {
+                out.push(other);
+                in_staged_run = false;
+            }
+        }
+    }
+}
+
+fn stage_quad_splits(
+    out: &mut Vec<RenderOp>,
+    staged: &mut Vec<Instance>,
+    instances: &[Instance],
+    start: u32,
+    end: u32,
+    ready: &std::ops::Range<u32>,
+) {
+    let (spans, count) = quad_spans(start, end, ready);
+    for &(span_start, span_end, ready_letters) in &spans[..count] {
+        let staged_start = staged.len() as u32;
+        staged.extend_from_slice(&instances[span_start as usize..span_end as usize]);
+        let staged_end = staged.len() as u32;
+        if let Some(RenderOp::Quads {
+            source: QuadSource::Staged,
+            ready,
+            start: _,
+            end,
+            ..
+        }) = out.last_mut()
+        {
+            if *ready == ready_letters && *end == staged_start {
+                *end = staged_end;
+                continue;
+            }
+        }
+        out.push(RenderOp::Quads {
+            order: span_start,
+            source: QuadSource::Staged,
+            ready: ready_letters,
+            start: staged_start,
+            end: staged_end,
+        });
+    }
+}
+
 fn create_batch_vertex_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("rbviewer batch vertices"),
         size: (capacity * size_of::<crate::animation::Vertex>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
+fn create_instance_staging_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("rbviewer staged instances"),
+        size: (capacity * size_of::<Instance>()) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
@@ -1774,7 +1990,10 @@ mod danger_tests {
 
 #[cfg(test)]
 mod animation_batch_tests {
-    use super::{animation_run_end, push_transformed_vertices, Instance, RenderOp};
+    use super::{
+        animation_run_end, coalesce_quads, push_transformed_vertices, stage_quad_splits, Instance,
+        QuadSource, RenderOp,
+    };
     use crate::animation::{Blend, Role, Vertex};
     use bytemuck::Zeroable;
 
@@ -1861,6 +2080,8 @@ mod animation_batch_tests {
     fn render_ops_keep_ordinary_ranges_before_animation_at_the_same_index() {
         let quads = RenderOp::Quads {
             order: 4,
+            source: QuadSource::Instances,
+            ready: false,
             start: 0,
             end: 4,
         };
@@ -1882,5 +2103,175 @@ mod animation_batch_tests {
         };
         assert!(quads.key() < batch.key());
         assert!(batch.key() < later_group.key());
+    }
+
+    fn centered_instance(x: f32) -> Instance {
+        Instance {
+            center: [x, 0.0],
+            ..Instance::zeroed()
+        }
+    }
+
+    #[test]
+    fn staged_ordinary_ranges_merge_in_draw_order_and_split_at_ready() {
+        let instances: Vec<_> = (0..6).map(|x| centered_instance(x as f32)).collect();
+        let ready = 1..5;
+        let mut staged = Vec::new();
+        let mut ops = Vec::new();
+        stage_quad_splits(&mut ops, &mut staged, &instances, 0, 2, &ready);
+        stage_quad_splits(&mut ops, &mut staged, &instances, 4, 6, &ready);
+        assert_eq!(
+            staged
+                .iter()
+                .map(|instance| instance.center[0])
+                .collect::<Vec<_>>(),
+            [0.0, 1.0, 4.0, 5.0]
+        );
+        assert_eq!(ops.len(), 3);
+        assert!(matches!(
+            ops[0],
+            RenderOp::Quads {
+                source: QuadSource::Staged,
+                ready: false,
+                start: 0,
+                end: 1,
+                ..
+            }
+        ));
+        assert!(matches!(
+            ops[1],
+            RenderOp::Quads {
+                source: QuadSource::Staged,
+                ready: true,
+                start: 1,
+                end: 3,
+                ..
+            }
+        ));
+        assert!(matches!(
+            ops[2],
+            RenderOp::Quads {
+                source: QuadSource::Staged,
+                ready: false,
+                start: 3,
+                end: 4,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn an_animation_batch_keeps_staged_ordinary_ranges_separate() {
+        let instances: Vec<_> = (0..6).map(|x| centered_instance(x as f32)).collect();
+        let mut staged = Vec::new();
+        let mut ops = Vec::new();
+        stage_quad_splits(&mut ops, &mut staged, &instances, 0, 2, &(0..0));
+        ops.push(RenderOp::Batch {
+            order: 2,
+            rank: 0,
+            role: Role::HoldLoop as u32,
+            group: 0,
+            blend: Blend::Add,
+            vertices: 0..0,
+        });
+        stage_quad_splits(&mut ops, &mut staged, &instances, 4, 6, &(0..0));
+        assert_eq!(ops.len(), 3);
+        assert!(matches!(
+            ops[0],
+            RenderOp::Quads {
+                start: 0,
+                end: 2,
+                ..
+            }
+        ));
+        assert!(matches!(ops[1], RenderOp::Batch { .. }));
+        assert!(matches!(
+            ops[2],
+            RenderOp::Quads {
+                start: 2,
+                end: 4,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn adjacent_ordinary_ops_share_one_staged_draw_but_batches_are_barriers() {
+        let instances: Vec<_> = (0..10).map(|x| centered_instance(x as f32)).collect();
+        let mut ops = vec![
+            RenderOp::Quads {
+                order: 0,
+                source: QuadSource::Instances,
+                ready: false,
+                start: 0,
+                end: 2,
+            },
+            RenderOp::Quads {
+                order: 2,
+                source: QuadSource::Instances,
+                ready: false,
+                start: 3,
+                end: 4,
+            },
+            RenderOp::Quads {
+                order: 4,
+                source: QuadSource::Instances,
+                ready: false,
+                start: 5,
+                end: 6,
+            },
+            RenderOp::Batch {
+                order: 6,
+                rank: 0,
+                role: Role::HoldLoop as u32,
+                group: 0,
+                blend: Blend::Add,
+                vertices: 0..0,
+            },
+            RenderOp::Quads {
+                order: 7,
+                source: QuadSource::Instances,
+                ready: false,
+                start: 7,
+                end: 8,
+            },
+            RenderOp::Quads {
+                order: 9,
+                source: QuadSource::Instances,
+                ready: false,
+                start: 9,
+                end: 10,
+            },
+        ];
+        let mut staged = Vec::new();
+        let mut out = Vec::new();
+        coalesce_quads(&mut ops, &instances, &(0..0), &mut staged, &mut out);
+        assert_eq!(out.len(), 3);
+        assert!(matches!(
+            out[0],
+            RenderOp::Quads {
+                source: QuadSource::Staged,
+                start: 0,
+                end: 4,
+                ..
+            }
+        ));
+        assert!(matches!(out[1], RenderOp::Batch { .. }));
+        assert!(matches!(
+            out[2],
+            RenderOp::Quads {
+                source: QuadSource::Staged,
+                start: 4,
+                end: 6,
+                ..
+            }
+        ));
+        assert_eq!(
+            staged
+                .iter()
+                .map(|instance| instance.center[0])
+                .collect::<Vec<_>>(),
+            [0.0, 1.0, 3.0, 5.0, 7.0, 9.0]
+        );
     }
 }
