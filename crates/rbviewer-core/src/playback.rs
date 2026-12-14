@@ -28,8 +28,10 @@ mod reflec;
 pub use input::{PointerAction, PointerEvent, PointerTracker};
 mod scene;
 mod scene_render;
+mod sfx;
 use engine::Engine;
 use scene_render::{MotionHistory, NoteVisual};
+pub use sfx::{SfxGate, RIVAL_PAIR_WINDOW_STEPS};
 
 /// Ordinary single-player stage timings (//).
 pub const BUILTIN_READY_FRAMES: i32 = 131;

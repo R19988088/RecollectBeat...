@@ -10,7 +10,10 @@ function packedSfx(rows, total = rows.length) {
   const packed = new Float64Array(PACKED_EVENTS_HEADER + rows.length * PACKED_EVENT_STRIDE);
   packed[0] = total;
   packed[1] = rows.length;
-  rows.forEach((row, index) => packed.set(row, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE));
+  rows.forEach((row, index) => {
+    const values = row.length >= PACKED_EVENT_STRIDE ? row : [...row, 1];
+    packed.set(values, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE);
+  });
   return packed;
 }
 
@@ -286,6 +289,17 @@ async function batchSfx() {
     engine.context.sources.length - sources,
     3,
     'different players or sound keys stay separate',
+  );
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [35, 0, 6, EVENT_KIND.hit, 0, 0, 0, 0],
+    [35, 1, 7, EVENT_KIND.hit, 0, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(
+    engine.context.sources.length,
+    sources,
+    'chart-aware pairing suppresses every rival one-shot flagged inaudible',
   );
 
   sources = engine.context.sources.length;

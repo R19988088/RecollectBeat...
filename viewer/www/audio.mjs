@@ -237,6 +237,7 @@ export class AudioEngine {
 
   playEvent(row, enabled) {
     if (!enabled || !this.context || this.sfxBuffers.size === 0) return;
+    if (row[7] === 0) return;
     const [, player, , kind, grade] = row;
     const kindCode = legacyKindCode(kind);
     const key = sfxKey(kindCode, grade);
@@ -263,6 +264,7 @@ export class AudioEngine {
       const offset = PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE;
       const frame = packed[offset];
       const player = packed[offset + 1];
+      if (packed[offset + 7] === 0) continue;
       const kind = packed[offset + 3];
       const key = sfxKey(kind, packed[offset + 4]);
       if (key == null) continue;

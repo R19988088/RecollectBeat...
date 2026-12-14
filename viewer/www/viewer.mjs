@@ -7,7 +7,7 @@
 import { collectionRecord } from './collection.mjs';
 
 export const PACKED_EVENTS_HEADER = 2;
-export const PACKED_EVENT_STRIDE = 7;
+export const PACKED_EVENT_STRIDE = 8;
 export const EVENT_KIND = Object.freeze({
   hit: 0,
   headMiss: 1,
@@ -141,7 +141,8 @@ export class ViewerBridge {
     return parseJson(this.raw.events_json(since));
   }
 
-  // Header: [total, row_count]; each row: [frame, player, note_index, kind, grade, x, y].
+  // Header: [total, row_count]; each row:
+  // [frame, player, note_index, kind, grade, x, y, sfx].
   eventsPacked(since = 0) {
     if (typeof this.raw.events_packed !== 'function') return null;
     const value = this.raw.events_packed(since);

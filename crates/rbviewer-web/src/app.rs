@@ -9,6 +9,7 @@ use rbrender::Renderer;
 use rbviewer_core::layout::playfield_to_logical;
 use rbviewer_core::{
     CaptureObs, Mode, Options, Playback, PointerAction, PointerEvent, PointerTracker, Scene,
+    SfxGate,
 };
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
@@ -19,9 +20,9 @@ pub(crate) fn js_error(message: impl Into<String>) -> JsValue {
 }
 
 /// Packed judgement-event wire format:
-/// `[total, row_count, (frame, player, note_index, kind_code, grade, x, y) * row_count]`.
+/// `[total, row_count, (frame, player, note_index, kind_code, grade, x, y, sfx) * row_count]`.
 const PACKED_EVENTS_HEADER: usize = 2;
-const PACKED_EVENT_STRIDE: usize = 7;
+const PACKED_EVENT_STRIDE: usize = 8;
 
 fn packed_event_kind(kind: &str) -> u8 {
     match kind {
@@ -130,6 +131,7 @@ pub struct Viewer {
     card_touch: Option<rbrender::animation::CardTouch>,
     card_pitch: Option<[f32; 2]>,
     playback: Option<Playback>,
+    sfx_gate: Option<SfxGate>,
     input: PointerTracker,
     options: Options,
     chart_name: String,
@@ -157,6 +159,7 @@ pub async fn create_viewer(canvas: HtmlCanvasElement) -> Result<Viewer, JsValue>
         card_touch: None,
         card_pitch: None,
         playback: None,
+        sfx_gate: None,
         input: PointerTracker::new(),
         options,
         chart_name: String::new(),
@@ -273,6 +276,7 @@ impl Viewer {
             playback.set_difficulty(difficulty);
         }
         self.input.reset();
+        self.sfx_gate = SfxGate::from_playback(&playback);
         self.playback = Some(playback);
         self.chart_name = name.to_owned();
         self.render();
@@ -313,6 +317,7 @@ impl Viewer {
     pub fn clear_chart(&mut self) {
         self.input.reset();
         self.playback = None;
+        self.sfx_gate = None;
         self.chart_name.clear();
         self.last_scene = None;
         self.render();
@@ -343,6 +348,7 @@ impl Viewer {
         if let Some(playback) = &mut self.playback {
             playback.rebuild(options).map_err(js_error)?;
         }
+        self.sfx_gate = self.playback.as_ref().and_then(SfxGate::from_playback);
         self.input.reset();
         self.options = options;
         self.renderer.set_player_side(player_side);
@@ -364,6 +370,7 @@ impl Viewer {
             if let Some(playback) = &mut self.playback {
                 playback.rebuild(options).map_err(js_error)?;
             }
+            self.sfx_gate = self.playback.as_ref().and_then(SfxGate::from_playback);
             self.render();
         }
         Ok(self.loaded_json())
@@ -568,18 +575,22 @@ impl Viewer {
     }
 
     /// Judgement events from `since` (an index into the append-only log) as compact rows:
-    /// `[frame, player, note_index, kind, grade, x, y]`. The front end polls this each frame and
-    /// resets `since` after a seek/rebuild.
+    /// `[frame, player, note_index, kind, grade, x, y, sfx]`. `sfx` is 0 when the chart-aware
+    /// sound policy makes a manual-play rival one-shot yield to a local object. The front end
+    /// polls this each frame and resets `since` after a seek/rebuild.
     pub fn events_json(&self, since: u32) -> String {
-        let events = self
-            .playback
-            .as_ref()
-            .map(|playback| playback.judgement_events())
-            .unwrap_or(&[]);
+        let Some(playback) = &self.playback else {
+            return json!({"total": 0, "events": []}).to_string();
+        };
+        let events = playback.judgement_events();
         let start = (since as usize).min(events.len());
         let rows: Vec<Value> = events[start..]
             .iter()
             .map(|event| {
+                let sfx = self
+                    .sfx_gate
+                    .as_ref()
+                    .is_none_or(|gate| gate.audible(playback, event));
                 json!([
                     event.frame,
                     event.player,
@@ -588,6 +599,7 @@ impl Viewer {
                     event.grade.index(),
                     event.x,
                     event.y,
+                    u8::from(sfx),
                 ])
             })
             .collect();
@@ -597,19 +609,22 @@ impl Viewer {
     /// Judgement events from `since` as a `Float64Array` in the packed layout documented by
     /// `PACKED_EVENTS_HEADER`/`PACKED_EVENT_STRIDE`. The numeric kind codes are stable:
     /// 0 hit, 1 head-miss, 2 tick-keep, 3 tick-miss, 4 tail-keep, 5 tail-miss, 6 point-keep,
-    /// 7 point-miss, 8 auto-miss.
+    /// 7 point-miss, 8 auto-miss. The final row value is the one-shot sound flag (0/1).
     pub fn events_packed(&self, since: u32) -> Vec<f64> {
-        let events = self
-            .playback
-            .as_ref()
-            .map(|playback| playback.judgement_events())
-            .unwrap_or(&[]);
+        let Some(playback) = &self.playback else {
+            return vec![0.0, 0.0];
+        };
+        let events = playback.judgement_events();
         let start = (since as usize).min(events.len());
         let count = events.len() - start;
         let mut packed = Vec::with_capacity(PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE);
         packed.push(events.len() as f64);
         packed.push(count as f64);
         for event in &events[start..] {
+            let sfx = self
+                .sfx_gate
+                .as_ref()
+                .is_none_or(|gate| gate.audible(playback, event));
             packed.push(f64::from(event.frame));
             packed.push(f64::from(event.player));
             packed.push(event.note_index as f64);
@@ -617,6 +632,7 @@ impl Viewer {
             packed.push(event.grade.index() as f64);
             packed.push(f64::from(event.x));
             packed.push(f64::from(event.y));
+            packed.push(f64::from(u8::from(sfx)));
         }
         packed
     }

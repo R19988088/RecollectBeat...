@@ -10,7 +10,10 @@ function packedSnapshot(rows, total = rows.length) {
   const packed = new Float64Array(PACKED_EVENTS_HEADER + rows.length * PACKED_EVENT_STRIDE);
   packed[0] = total;
   packed[1] = rows.length;
-  rows.forEach((row, index) => packed.set(row, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE));
+  rows.forEach((row, index) => {
+    const values = row.length >= PACKED_EVENT_STRIDE ? row : [...row, 1];
+    packed.set(values, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE);
+  });
   return packed;
 }
 
@@ -42,7 +45,7 @@ function rawBinding() {
     timeline_json: (bins) => json({ bins, counts: [1, 2] }),
     events_json: (since) => json({ total: since + 1, events: [] }),
     events_packed: (since) => packedSnapshot([
-      [since + 7, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12],
+      [since + 7, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12, 1],
     ], since + 1),
     validate_capture: () => json({ ok: true }),
     validate_route_capture: () => json({ ok: true }),
@@ -76,7 +79,7 @@ function adapterContract() {
   assert.equal(packed[1], 1);
   assert.deepEqual(
     [...packed.subarray(PACKED_EVENTS_HEADER, PACKED_EVENTS_HEADER + PACKED_EVENT_STRIDE)],
-    [10, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12],
+    [10, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12, 1],
   );
   assert.deepEqual(viewer.validateCapture('[]', 0), { ok: true });
   assert.deepEqual(viewer.validateRouteCapture('[]'), { ok: true });
