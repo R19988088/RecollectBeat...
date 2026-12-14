@@ -155,6 +155,116 @@ private object ImportCenter {
     }
 }
 
+/**
+ * Owns one audition MediaPlayer at a time. It never releases a player while prepareAsync is
+ * still in flight: NDK MediaCodec teardown can race a pending prepare on some devices. A
+ * superseded selection waits for that prepare to finish before reusing the player, and
+ * disposal defers release until then.
+ */
+private class PreviewPlayback(private val handler: android.os.Handler) {
+    private data class Request(val path: String, val startMs: Int)
+
+    private var player: android.media.MediaPlayer? = null
+    private var preparing = false
+    private var pending: Request? = null
+    private var releaseWhenPrepared = false
+
+    private val stopRunnable = Runnable {
+        val current = player ?: return@Runnable
+        runCatching { if (current.isPlaying) current.pause() }
+    }
+
+    fun play(path: String?, startSeconds: Double) {
+        handler.removeCallbacks(stopRunnable)
+        val startMs = (startSeconds * 1000).toInt()
+        pending = path?.let { Request(it, startMs) }
+        releaseWhenPrepared = false
+        val current = player
+        when {
+            current == null -> pending?.let(::begin)
+            preparing -> Unit
+            else -> {
+                runCatching { current.reset() }
+                pending?.let { begin(it) }
+            }
+        }
+    }
+
+    private fun begin(request: Request) {
+        pending = request
+        val current = player ?: runCatching { android.media.MediaPlayer() }.getOrNull() ?: return
+        player = current
+        preparing = true
+        current.setOnPreparedListener { prepared ->
+            if (player !== prepared) return@setOnPreparedListener
+            preparing = false
+            if (releaseWhenPrepared) {
+                releaseWhenPrepared = false
+                pending = null
+                stopAndRelease()
+                return@setOnPreparedListener
+            }
+            val next = pending
+            pending = null
+            if (next == null || next != request) {
+                runCatching { prepared.reset() }
+                next?.let(::begin)
+                return@setOnPreparedListener
+            }
+            runCatching {
+                if (request.startMs > 0) prepared.seekTo(request.startMs)
+                prepared.start()
+                handler.removeCallbacks(stopRunnable)
+                handler.postDelayed(stopRunnable, 10_000)
+            }
+        }
+        current.setOnErrorListener { failed, _, _ ->
+            if (player === failed) {
+                preparing = false
+                releaseWhenPrepared = false
+                pending = null
+                stopAndRelease()
+            }
+            true
+        }
+        val started = runCatching {
+            current.setDataSource(request.path)
+            current.prepareAsync()
+        }
+        if (started.isFailure && player === current) {
+            preparing = false
+            stopAndRelease()
+        }
+    }
+
+    fun stop() {
+        handler.removeCallbacks(stopRunnable)
+        pending = null
+        if (preparing) {
+            releaseWhenPrepared = true
+            return
+        }
+        val current = player ?: return
+        runCatching { if (current.isPlaying) current.pause() }
+    }
+
+    fun stopAndRelease() {
+        handler.removeCallbacks(stopRunnable)
+        pending = null
+        if (preparing) {
+            releaseWhenPrepared = true
+            return
+        }
+        val current = player
+        player = null
+        if (current != null) {
+            current.setOnPreparedListener(null)
+            current.setOnErrorListener(null)
+            runCatching { current.release() }
+        }
+    }
+}
+
 /** Look up only the supplied poses. A skin can override any subset of a bundled flipbook. */
 @Composable
 internal fun uiFrameOverrides(archive: String, names: List<String>): List<ImageBitmap?> {
@@ -458,55 +568,25 @@ fun SelectScreen(
 
     // Audition playback: selecting a song plays its recorded preview point (the arcade
     // cut offset) for up to ten seconds, or the head of the audio when no offset is
-    // recorded. prepareAsync callbacks are tagged with the song path so a late
-    // completion for a superseded selection never starts playback.
-    val previewPlayer = androidx.compose.runtime.remember { android.media.MediaPlayer() }
+    // recorded. Each selection owns a fresh MediaPlayer so a late prepareAsync callback
+    // can only touch the instance it belongs to.
     val previewHandler = androidx.compose.runtime.remember {
         android.os.Handler(android.os.Looper.getMainLooper())
     }
-    val previewPath = androidx.compose.runtime.remember { mutableStateOf<String?>(null) }
-    val previewStop = androidx.compose.runtime.remember {
-        object : Runnable {
-            override fun run() {
-                runCatching { if (previewPlayer.isPlaying) previewPlayer.pause() }
-            }
-        }
+    val previewPlayback = androidx.compose.runtime.remember {
+        PreviewPlayback(previewHandler)
     }
-    androidx.compose.runtime.DisposableEffect(previewPlayer) {
+    androidx.compose.runtime.DisposableEffect(previewPlayback) {
         onDispose {
-            previewPlayer.setOnPreparedListener(null)
-            runCatching { previewPlayer.release() }
+            previewPlayback.stopAndRelease()
         }
     }
     androidx.compose.runtime.LaunchedEffect(browseSong?.dir?.absolutePath) {
         val song = browseSong
-        val file = song?.audioFile
-        previewHandler.removeCallbacks(previewStop)
-        if (file == null) {
-            runCatching { previewPlayer.reset() }
-            previewPath.value = null
-        } else {
-            val path = file.absolutePath
-            previewPath.value = path
-            runCatching {
-                previewPlayer.reset()
-                previewPlayer.setDataSource(path)
-                previewPlayer.setOnPreparedListener { player ->
-                    if (previewPath.value == path) {
-                        val startMs = ((song.previewStart ?: 0.0) * 1000).toInt()
-                        if (startMs > 0) player.seekTo(startMs)
-                        player.start()
-                        previewHandler.removeCallbacks(previewStop)
-                        previewHandler.postDelayed(previewStop, 10_000)
-                    }
-                }
-                previewPlayer.prepareAsync()
-            }
-        }
+        previewPlayback.play(song?.audioFile?.absolutePath, song?.previewStart ?: 0.0)
     }
     fun stopPreview() {
-        previewHandler.removeCallbacks(previewStop)
-        runCatching { if (previewPlayer.isPlaying) previewPlayer.pause() }
+        previewPlayback.stop()
     }
     // One browse difficulty for the whole grid, persisted in settings: every card shows it.
     val activeDiff = settings.currentDifficulty
