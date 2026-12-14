@@ -34,6 +34,10 @@ class RbSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Call
         if (!acceptTouch) {
             return false
         }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                requestUnbufferedDispatch(event)
+        }
         RbPlayer.nativeTouch(event)
         return true
     }

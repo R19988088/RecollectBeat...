@@ -26,9 +26,11 @@ pub(crate) mod ffi {
     use super::{RawTouch, TouchAction};
     use ndk_sys::{
         AInputEvent, AMotionEvent_getAction, AMotionEvent_getEventTime,
-        AMotionEvent_getPointerCount, AMotionEvent_getPointerId, AMotionEvent_getX,
-        AMotionEvent_getY, AMOTION_EVENT_ACTION_CANCEL, AMOTION_EVENT_ACTION_DOWN,
-        AMOTION_EVENT_ACTION_MASK, AMOTION_EVENT_ACTION_MOVE, AMOTION_EVENT_ACTION_POINTER_DOWN,
+        AMotionEvent_getHistoricalEventTime, AMotionEvent_getHistoricalX,
+        AMotionEvent_getHistoricalY, AMotionEvent_getHistorySize, AMotionEvent_getPointerCount,
+        AMotionEvent_getPointerId, AMotionEvent_getX, AMotionEvent_getY,
+        AMOTION_EVENT_ACTION_CANCEL, AMOTION_EVENT_ACTION_DOWN, AMOTION_EVENT_ACTION_MASK,
+        AMOTION_EVENT_ACTION_MOVE, AMOTION_EVENT_ACTION_POINTER_DOWN,
         AMOTION_EVENT_ACTION_POINTER_INDEX_MASK, AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT,
         AMOTION_EVENT_ACTION_POINTER_UP, AMOTION_EVENT_ACTION_UP,
     };
@@ -58,7 +60,24 @@ pub(crate) mod ffi {
         match masked {
             AMOTION_EVENT_ACTION_DOWN => vec![sample(0, TouchAction::Down)],
             AMOTION_EVENT_ACTION_UP => vec![sample(0, TouchAction::Up)],
-            AMOTION_EVENT_ACTION_MOVE => all(TouchAction::Move),
+            AMOTION_EVENT_ACTION_MOVE => {
+                let history = AMotionEvent_getHistorySize(event);
+                let mut samples = Vec::with_capacity((history + 1) * count);
+                for sample_index in 0..history {
+                    let historical_time = AMotionEvent_getHistoricalEventTime(event, sample_index);
+                    for pointer in 0..count {
+                        samples.push(RawTouch {
+                            pointer: AMotionEvent_getPointerId(event, pointer),
+                            action: TouchAction::Move,
+                            x: AMotionEvent_getHistoricalX(event, sample_index, pointer),
+                            y: AMotionEvent_getHistoricalY(event, sample_index, pointer),
+                            event_time_ns: historical_time,
+                        });
+                    }
+                }
+                samples.extend(all(TouchAction::Move));
+                samples
+            }
             AMOTION_EVENT_ACTION_POINTER_DOWN => {
                 vec![sample(
                     index.min(count.saturating_sub(1)),
