@@ -63,14 +63,14 @@ pub(crate) mod ffi {
             AMOTION_EVENT_ACTION_MOVE => {
                 let history = AMotionEvent_getHistorySize(event);
                 let mut samples = Vec::with_capacity((history + 1) * count);
-                for sample_index in 0..history {
-                    let historical_time = AMotionEvent_getHistoricalEventTime(event, sample_index);
+                for history_index in 0..history {
+                    let historical_time = AMotionEvent_getHistoricalEventTime(event, history_index);
                     for pointer in 0..count {
                         samples.push(RawTouch {
                             pointer: AMotionEvent_getPointerId(event, pointer),
                             action: TouchAction::Move,
-                            x: AMotionEvent_getHistoricalX(event, sample_index, pointer),
-                            y: AMotionEvent_getHistoricalY(event, sample_index, pointer),
+                            x: AMotionEvent_getHistoricalX(event, pointer, history_index),
+                            y: AMotionEvent_getHistoricalY(event, pointer, history_index),
                             event_time_ns: historical_time,
                         });
                     }
