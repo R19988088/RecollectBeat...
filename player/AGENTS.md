@@ -80,9 +80,12 @@ release 的升级覆盖，要先卸载旧版。
 唤醒走管道。所有进入 Rust 的时间戳统一为 `CLOCK_MONOTONIC` 纳秒。游玩会话（`session.rs`）在渲染线程上：
 `rbaudio` 的 DAC 锚点经 `rbtime::ClockModel` 映射为谱面时间（谱面时间从 `-lead` 起，即开场前有一段
 静音前导：入场 74 帧 + READY 131 帧 + 谱面预留 150 帧，默认约 5.9 s；导入 READY 动画或谱面起点更早时
-`lead` 随之变化），触摸按
-"首个开始时刻 ≥ 事件时刻的逻辑步"注入 `rbviewer_core::PointerTracker`。触摸→步的滞后每 64 个事件以
-`rbtelemetry` tag 汇总一次，供 A3 校准。
+`lead` 随之变化）。cpal 的 `playback` 时间戳描述本次回调首帧到达 DAC 的时刻，`StreamAnchor::song_frames`
+因此在 `render` 前读取；开始/恢复时名义锚点补偿已测输出延迟，第一个真实回调锚点直接重置平滑模型，
+避免恢复瞬间把写头排队时间当成谱面时间。触摸按
+"首个开始时刻 ≥ 事件时刻的逻辑步"注入 `rbviewer_core::PointerTracker`；`ACTION_DOWN`/`POINTER_DOWN`
+请求 `requestUnbufferedDispatch`，`ACTION_MOVE` 按时间顺序回放 NDK historical samples，避免触摸批处理
+把判定推迟一个 vsync。触摸→步的滞后每 64 个事件以 `rbtelemetry` tag 汇总一次，供 A3 校准。
 
 皮肤：`assets/skin/` 入库（`sprites/` 下手写 SVG + `pack.py` 确定性打包出 `atlas.png`/`atlas.json`，sprite 与 role 清单以 `pack.py` 为准）；
 Gradle 把仓库根 `assets/` 整体打进 APK assets（aapt ignore 掉皮肤构建源），`RbApp.onCreate` 在

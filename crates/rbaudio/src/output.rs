@@ -8,15 +8,18 @@ use crate::{AudioError, Mixer};
 
 /// The most recent output-callback anchor.
 ///
-/// The last frame in `frames_submitted` is predicted to reach the DAC at `playback_ns`, measured
-/// in `CLOCK_MONOTONIC` nanoseconds. `frames_submitted` is cumulative for the stream, including
+/// The first frame of the callback is predicted to reach the DAC at `playback_ns`, measured in
+/// `CLOCK_MONOTONIC` nanoseconds. `frames_submitted` is cumulative for the stream, including
 /// callbacks that rendered silence before the mixer was started. `song_frames` is the mixer's
-/// position after this callback (song frames consumed since the last `play`, lead silence
-/// included, 0 while stopped), which is what a play clock needs: it tracks the song rather than
-/// the device, and goes backwards exactly when the song is restarted.
+/// position before rendering that first frame (song frames consumed since the last `play`, lead
+/// silence included, 0 while stopped), which is what a play clock needs: it tracks the song
+/// rather than the device, and goes backwards exactly when the song is restarted.
+/// `next_playback_ns` projects the next callback's first frame under steady callback cadence for
+/// nominal anchors taken between callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StreamAnchor {
     pub playback_ns: u128,
+    pub next_playback_ns: u128,
     pub frames_submitted: u64,
     pub song_frames: u64,
     pub rate: u32,
@@ -112,12 +115,18 @@ impl Output {
             .build_output_stream(
                 stream_config,
                 move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
-                    callback_mixer.render(data);
+                    // cpal's AAudio timestamp names the first frame of this callback. Capture the
+                    // mixer position before rendering so the anchor pairs that timestamp with the
+                    // frame it actually describes, not with the end of the buffer.
                     let song_frames = callback_mixer.position_frames();
+                    callback_mixer.render(data);
 
                     let frames = data.len() / usize::from(channels);
                     let timestamp = info.timestamp();
                     let playback_ns = timestamp.playback.as_nanos();
+                    let next_playback_ns = playback_ns.saturating_add(
+                        (frames as u128).saturating_mul(1_000_000_000) / u128::from(rate),
+                    );
                     let latency_ns = playback_ns.saturating_sub(timestamp.callback.as_nanos());
                     let latency_frames =
                         (latency_ns.saturating_mul(u128::from(rate)) / 1_000_000_000) as u64;
@@ -129,6 +138,7 @@ impl Output {
                     if let Ok(mut slot) = callback_anchor.anchor.lock() {
                         *slot = Some(StreamAnchor {
                             playback_ns,
+                            next_playback_ns,
                             frames_submitted: submitted,
                             song_frames,
                             rate,

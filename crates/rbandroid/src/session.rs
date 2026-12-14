@@ -207,6 +207,9 @@ pub struct Session {
     scheduled_sfx: Vec<ScheduledSfx>,
     /// Number of judgement events already scanned for sound triggers.
     sfx_cursor: usize,
+    /// The next real DAC anchor after a start/resume rebases instead of smoothing away the
+    /// difference from the nominal write-head estimate.
+    rebase_clock_on_anchor: bool,
     /// Effective judgement area scale of this load, echoed in the HUD snapshot so the result
     /// screen can mark a run played at a non-arcade area.
     judge_area_percent: u16,
@@ -545,6 +548,7 @@ impl Session {
             sfx: SfxConfig::default(),
             scheduled_sfx,
             sfx_cursor: 0,
+            rebase_clock_on_anchor: false,
             judge_area_percent,
             active_holds: std::collections::HashMap::new(),
             title: loaded.summary.title,
@@ -629,6 +633,7 @@ impl Session {
             Phase::Ready => {
                 let anchor = self.audio.begin(now_ns);
                 self.clock.anchor(anchor);
+                self.rebase_clock_on_anchor = true;
                 self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
@@ -643,6 +648,7 @@ impl Session {
                 self.audio.release_all_sfx_loops();
                 let anchor = self.audio.begin(now_ns);
                 self.clock.anchor(anchor);
+                self.rebase_clock_on_anchor = true;
                 self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
@@ -670,6 +676,7 @@ impl Session {
         // model is rebuilt from this anchor instead of smoothing it in.
         self.clock.reset();
         self.clock.anchor(anchor);
+        self.rebase_clock_on_anchor = true;
         self.phase = Phase::Playing;
     }
 
@@ -680,6 +687,7 @@ impl Session {
         self.playback.restart();
         self.tracker.reset();
         self.clock.reset();
+        self.rebase_clock_on_anchor = false;
         self.sfx_cursor = 0;
         self.active_holds.clear();
         self.chart_t = None;
@@ -941,6 +949,10 @@ impl Session {
             return;
         }
         if let Some(anchor) = self.audio.latest_anchor() {
+            if self.rebase_clock_on_anchor {
+                self.rebase_clock_on_anchor = false;
+                self.clock.reset();
+            }
             self.clock.anchor(anchor);
         }
         let Some(t) = self.clock.chart_time(now_ns) else {

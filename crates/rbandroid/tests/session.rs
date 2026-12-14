@@ -5,6 +5,7 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rbtime::{MonotonicClock, MonotonicNs};
@@ -624,6 +625,89 @@ fn pause_freezes_the_chart_and_resume_continues_from_the_same_time() {
         "resumes from the paused time"
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn resume_rebases_the_clock_on_the_first_measured_anchor() {
+    use std::collections::VecDeque;
+
+    struct AnchorSink {
+        anchors: Arc<Mutex<VecDeque<rbtime::Anchor>>>,
+        resumed: Arc<Mutex<Option<rbtime::Anchor>>>,
+    }
+    impl session::AudioSink for AnchorSink {
+        fn sample_rate(&self) -> u32 {
+            48_000
+        }
+        fn begin(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+            rbtime::Anchor {
+                monotonic_ns: now_ns,
+                audio_frames: 0,
+            }
+        }
+        fn latest_anchor(&self) -> Option<rbtime::Anchor> {
+            self.anchors.lock().unwrap().pop_front()
+        }
+        fn pause(&mut self) {}
+        fn resume(&mut self, now_ns: MonotonicNs, chart_frames: u64) -> rbtime::Anchor {
+            let anchor = rbtime::Anchor {
+                monotonic_ns: now_ns,
+                audio_frames: chart_frames,
+            };
+            *self.resumed.lock().unwrap() = Some(anchor);
+            anchor
+        }
+        fn stop(&mut self) {}
+    }
+
+    let dir = write_song_dir("resume_rebases_the_clock_on_the_first_measured_anchor");
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let anchors: Arc<Mutex<VecDeque<rbtime::Anchor>>> = Default::default();
+    let resumed: Arc<Mutex<Option<rbtime::Anchor>>> = Default::default();
+    let sink_anchors = Arc::clone(&anchors);
+    let sink_resumed = Arc::clone(&resumed);
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        30,
+        move |_| {
+            Box::new(AnchorSink {
+                anchors: sink_anchors,
+                resumed: sink_resumed,
+            })
+        },
+    )
+    .unwrap();
+
+    session.play(0);
+    session.advance(0);
+    let lead_s = -state(&session)["t"].as_f64().unwrap();
+    session.advance(1_000_000_000);
+    session.pause();
+
+    session.resume(2_000_000_000);
+    let nominal = resumed.lock().unwrap().expect("resume anchor");
+    // The measured DAC anchor advances 10 ms of monotonic time but 20 ms of song frames.
+    // Rebuilding the clock from it must land exactly; EMA would leave a ~9 ms residual.
+    let measured = rbtime::Anchor {
+        monotonic_ns: nominal.monotonic_ns + 10_000_000,
+        audio_frames: nominal.audio_frames + 960,
+    };
+    anchors.lock().unwrap().push_back(measured);
+    session.advance(measured.monotonic_ns);
+
+    let expected = measured.audio_frames as f64 / 48_000.0 - lead_s;
+    let actual = state(&session)["t"].as_f64().unwrap();
+    assert!(
+        (actual - expected).abs() < 0.001,
+        "first measured anchor must rebase: actual {actual:.6}s, expected {expected:.6}s"
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

@@ -63,6 +63,31 @@ impl Sink {
             audio_frames: anchor.song_frames,
         }
     }
+
+    /// Nominal anchor for the mixer write head before the next DAC callback arrives.
+    ///
+    /// The write head is queued behind the device's output buffer, so pairing it with `now`
+    /// would make the chart clock lead the audible song by the output latency. The first real
+    /// callback anchor replaces this estimate, but resume needs the estimate to be close from
+    /// the first frame because notes can already be due.
+    fn nominal_anchor(&self, now_ns: MonotonicNs, audio_frames: u64) -> Anchor {
+        let latency_ns = self.output.latency_frames().map_or(0, |frames| {
+            u128::from(frames) * 1_000_000_000 / u128::from(self.mixer.rate().max(1))
+        });
+        // The next callback renders from the current write head. While its projected first-frame
+        // time is still in the future it is more accurate than `now + latency`; once the
+        // projection has passed, the callback is late and `now + latency` is the closer estimate.
+        let monotonic_ns = self
+            .output
+            .anchor()
+            .map(|anchor| anchor.next_playback_ns)
+            .filter(|next| *next >= now_ns)
+            .unwrap_or_else(|| now_ns.saturating_add(latency_ns));
+        Anchor {
+            monotonic_ns,
+            audio_frames,
+        }
+    }
 }
 
 impl AudioSink for Sink {
@@ -149,11 +174,7 @@ impl AudioSink for Sink {
         self.mixer.set_song(Arc::clone(&self.pcm), self.lead_s);
         self.mixer.play();
         self.prime_seen_anchor();
-        // Nominal anchor until the output's first callback reports the DAC position.
-        Anchor {
-            monotonic_ns: now_ns,
-            audio_frames: 0,
-        }
+        self.nominal_anchor(now_ns, 0)
     }
 
     fn latest_anchor(&self) -> Option<Anchor> {
@@ -181,10 +202,7 @@ impl AudioSink for Sink {
         // stopped; the first DAC anchor after this corrects the nominal one.
         self.mixer.play();
         self.prime_seen_anchor();
-        Anchor {
-            monotonic_ns: now_ns,
-            audio_frames: self.mixer.position_frames(),
-        }
+        self.nominal_anchor(now_ns, self.mixer.position_frames())
     }
 
     fn stop(&mut self) {
