@@ -87,6 +87,9 @@ pub(crate) mod ffi {
             >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT) as usize;
         let time = AMotionEvent_getEventTime(event);
         let count = AMotionEvent_getPointerCount(event);
+        if count == 0 {
+            return Vec::new();
+        }
         let sample = |pointer: usize, action: TouchAction| RawTouch {
             pointer: AMotionEvent_getPointerId(event, pointer),
             action,
