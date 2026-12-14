@@ -40,25 +40,15 @@ class SoundPoolLoadTrackerTest {
     }
 
     @Test
-    fun removing_a_sample_clears_its_ready_state() {
+    fun completed_samples_stay_ready_for_the_process_lifetime() {
         val tracker = SoundPoolLoadTracker()
+        val latch = tracker.register(32)
         tracker.complete(32, 0)
-        tracker.register(32)
-        assertTrue(tracker.isReady(32))
-
-        tracker.remove(32)
-
-        assertFalse(tracker.isReady(32))
-    }
-
-    @Test
-    fun completion_after_removal_does_not_restore_a_retired_sample() {
-        val tracker = SoundPoolLoadTracker()
-        val latch = tracker.register(64)
-        tracker.remove(64)
-        tracker.complete(64, 0)
 
         assertTrue(latch.await(0, TimeUnit.MILLISECONDS))
-        assertFalse(tracker.isReady(64))
+        assertTrue(tracker.isReady(32))
+        tracker.complete(33, 1)
+        assertFalse(tracker.isReady(33))
+        assertTrue(tracker.isReady(32))
     }
 }

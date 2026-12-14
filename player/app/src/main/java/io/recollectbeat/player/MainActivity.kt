@@ -7,7 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +48,6 @@ fun RecollectBeatApp() {
     // trip through the play screen (the select tree itself is disposed on navigation).
     val selectState = remember { SelectUiState() }
     val sfx = remember { SfxPlayer(context) { settings.uiSounds } }
-    DisposableEffect(Unit) {
-        onDispose { sfx.release() }
-    }
 
     when (val current = screen) {
         Screen.Select -> SelectScreen(

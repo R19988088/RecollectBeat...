@@ -2,11 +2,9 @@ package io.recollectbeat.player
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.media.AudioAttributes
-import android.media.SoundPool
 import android.util.Log
 import java.io.File
-import java.util.concurrent.CountDownLatch
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "RecollectBeat"
@@ -529,24 +527,9 @@ object Records {
  * playback is fire-and-forget for sub-100ms UI feedback. Missing assets stay silent.
  */
 class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
-    private val pool: SoundPool = SoundPool.Builder()
-        .setMaxStreams(4)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
-        .build()
-    private val ids = HashMap<String, Int>()
-    private val ready = HashMap<Int, String>()
+    private val ids = HashMap<String, CompletableFuture<Int>>()
 
     init {
-        pool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) {
-                ready[sampleId]?.let { Log.d(TAG, "sfx ready: $it") }
-            }
-        }
         // aapt compresses .ogg assets, so openFd cannot hand out a raw descriptor; unpack each
         // sound to the cache once (content-hash not needed: assets only change with the APK).
         val unpackDir = java.io.File(context.cacheDir, "sfx").apply { mkdirs() }
@@ -570,20 +553,17 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
                     }
                     out.absolutePath
                 }
-                ids[key] = pool.load(path, 1)
-                ids[key]?.let { ready[it] = key }
+                ids[key] = SharedSoundPool.load(path)
             }.onFailure { Log.w(TAG, "sfx missing: $file") }
         }
     }
 
     fun play(key: String) {
         if (!enabled()) return
-        val id = ids[key] ?: return
-        pool.play(id, 1f, 1f, 1, 0, 1f)
-    }
-
-    fun release() {
-        pool.release()
+        val result = ids[key] ?: return
+        if (!result.isDone) return
+        val id = runCatching { result.get() }.getOrNull() ?: return
+        SharedSoundPool.play(id, 1f, 1)
     }
 
     companion object {
@@ -617,43 +597,16 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
  * loop tail's start latency is inaudible.
  */
 object HitSfxPlayer {
-    private data class SampleFile(val path: String, val modifiedMs: Long, val bytes: Long) {
-        companion object {
-            fun of(path: String): SampleFile {
-                val file = File(path)
-                return SampleFile(path, file.lastModified(), file.length())
-            }
-        }
-    }
-
-    private var pool: SoundPool? = null
     private val ids = HashMap<String, Int>()
-    private val sampleFiles = HashMap<String, SampleFile>()
-    private val loadTracker = SoundPoolLoadTracker()
     private val installLock = Any()
-
-    private fun pool(): SoundPool = pool ?: SoundPool.Builder()
-        .setMaxStreams(24)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
-        .build()
-        .also { soundPool ->
-            soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-                loadTracker.complete(sampleId, status)
-            }
-            pool = soundPool
-        }
+    private const val INSTALL_TIMEOUT_MS = SharedSoundPool.LOAD_TIMEOUT_MS + 800L
 
     /**
      * Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call this
      * while the song is still loading. Keys whose primary file fails to load are retried
      * with `fallbacks` when one is supplied. Only fully loaded IDs enter the playable map.
      * A ready sample whose file path, size and modification time are unchanged is reused
-     * instead of decoded and unloaded again.
+     * from the shared pool instead of being decoded again.
      */
     internal fun loadSounds(
         keys: Array<String>,
@@ -662,86 +615,33 @@ object HitSfxPlayer {
     ): SoundPoolLoadResult {
         require(keys.size == paths.size) { "hit sound keys and paths differ in length" }
         synchronized(installLock) {
-            val soundPool = synchronized(this) { pool() }
             val nextIds = HashMap<String, Int>(keys.size)
-            val nextFiles = HashMap<String, SampleFile>(keys.size)
-            val pendingLoads = ArrayList<CountDownLatch>(keys.size)
+            val deadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(INSTALL_TIMEOUT_MS)
             keys.indices.forEach { index ->
                 val key = keys[index]
-                val path = paths[index]
-                val sampleFile = SampleFile.of(path)
-                val cached = synchronized(this) {
-                    ids[key]?.takeIf { sampleFiles[key] == sampleFile && loadTracker.isReady(it) }
-                }
-                if (cached != null) {
-                    nextIds[key] = cached
-                    nextFiles[key] = sampleFile
-                } else {
-                    val id = soundPool.load(path, 1)
-                    nextIds[key] = id
-                    nextFiles[key] = sampleFile
-                    if (id != 0) {
-                        pendingLoads += loadTracker.register(id)
-                    }
-                }
+                val loaded = awaitSample(paths[index], deadlineNanos)
+                    ?: fallbacks[key]?.let { awaitSample(it, deadlineNanos) }
+                if (loaded != null) nextIds[key] = loaded
             }
-            awaitLoads(pendingLoads, TimeUnit.SECONDS.toNanos(3))
 
-            val fallbackLoads = ArrayList<CountDownLatch>()
-            for (key in keys) {
-                val current = nextIds[key]
-                if (current != null && loadTracker.isReady(current)) continue
-                val fallback = fallbacks[key] ?: continue
-                if (current != null) {
-                    loadTracker.remove(current)
-                    soundPool.unload(current)
-                }
-                val id = soundPool.load(fallback, 1)
-                if (id != 0) {
-                    nextIds[key] = id
-                    nextFiles[key] = SampleFile.of(fallback)
-                    fallbackLoads += loadTracker.register(id)
-                } else {
-                    nextIds.remove(key)
-                    nextFiles.remove(key)
-                }
-            }
-            awaitLoads(fallbackLoads, TimeUnit.SECONDS.toNanos(2))
-
-            var readyKeys = emptySet<String>()
             synchronized(this) {
-                val ready = nextIds.filterValues { loadTracker.isReady(it) }
-                readyKeys = ready.keys.toSet()
-                val previousIds = ids.values.toSet()
-                val nextIdSet = ready.values.toSet()
                 ids.clear()
-                ids.putAll(ready)
-                sampleFiles.clear()
-                ready.keys.forEach { key -> nextFiles[key]?.let { sampleFiles[key] = it } }
-                for (old in previousIds - nextIdSet) {
-                    loadTracker.remove(old)
-                    // SoundPool.stop() takes a play() stream ID, not a load() sample ID.
-                    soundPool.unload(old)
-                }
-                for (unready in nextIds.values.toSet() - nextIdSet) {
-                    loadTracker.remove(unready)
-                    soundPool.unload(unready)
-                }
+                ids.putAll(nextIds)
             }
             return SoundPoolLoadResult(
-                ready = readyKeys,
-                failed = keys.filter { it !in readyKeys }.toSet(),
+                ready = nextIds.keys.toSet(),
+                failed = keys.filter { it !in nextIds }.toSet(),
             )
         }
     }
 
-    private fun awaitLoads(latches: List<CountDownLatch>, timeoutNs: Long) {
-        val deadline = System.nanoTime() + timeoutNs
-        for (latch in latches) {
-            val remaining = deadline - System.nanoTime()
-            if (remaining <= 0) break
-            latch.await(remaining, TimeUnit.NANOSECONDS)
-        }
+    private fun awaitSample(path: String, deadlineNanos: Long): Int? {
+        val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime())
+        if (remainingMs <= 0L) return null
+        val id = runCatching {
+            SharedSoundPool.load(path).get(remainingMs, TimeUnit.MILLISECONDS)
+        }.getOrNull() ?: return null
+        return id.takeIf { SharedSoundPool.isReady(it) }
     }
 
     /** JNI entry from the Rust hit-sound thread. Returns true when the tap sounded. */
@@ -750,9 +650,8 @@ object HitSfxPlayer {
         val g = gain.coerceIn(0f, 1f)
         if (g <= 0f) return false
         val id = ids[key] ?: return false
-        if (!loadTracker.isReady(id)) return false
         val priority = if (key == "rival") 0 else 1
-        return (pool ?: return false).play(id, g, g, priority, 0, 1f) != 0
+        return SharedSoundPool.play(id, g, priority) != 0
     }
 }
 
@@ -768,47 +667,39 @@ internal data class SoundPoolLoadResult(
  * asynchronous, so a first tap can be silent on a cold cache — acceptable for a preview.
  */
 object HitSoundPreview {
-    private var pool: SoundPool? = null
-    private val cache = HashMap<String, Int>()
-
-    private fun pool(): SoundPool = pool ?: SoundPool.Builder()
-        .setMaxStreams(2)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-        )
-        .build()
-        .also { pool = it }
+    private val cache = HashMap<String, CompletableFuture<Int>>()
 
     fun play(context: Context, hitSound: String) {
         val appContext = context.applicationContext
         val cacheKey = hitSound.ifEmpty { "\$default" }
-        val loaded = cache[cacheKey]
-        val soundPool = pool()
-        if (loaded != null) {
-            soundPool.play(loaded, 1f, 1f, 1, 0, 1f)
-            return
-        }
-        val file = if (hitSound.isEmpty()) {
-            val out = File(appContext.filesDir, "hit_sfx/hit_just.wav")
-            if (!out.isFile) {
-                runCatching {
-                    out.parentFile?.mkdirs()
-                    appContext.assets.open("sfx/game/hit_just.wav").use { input ->
-                        out.outputStream().use { input.copyTo(it) }
+        var created: CompletableFuture<Int>? = null
+        val future = synchronized(cache) {
+            cache[cacheKey] ?: run {
+                val file = if (hitSound.isEmpty()) {
+                    val out = File(appContext.filesDir, "hit_sfx/hit_just.wav")
+                    if (!out.isFile) {
+                        runCatching {
+                            out.parentFile?.mkdirs()
+                            appContext.assets.open("sfx/game/hit_just.wav").use { input ->
+                                out.outputStream().use { input.copyTo(it) }
+                            }
+                        }.onFailure { Log.w(TAG, "preview unpack failed", it) }
                     }
-                }.onFailure { Log.w(TAG, "preview unpack failed", it) }
+                    out
+                } else {
+                    hitVariant(File(sfxDir(appContext), "hit"), hitSound, "just")
+                } ?: return
+                SharedSoundPool.load(file.absolutePath).also {
+                    cache[cacheKey] = it
+                    created = it
+                }
             }
-            out
-        } else {
-            hitVariant(File(sfxDir(appContext), "hit"), hitSound, "just")
-        } ?: return
-        val id = soundPool.load(file.absolutePath, 1)
-        cache[cacheKey] = id
-        soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0 && sampleId == id) soundPool.play(sampleId, 1f, 1f, 1, 0, 1f)
+        }
+        if (future.isDone) {
+            val id = runCatching { future.get() }.getOrNull() ?: return
+            SharedSoundPool.play(id, 1f, 1)
+        } else if (created != null) {
+            future.thenAccept { id -> SharedSoundPool.play(id, 1f, 1) }
         }
     }
 }
