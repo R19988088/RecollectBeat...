@@ -204,6 +204,19 @@ impl AnimationLayer {
         colors: (bool, bool),
         difficulty: rbviewer_core::Difficulty,
     ) {
+        self.draw_instances(pass, pipelines, tick, colors, difficulty, 0..1);
+    }
+
+    /// Draw the same authored frame for a contiguous run of instance-buffer slots.
+    pub fn draw_instances(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipelines: &Pipelines,
+        tick: i32,
+        colors: (bool, bool),
+        difficulty: rbviewer_core::Difficulty,
+        instances: std::ops::Range<u32>,
+    ) {
         let mut blend = Blend::Normal;
         let mut active = None;
         let mut pending = 0..0;
@@ -225,7 +238,7 @@ impl AnimationLayer {
                 continue;
             }
             if let Some((pipeline, image)) = active {
-                pass.draw(pending, 0..1);
+                pass.draw(pending, instances.clone());
                 if pipeline != state.0 {
                     pass.set_pipeline(&pipelines[state.0]);
                 }
@@ -241,7 +254,7 @@ impl AnimationLayer {
             pending = draw.vertices.clone();
         }
         if active.is_some() {
-            pass.draw(pending, 0..1);
+            pass.draw(pending, instances);
         }
     }
 }

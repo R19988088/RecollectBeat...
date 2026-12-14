@@ -7,6 +7,7 @@ use rbviewer_core::{Scene, SceneGeo};
 
 use super::animation::AnimationLayer;
 use super::background::build_background;
+use super::instance_buffer::BUFFER_SLOTS;
 use super::Instance;
 
 pub(super) struct BackgroundMovie {
@@ -92,8 +93,8 @@ impl BackgroundKey {
 pub(super) struct BackgroundCache {
     instances: Vec<Instance>,
     key: Option<BackgroundKey>,
-    uploaded_key: Option<BackgroundKey>,
-    panel_dirty: bool,
+    uploaded_key: [Option<BackgroundKey>; BUFFER_SLOTS],
+    dirty: [bool; BUFFER_SLOTS],
 }
 
 impl BackgroundCache {
@@ -101,8 +102,8 @@ impl BackgroundCache {
         Self {
             instances: Vec::with_capacity(64),
             key: None,
-            uploaded_key: None,
-            panel_dirty: false,
+            uploaded_key: [None; BUFFER_SLOTS],
+            dirty: [true; BUFFER_SLOTS],
         }
     }
 
@@ -140,6 +141,7 @@ impl BackgroundCache {
                 self.instances.insert(1, panel);
             }
             self.key = Some(key);
+            self.dirty = [true; BUFFER_SLOTS];
         }
         if let Some(movie) = movie {
             self.set_panel(movie);
@@ -162,7 +164,7 @@ impl BackgroundCache {
         if panel.half != half || panel.color[3] != alpha {
             panel.half = half;
             panel.color[3] = alpha;
-            self.panel_dirty = true;
+            self.dirty = [true; BUFFER_SLOTS];
         }
     }
 
@@ -171,25 +173,25 @@ impl BackgroundCache {
     }
 
     pub(super) fn invalidate_upload(&mut self) {
-        self.uploaded_key = None;
+        self.uploaded_key = [None; BUFFER_SLOTS];
+        self.dirty = [true; BUFFER_SLOTS];
     }
 
     pub(super) fn invalidate(&mut self) {
         self.key = None;
-        self.uploaded_key = None;
+        self.invalidate_upload();
     }
 
-    pub(super) fn upload_if_changed(&mut self, queue: &wgpu::Queue, buffer: &wgpu::Buffer) {
-        if self.uploaded_key != self.key {
+    pub(super) fn upload_if_changed(
+        &mut self,
+        queue: &wgpu::Queue,
+        buffer: &wgpu::Buffer,
+        slot: usize,
+    ) {
+        if self.dirty[slot] || self.uploaded_key[slot] != self.key {
             queue.write_buffer(buffer, 0, bytemuck::cast_slice(&self.instances));
-            self.uploaded_key = self.key;
-        } else if self.panel_dirty {
-            queue.write_buffer(
-                buffer,
-                size_of::<Instance>() as u64,
-                bytemuck::bytes_of(&self.instances[1]),
-            );
+            self.uploaded_key[slot] = self.key;
+            self.dirty[slot] = false;
         }
-        self.panel_dirty = false;
     }
 }

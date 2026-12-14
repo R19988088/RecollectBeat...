@@ -6,8 +6,14 @@ use bytemuck::cast_slice;
 
 use super::Instance;
 
+/// Rotating upload targets hide the previous frame's GPU reads from this frame's
+/// `bufferSubData`. Reusing one buffer made WebGL wait for the prior draw before
+/// every dynamic instance upload.
+pub(super) const BUFFER_SLOTS: usize = 8;
+
 pub(super) struct InstanceBuffer {
-    buffer: wgpu::Buffer,
+    buffers: [wgpu::Buffer; BUFFER_SLOTS],
+    slot: usize,
     capacity: usize,
     data: Vec<Instance>,
 }
@@ -15,7 +21,8 @@ pub(super) struct InstanceBuffer {
 impl InstanceBuffer {
     pub(super) fn new(device: &wgpu::Device, capacity: usize) -> Self {
         Self {
-            buffer: create_buffer(device, capacity),
+            buffers: std::array::from_fn(|_| create_buffer(device, capacity)),
+            slot: 0,
             capacity,
             data: Vec::with_capacity(capacity),
         }
@@ -41,6 +48,14 @@ impl InstanceBuffer {
         self.capacity
     }
 
+    pub(super) fn slot(&self) -> usize {
+        self.slot
+    }
+
+    pub(super) fn advance_slot(&mut self) {
+        self.slot = (self.slot + 1) % BUFFER_SLOTS;
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.data.is_empty()
     }
@@ -53,7 +68,8 @@ impl InstanceBuffer {
             return false;
         }
         self.capacity = self.data.len().next_power_of_two();
-        self.buffer = create_buffer(device, self.capacity);
+        self.buffers = std::array::from_fn(|_| create_buffer(device, self.capacity));
+        self.slot = 0;
         if self.data.capacity() < self.capacity {
             self.data.reserve(self.capacity - self.data.capacity());
         }
@@ -65,14 +81,14 @@ impl InstanceBuffer {
             return;
         }
         queue.write_buffer(
-            &self.buffer,
+            &self.buffers[self.slot],
             (background_len * size_of::<Instance>()) as u64,
             cast_slice(&self.data[background_len..]),
         );
     }
 
     pub(super) fn buffer(&self) -> &wgpu::Buffer {
-        &self.buffer
+        &self.buffers[self.slot]
     }
 }
 

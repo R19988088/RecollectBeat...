@@ -831,6 +831,7 @@ impl Renderer {
     /// already been filtered by the playback layer.
     pub fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) -> bool {
         let (scale, offset) = view_transform_fit(self.config.width, self.config.height, self.fit);
+        self.instance_buffer.advance_slot();
         self.instance_buffer.clear();
         let mut ready_range = 0..0;
         {
@@ -1005,8 +1006,11 @@ impl Renderer {
         if self.instance_buffer.ensure_capacity(&self.device) {
             self.background_cache.invalidate_upload();
         }
-        self.background_cache
-            .upload_if_changed(&self.queue, self.instance_buffer.buffer());
+        self.background_cache.upload_if_changed(
+            &self.queue,
+            self.instance_buffer.buffer(),
+            self.instance_buffer.slot(),
+        );
         self.instance_buffer
             .upload_dynamic(&self.queue, self.background_cache.len());
 
@@ -1069,17 +1073,29 @@ impl Renderer {
                 scene.filter(|_| self.animations_enabled),
                 &self.animation_pipelines,
             ) {
-                for (i, instance) in self.instance_buffer.instances().iter().enumerate() {
+                let instances = self.instance_buffer.instances();
+                let mut i = 0;
+                while i < instances.len() {
+                    let instance = &instances[i];
                     let id = instance.animation_id;
                     let Some(layer) = self.animations.get(&id) else {
+                        i += 1;
                         continue;
                     };
                     let tick = instance.animation_tick;
                     if first < i as u32 {
                         self.draw_quads(&mut pass, first..i as u32, &ready_range);
                     }
+                    let mut end = i + 1;
+                    while end < instances.len()
+                        && instances[end].animation_id == id
+                        && instances[end].animation_tick == tick
+                    {
+                        end += 1;
+                    }
                     let offset = (i * size_of::<Instance>()) as u64;
                     pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
+                    let count = (end - i) as u32;
                     if id == crate::animation::Role::Damage as u32 {
                         // The cabinet frame covers the portion of a border flash outside
                         // gameplay. Clip in screen space, for either anchor.
@@ -1093,13 +1109,28 @@ impl Renderer {
                         );
                         if h > 0 {
                             pass.set_scissor_rect(x, y, w, h);
-                            layer.draw(&mut pass, pipelines, tick, self.half_red, scene.difficulty);
+                            layer.draw_instances(
+                                &mut pass,
+                                pipelines,
+                                tick,
+                                self.half_red,
+                                scene.difficulty,
+                                0..count,
+                            );
                             pass.set_scissor_rect(sx, sy, sw, sh);
                         }
                     } else {
-                        layer.draw(&mut pass, pipelines, tick, self.half_red, scene.difficulty);
+                        layer.draw_instances(
+                            &mut pass,
+                            pipelines,
+                            tick,
+                            self.half_red,
+                            scene.difficulty,
+                            0..count,
+                        );
                     }
-                    first = i as u32 + 1;
+                    i = end;
+                    first = i as u32;
                 }
             }
             if !self.instance_buffer.is_empty() {
