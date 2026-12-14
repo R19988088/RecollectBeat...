@@ -326,7 +326,6 @@ mod tests {
     use crate::renderer::{Skin, Sprite};
     use rbviewer_core::scene::Kind;
     use rbviewer_core::{time_at_frame, Options, Playback, SceneNote};
-    use std::collections::HashMap;
 
     fn switch_note() -> SceneNote {
         let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
@@ -359,14 +358,16 @@ mod tests {
     fn switch_skin(body_height: u32) -> Skin {
         let sprite = |x, w, h| Sprite { x, y: 0, w, h };
         Skin {
-            sprites: HashMap::from([
+            sprites: [
                 ("swich_long_body_on".into(), sprite(0, 92, body_height)),
                 ("swich_long_body_off".into(), sprite(100, 92, body_height)),
                 ("swich_on".into(), sprite(200, 72, 72)),
                 ("swich_off_00".into(), sprite(300, 72, 72)),
                 ("long_tail_bg_switch".into(), sprite(400, 72, 72)),
                 ("long_tail_switch".into(), sprite(500, 72, 72)),
-            ]),
+            ]
+            .into_iter()
+            .collect(),
             roles: Default::default(),
             atlas_w: 1024,
             atlas_h: 1024,

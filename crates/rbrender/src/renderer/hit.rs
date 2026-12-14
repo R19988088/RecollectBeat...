@@ -56,11 +56,11 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
+    use rustc_hash::FxHashMap;
 
     #[test]
     fn only_the_default_ordinary_hit_stretches_columns_above_the_contact() {
-        let sprites = HashMap::from([
+        let sprites: FxHashMap<_, _> = [
             (
                 "spark".into(),
                 Sprite {
@@ -79,12 +79,16 @@ mod tests {
                     h: 106,
                 },
             ),
-        ]);
+        ]
+        .into_iter()
+        .collect();
         let skin = Skin {
-            roles: HashMap::from([
+            roles: [
                 ("hit_sparks".into(), *sprites.get("spark").unwrap()),
                 ("hit_column".into(), *sprites.get("beam").unwrap()),
-            ]),
+            ]
+            .into_iter()
+            .collect(),
             sprites,
             atlas_w: 1024,
             atlas_h: 256,

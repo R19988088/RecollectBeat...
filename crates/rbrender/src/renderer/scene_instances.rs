@@ -4,9 +4,8 @@
 //! needed to turn one playback scene into ordered draw instances, so scene interpretation does not
 //! become renderer state.
 
-use std::collections::HashMap;
-
 use rbviewer_core::{Scene, SceneJudgeOutline};
+use rustc_hash::FxHashMap;
 
 use super::note_animation::NoteClips;
 use super::notes::{note_position, push_chain_links, push_douji_rings, push_note};
@@ -14,18 +13,18 @@ use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
 use super::{Instance, Skin, VisualStyle};
 
 pub(super) struct SceneInstanceBuilder {
-    visible_notes: HashMap<u32, usize>,
+    visible_notes: FxHashMap<u32, usize>,
     visible_note_indices: Vec<u32>,
-    beam_group_indices: HashMap<(u8, bool, i32), usize>,
+    beam_group_indices: FxHashMap<(u8, bool, i32), usize>,
     beam_groups: Vec<Vec<(f32, f32)>>,
 }
 
 impl SceneInstanceBuilder {
     pub(super) fn new() -> Self {
         Self {
-            visible_notes: HashMap::new(),
+            visible_notes: FxHashMap::default(),
             visible_note_indices: Vec::new(),
-            beam_group_indices: HashMap::new(),
+            beam_group_indices: FxHashMap::default(),
             beam_groups: Vec::new(),
         }
     }
@@ -479,7 +478,7 @@ mod tests {
         }
         notes[0].chain_next = notes[1].index as i32;
         let iterations = 20_000;
-        let mut baseline = HashMap::with_capacity(notes.len());
+        let mut baseline = FxHashMap::with_capacity_and_hasher(notes.len(), Default::default());
         let start = Instant::now();
         for _ in 0..iterations {
             baseline.clear();

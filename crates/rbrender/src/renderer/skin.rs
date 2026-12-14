@@ -3,8 +3,7 @@
 //! The atlas pixels remain owned by wgpu. This module owns only the validated manifest model and
 //! the role-to-sprite lookup used by background and note drawing.
 
-use std::collections::HashMap;
-
+use rustc_hash::FxHashMap;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -38,14 +37,14 @@ pub(super) struct AtlasSize {
 #[derive(Debug, Deserialize)]
 pub(super) struct SkinManifest {
     pub(super) atlas: AtlasSize,
-    pub(super) sprites: HashMap<String, Sprite>,
+    pub(super) sprites: FxHashMap<String, Sprite>,
     #[serde(default)]
-    pub(super) roles: HashMap<String, String>,
+    pub(super) roles: FxHashMap<String, String>,
 }
 
 pub(super) struct Skin {
-    pub(super) sprites: HashMap<String, Sprite>,
-    pub(super) roles: HashMap<String, Sprite>,
+    pub(super) sprites: FxHashMap<String, Sprite>,
+    pub(super) roles: FxHashMap<String, Sprite>,
     pub(super) has_counter_row: bool,
     pub(super) score_panel: super::score::ScorePanel,
     pub(super) atlas_w: u32,
@@ -78,9 +77,9 @@ impl Skin {
 }
 
 pub(super) fn resolve_roles(
-    roles: HashMap<String, String>,
-    sprites: &HashMap<String, Sprite>,
-) -> HashMap<String, Sprite> {
+    roles: FxHashMap<String, String>,
+    sprites: &FxHashMap<String, Sprite>,
+) -> FxHashMap<String, Sprite> {
     roles
         .into_iter()
         .filter_map(|(role, name)| sprites.get(&name).copied().map(|sprite| (role, sprite)))

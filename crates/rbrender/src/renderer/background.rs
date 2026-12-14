@@ -219,12 +219,14 @@ mod tests {
             atlas_h: 8,
             sprites: [("red", red), ("blue", blue)]
                 .map(|(name, sprite)| (name.into(), sprite))
-                .into(),
+                .into_iter()
+                .collect(),
             roles: [
                 ("judge_line_local".into(), red),
                 ("judge_bg_opponent".into(), blue),
             ]
-            .into(),
+            .into_iter()
+            .collect(),
         };
         for glow in [1.0, 0.3] {
             let mut red = Vec::new();

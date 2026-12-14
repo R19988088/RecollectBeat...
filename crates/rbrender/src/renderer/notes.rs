@@ -3,10 +3,10 @@
 //! This module owns the mapping from `rbviewer_core::SceneNote` to textured or fallback note
 //! instances. GPU resource creation and background construction stay in the parent renderer.
 
-use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use rbviewer_core::{scene::Kind, Scene, SceneNote};
+use rustc_hash::FxHashMap;
 
 use super::note_animation::NoteClips;
 use super::primitives::{
@@ -21,7 +21,7 @@ pub(super) fn push_chain_links(
     scene: &Scene,
     surface_srgb: bool,
     skin: Option<&Skin>,
-    visible: &HashMap<u32, usize>,
+    visible: &FxHashMap<u32, usize>,
 ) {
     // The texture queues draw blue at AFP priority 34 and red at 35.
     for red in [false, true] {
@@ -663,15 +663,19 @@ mod tests {
         note.gold = false;
         note.waiting = false;
         let rect = |x, w, h| Sprite { x, y: 0, w, h };
-        let sprites = HashMap::from([
+        let sprites: FxHashMap<_, _> = [
             ("obj_bigbang_big_red".into(), rect(0, 360, 72)),
             ("obj_bigbang_small_blue".into(), rect(360, 240, 72)),
             ("obj_normal_blue".into(), rect(600, 72, 72)),
             ("spark".into(), rect(0, 640, 144)),
             ("eff_bt_59".into(), rect(800, 92, 30)),
-        ]);
+        ]
+        .into_iter()
+        .collect();
         let skin = Skin {
-            roles: HashMap::from([("slide_sparks".into(), *sprites.get("spark").unwrap())]),
+            roles: [("slide_sparks".into(), *sprites.get("spark").unwrap())]
+                .into_iter()
+                .collect(),
             sprites,
             atlas_w: 1024,
             atlas_h: 256,
@@ -750,7 +754,8 @@ mod tests {
                     h: 23,
                 },
             )]
-            .into(),
+            .into_iter()
+            .collect(),
             roles: Default::default(),
             score_panel: Default::default(),
         };

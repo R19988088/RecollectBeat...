@@ -1098,6 +1098,7 @@ dependencies = [
  "pollster",
  "rbafp",
  "rbviewer-core",
+ "rustc-hash",
  "serde",
  "serde_json",
  "wgpu",
