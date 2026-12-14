@@ -713,11 +713,11 @@ pub(super) fn pipelines(renderer: &super::Renderer) -> Pipelines {
         let buffers = [
             Some(VertexBufferLayout { array_stride: size_of::<Vertex>() as u64, step_mode: VertexStepMode::Vertex,
                 attributes: &vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32] }),
-            Some(VertexBufferLayout { array_stride: size_of::<super::Instance>() as u64, step_mode: VertexStepMode::Instance,
+            Some(VertexBufferLayout { array_stride: size_of::<super::instance_buffer::GpuInstance>() as u64, step_mode: VertexStepMode::Instance,
                 attributes: &[
-                    VertexAttribute { shader_location: 4, offset: std::mem::offset_of!(super::Instance, center) as u64, format: VertexFormat::Float32x4 },
-                    VertexAttribute { shader_location: 5, offset: std::mem::offset_of!(super::Instance, color) as u64, format: VertexFormat::Float32x4 },
-                    VertexAttribute { shader_location: 6, offset: std::mem::offset_of!(super::Instance, rotation_sin) as u64, format: VertexFormat::Float32x2 },
+                    VertexAttribute { shader_location: 4, offset: std::mem::offset_of!(super::instance_buffer::GpuInstance, placement) as u64, format: VertexFormat::Float32x4 },
+                    VertexAttribute { shader_location: 5, offset: std::mem::offset_of!(super::instance_buffer::GpuInstance, color) as u64, format: VertexFormat::Uint32x2 },
+                    VertexAttribute { shader_location: 6, offset: std::mem::offset_of!(super::instance_buffer::GpuInstance, transform) as u64, format: VertexFormat::Uint32 },
                 ] }),
         ];
         device.create_render_pipeline(&RenderPipelineDescriptor {

@@ -10,6 +10,7 @@ publish.workspace = true
 rbafp = { path = "../rbafp" }
 rbviewer-core = { path = "../rbviewer-core" }
 bytemuck = { version = "1", features = ["derive"] }
+half = "2"
 log = "0.4"
 png = "0.18"
 rustc-hash = "1"

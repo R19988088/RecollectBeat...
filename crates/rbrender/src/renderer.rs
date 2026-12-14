@@ -52,7 +52,7 @@ mod slide_hit;
 mod switch;
 use background_cache::{BackgroundCache, BackgroundMovie};
 use diagnostics::{DiagnosticsHandle, FrameDiagnostics};
-use instance_buffer::InstanceBuffer;
+use instance_buffer::{pack_instances, GpuInstance, InstanceBuffer};
 use primitives::clear_color;
 use scene_instances::SceneInstanceBuilder;
 use skin::{Skin, SkinManifest, Sprite};
@@ -84,23 +84,8 @@ struct Instance {
     animation_tick: i32,
 }
 
-const IDENTITY_INSTANCE: Instance = Instance {
-    center: [0.0; 2],
-    half: [1.0; 2],
-    color: [1.0; 4],
-    radius: 0.0,
-    uv_min: [0.0; 2],
-    uv_max: [1.0; 2],
-    flags: 0,
-    rotation_sin: 0.0,
-    rotation_cos: 1.0,
-    perspective: [0.0; 2],
-    animation_id: 0,
-    animation_tick: 0,
-};
-
-const INSTANCE_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
-    0 => Float32x4, 1 => Float32x4, 2 => Float32, 3 => Float32x4, 4 => Uint32, 5 => Float32x4
+const INSTANCE_ATTRS: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+    0 => Float32x4, 1 => Float32x4, 2 => Uint32x3, 3 => Uint32x2
 ];
 
 const INITIAL_INSTANCE_CAPACITY: usize = 2048;
@@ -300,6 +285,7 @@ pub struct Renderer {
     render_ops: Vec<RenderOp>,
     coalesced_ops: Vec<RenderOp>,
     staged_instances: Vec<Instance>,
+    staged_gpu_instances: Vec<GpuInstance>,
     staged_instance_buffers: [wgpu::Buffer; BATCH_BUFFER_SLOTS],
     staged_instance_slot: usize,
     staged_instance_capacity: usize,
@@ -490,7 +476,7 @@ impl Renderer {
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
                 buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: size_of::<Instance>() as u64,
+                    array_stride: size_of::<GpuInstance>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &INSTANCE_ATTRS,
                 })],
@@ -577,7 +563,7 @@ impl Renderer {
         });
         let identity_instance = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("rbviewer batch identity instance"),
-            contents: bytemuck::bytes_of(&IDENTITY_INSTANCE),
+            contents: bytemuck::bytes_of(&GpuInstance::IDENTITY),
             usage: wgpu::BufferUsages::VERTEX,
         });
 
@@ -613,6 +599,7 @@ impl Renderer {
             render_ops: Vec::with_capacity(64),
             coalesced_ops: Vec::with_capacity(64),
             staged_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
+            staged_gpu_instances: Vec::with_capacity(INITIAL_INSTANCE_CAPACITY),
             staged_instance_buffers,
             staged_instance_slot: 0,
             staged_instance_capacity: INITIAL_INSTANCE_CAPACITY,
@@ -1135,10 +1122,11 @@ impl Renderer {
         }
         self.staged_instance_slot = (self.staged_instance_slot + 1) % BATCH_BUFFER_SLOTS;
         if !self.staged_instances.is_empty() {
+            pack_instances(&self.staged_instances, &mut self.staged_gpu_instances);
             self.queue.write_buffer(
                 &self.staged_instance_buffers[self.staged_instance_slot],
                 0,
-                bytemuck::cast_slice(&self.staged_instances),
+                bytemuck::cast_slice(&self.staged_gpu_instances),
             );
         }
     }
@@ -1519,7 +1507,7 @@ impl Renderer {
                         batch_buffers = false;
                         batch_blend = None;
                         batch_role = None;
-                        let offset = (*start as usize * size_of::<Instance>()) as u64;
+                        let offset = (*start as usize * size_of::<GpuInstance>()) as u64;
                         pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
                         let count = *end - *start;
                         let damage_scissor = *role == crate::animation::Role::Damage as u32;
@@ -1789,7 +1777,7 @@ fn create_batch_vertex_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::B
 fn create_instance_staging_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("rbviewer staged instances"),
-        size: (capacity * size_of::<Instance>()) as u64,
+        size: (capacity * size_of::<GpuInstance>()) as u64,
         usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })

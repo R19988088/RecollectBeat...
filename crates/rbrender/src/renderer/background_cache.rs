@@ -7,7 +7,7 @@ use rbviewer_core::{Scene, SceneGeo};
 
 use super::animation::AnimationLayer;
 use super::background::build_background;
-use super::instance_buffer::BUFFER_SLOTS;
+use super::instance_buffer::{pack_instances, GpuInstance, BUFFER_SLOTS};
 use super::Instance;
 
 pub(super) struct BackgroundMovie {
@@ -92,6 +92,7 @@ impl BackgroundKey {
 
 pub(super) struct BackgroundCache {
     instances: Vec<Instance>,
+    gpu_instances: Vec<GpuInstance>,
     key: Option<BackgroundKey>,
     uploaded_key: [Option<BackgroundKey>; BUFFER_SLOTS],
     dirty: [bool; BUFFER_SLOTS],
@@ -101,6 +102,7 @@ impl BackgroundCache {
     pub(super) fn new() -> Self {
         Self {
             instances: Vec::with_capacity(64),
+            gpu_instances: Vec::with_capacity(64),
             key: None,
             uploaded_key: [None; BUFFER_SLOTS],
             dirty: [true; BUFFER_SLOTS],
@@ -189,7 +191,8 @@ impl BackgroundCache {
         slot: usize,
     ) {
         if self.dirty[slot] || self.uploaded_key[slot] != self.key {
-            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&self.instances));
+            pack_instances(&self.instances, &mut self.gpu_instances);
+            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&self.gpu_instances));
             self.uploaded_key[slot] = self.key;
             self.dirty[slot] = false;
         }
