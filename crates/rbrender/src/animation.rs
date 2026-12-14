@@ -624,10 +624,10 @@ pub fn compile_archive(json: &str, archive: &str) -> Result<CompiledArchive, Str
 #[repr(C)]
 pub(crate) struct Vertex {
     pub(crate) position: [f32; 2],
-    uv: [f32; 2],
-    mult: [f32; 4],
-    add: [f32; 4],
-    w: f32,
+    pub(crate) uv: [f32; 2],
+    pub(crate) mult: [f32; 4],
+    pub(crate) add: [f32; 4],
+    pub(crate) w: f32,
 }
 
 #[derive(Clone)]
@@ -639,7 +639,7 @@ pub(crate) struct Draw {
 }
 
 /// Pixel pipelines selected by the gameplay driver.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Blend {
     Normal,
     Add,
@@ -698,6 +698,16 @@ pub(crate) struct AnimationFrames {
 impl AnimationFrames {
     pub fn len(&self) -> usize {
         self.active.ranges.len()
+    }
+
+    /// Every authored frame range, including the idle label when the clip has one.
+    pub(crate) fn frame_ranges(&self) -> impl Iterator<Item = &Range<usize>> {
+        self.active.ranges.iter().chain(
+            self.idle
+                .as_ref()
+                .into_iter()
+                .flat_map(|track| track.ranges.iter()),
+        )
     }
 
     pub fn switch_tick(&self, spawn_age: i32, on_age: Option<i32>, off_age: i32) -> i32 {
