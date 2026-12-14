@@ -9,6 +9,19 @@ pub(super) struct DiagnosticsHandle {
     state: Arc<Mutex<Diagnostics>>,
 }
 
+/// Counters for the most recently submitted playfield frame.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct FrameDiagnostics {
+    /// Contiguous animation batches after coalescing by role and sampled frame.
+    pub(super) animation_runs: usize,
+    /// Animation batches containing exactly one instance.
+    pub(super) animation_single_runs: usize,
+    /// Instances covered by animation batches.
+    pub(super) animation_instances: usize,
+    /// `draw` calls issued by the ordinary quad path.
+    pub(super) ordinary_quad_draw_calls: usize,
+}
+
 #[derive(Debug, Default)]
 struct Diagnostics {
     render_errors: u32,
@@ -61,6 +74,7 @@ impl DiagnosticsHandle {
         frame_instances: usize,
         peak_frame_instances: usize,
         instance_capacity: usize,
+        frame: FrameDiagnostics,
     ) -> String {
         let Ok(diagnostics) = self.state.lock() else {
             return serde_json::json!({"error": "diagnostics lock poisoned"}).to_string();
@@ -75,6 +89,10 @@ impl DiagnosticsHandle {
             "frame_instances": frame_instances,
             "peak_frame_instances": peak_frame_instances,
             "instance_capacity": instance_capacity,
+            "animation_runs": frame.animation_runs,
+            "animation_single_runs": frame.animation_single_runs,
+            "animation_instances": frame.animation_instances,
+            "ordinary_quad_draw_calls": frame.ordinary_quad_draw_calls,
         })
         .to_string()
     }

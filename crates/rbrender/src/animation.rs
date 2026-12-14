@@ -721,6 +721,12 @@ impl AnimationFrames {
             self.active.sample(tick as usize)
         }
     }
+
+    /// Stable `(start, end)` of the authored draw list sampled for `tick`.
+    pub(crate) fn sample_key(&self, tick: i32) -> (usize, usize) {
+        let sampled = self.sample(tick);
+        (sampled.start, sampled.end)
+    }
 }
 
 pub struct Animation {
@@ -1306,6 +1312,26 @@ mod tests {
                 .frame_count(),
             1
         );
+    }
+
+    #[test]
+    fn sampled_frame_keys_track_authored_ranges_not_raw_ticks() {
+        let frames = AnimationFrames {
+            active: FrameTrack {
+                ranges: vec![0..2, 2..6],
+                repeat_from: 1,
+            },
+            idle: Some(FrameTrack {
+                ranges: vec![6..8, 8..10],
+                repeat_from: 1,
+            }),
+            off_label: true,
+            on_label: true,
+        };
+        assert_eq!(frames.sample_key(1), frames.sample_key(2));
+        assert_eq!(frames.sample_key(-2), frames.sample_key(-3));
+        assert_ne!(frames.sample_key(0), frames.sample_key(1));
+        assert_ne!(frames.sample_key(1), frames.sample_key(-1));
     }
 
     #[test]

@@ -207,6 +207,11 @@ impl AnimationLayer {
         self.draw_instances(pass, pipelines, tick, colors, difficulty, 0..1);
     }
 
+    /// Stable `(start, end)` of the authored draw list sampled for `tick`.
+    pub(super) fn sample_key(&self, tick: i32) -> (usize, usize) {
+        self.frames.sample_key(tick)
+    }
+
     /// Draw the same authored frame for a contiguous run of instance-buffer slots.
     pub fn draw_instances(
         &self,
@@ -217,10 +222,24 @@ impl AnimationLayer {
         difficulty: rbviewer_core::Difficulty,
         instances: std::ops::Range<u32>,
     ) {
+        let sampled = self.sample_key(tick);
+        self.draw_sampled_instances(pass, pipelines, sampled, colors, difficulty, instances);
+    }
+
+    /// Draw an already sampled authored frame for a contiguous run of instance-buffer slots.
+    pub(super) fn draw_sampled_instances(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipelines: &Pipelines,
+        sampled: (usize, usize),
+        colors: (bool, bool),
+        difficulty: rbviewer_core::Difficulty,
+        instances: std::ops::Range<u32>,
+    ) {
         let mut blend = Blend::Normal;
         let mut active = None;
         let mut pending = 0..0;
-        for draw in &self.draws[self.frames.sample(tick)] {
+        for draw in &self.draws[sampled.0..sampled.1] {
             let texture = if let Some(slot) = draw.frame_slot {
                 let Some(i) = slot.variant(colors, difficulty) else {
                     continue;

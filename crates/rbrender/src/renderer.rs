@@ -50,7 +50,7 @@ mod skin;
 mod slide_hit;
 mod switch;
 use background_cache::{BackgroundCache, BackgroundMovie};
-use diagnostics::DiagnosticsHandle;
+use diagnostics::{DiagnosticsHandle, FrameDiagnostics};
 use instance_buffer::InstanceBuffer;
 use primitives::clear_color;
 use scene_instances::SceneInstanceBuilder;
@@ -205,6 +205,7 @@ pub struct Renderer {
     sampler: wgpu::Sampler,
     instance_buffer: InstanceBuffer,
     peak_frame_instances: usize,
+    frame_diagnostics: FrameDiagnostics,
     background_cache: BackgroundCache,
     scene_instances: SceneInstanceBuilder,
     skin: Option<Skin>,
@@ -493,6 +494,7 @@ impl Renderer {
             sampler,
             instance_buffer,
             peak_frame_instances: 0,
+            frame_diagnostics: FrameDiagnostics::default(),
             background_cache: BackgroundCache::new(),
             scene_instances: SceneInstanceBuilder::new(),
             skin: None,
@@ -830,6 +832,8 @@ impl Renderer {
     /// Draw one scene. `show_opponent` controls the upper-half guide lines; the scene itself has
     /// already been filtered by the playback layer.
     pub fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) -> bool {
+        self.frame_diagnostics = FrameDiagnostics::default();
+        let mut frame_diagnostics = FrameDiagnostics::default();
         let (scale, offset) = view_transform_fit(self.config.width, self.config.height, self.fit);
         self.instance_buffer.advance_slot();
         self.instance_buffer.clear();
@@ -1082,20 +1086,19 @@ impl Renderer {
                         i += 1;
                         continue;
                     };
-                    let tick = instance.animation_tick;
+                    let sampled = layer.sample_key(instance.animation_tick);
                     if first < i as u32 {
-                        self.draw_quads(&mut pass, first..i as u32, &ready_range);
+                        frame_diagnostics.ordinary_quad_draw_calls +=
+                            self.draw_quads(&mut pass, first..i as u32, &ready_range);
                     }
-                    let mut end = i + 1;
-                    while end < instances.len()
-                        && instances[end].animation_id == id
-                        && instances[end].animation_tick == tick
-                    {
-                        end += 1;
-                    }
+                    let end =
+                        animation_run_end(instances, i, sampled, |tick| layer.sample_key(tick));
                     let offset = (i * size_of::<Instance>()) as u64;
                     pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
                     let count = (end - i) as u32;
+                    frame_diagnostics.animation_runs += 1;
+                    frame_diagnostics.animation_instances += count as usize;
+                    frame_diagnostics.animation_single_runs += usize::from(count == 1);
                     if id == crate::animation::Role::Damage as u32 {
                         // The cabinet frame covers the portion of a border flash outside
                         // gameplay. Clip in screen space, for either anchor.
@@ -1109,10 +1112,10 @@ impl Renderer {
                         );
                         if h > 0 {
                             pass.set_scissor_rect(x, y, w, h);
-                            layer.draw_instances(
+                            layer.draw_sampled_instances(
                                 &mut pass,
                                 pipelines,
-                                tick,
+                                sampled,
                                 self.half_red,
                                 scene.difficulty,
                                 0..count,
@@ -1120,10 +1123,10 @@ impl Renderer {
                             pass.set_scissor_rect(sx, sy, sw, sh);
                         }
                     } else {
-                        layer.draw_instances(
+                        layer.draw_sampled_instances(
                             &mut pass,
                             pipelines,
-                            tick,
+                            sampled,
                             self.half_red,
                             scene.difficulty,
                             0..count,
@@ -1134,13 +1137,14 @@ impl Renderer {
                 }
             }
             if !self.instance_buffer.is_empty() {
-                self.draw_quads(
+                frame_diagnostics.ordinary_quad_draw_calls += self.draw_quads(
                     &mut pass,
                     first..self.instance_buffer.len() as u32,
                     &ready_range,
                 );
             }
         }
+        self.frame_diagnostics = frame_diagnostics;
         self.queue.submit(Some(encoder.finish()));
         self.queue.present(texture);
         true
@@ -1151,17 +1155,21 @@ impl Renderer {
         pass: &mut wgpu::RenderPass<'_>,
         range: std::ops::Range<u32>,
         ready: &std::ops::Range<u32>,
-    ) {
+    ) -> usize {
+        if range.is_empty() {
+            return 0;
+        }
         pass.set_pipeline(&self.pipeline);
         pass.set_vertex_buffer(0, self.instance_buffer.buffer().slice(..));
         let overlap = range.start.max(ready.start)..range.end.min(ready.end);
         if overlap.is_empty() {
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.draw(0..6, range);
-            return;
+            return 1;
         }
         // READY is between the playfield and cabinet frame. A partial skin
         // can replace either of those neighbours without supplying its own lettering.
+        let mut calls = 0;
         for (span, texture) in [
             (range.start..overlap.start, &self.bind_group),
             (overlap.clone(), &self.ready_letters),
@@ -1170,8 +1178,10 @@ impl Renderer {
             if !span.is_empty() {
                 pass.set_bind_group(0, texture, &[]);
                 pass.draw(0..6, span);
+                calls += 1;
             }
         }
+        calls
     }
 
     fn record_surface_error(&self, message: &str) {
@@ -1183,8 +1193,27 @@ impl Renderer {
             self.instance_buffer.len(),
             self.peak_frame_instances,
             self.instance_buffer.capacity(),
+            self.frame_diagnostics,
         )
     }
+}
+
+/// Extend a contiguous animation run while its role and sampled authored frame match.
+fn animation_run_end(
+    instances: &[Instance],
+    start: usize,
+    sampled: (usize, usize),
+    sample_key: impl Fn(i32) -> (usize, usize),
+) -> usize {
+    let id = instances[start].animation_id;
+    let mut end = start + 1;
+    while end < instances.len()
+        && instances[end].animation_id == id
+        && sample_key(instances[end].animation_tick) == sampled
+    {
+        end += 1;
+    }
+    end
 }
 
 async fn request_adapter(
@@ -1377,5 +1406,60 @@ mod danger_tests {
         }
         assert!(state.alpha().0 < 1.0);
         assert_eq!(state.advance(31, true), (0.0, 1.0));
+    }
+}
+
+#[cfg(test)]
+mod animation_batch_tests {
+    use super::{animation_run_end, Instance};
+    use crate::animation::Role;
+    use bytemuck::Zeroable;
+
+    fn instance(animation_id: u32, animation_tick: i32) -> Instance {
+        Instance {
+            animation_id,
+            animation_tick,
+            ..Instance::zeroed()
+        }
+    }
+
+    fn sampled_key(tick: i32) -> (usize, usize) {
+        if tick < 2 {
+            (0, 2)
+        } else {
+            (2, 6)
+        }
+    }
+
+    #[test]
+    fn batch_scan_groups_contiguous_equal_sampled_frames() {
+        let role = Role::HoldLoop as u32;
+        let instances = [instance(role, 0), instance(role, 1), instance(role, 2)];
+        assert_eq!(animation_run_end(&instances, 0, (0, 2), sampled_key), 2);
+    }
+
+    #[test]
+    fn batch_scan_stops_at_role_changes_and_ordinary_quads() {
+        let first = instance(Role::HoldLoop as u32, 0);
+        let cases = [
+            (
+                [
+                    first,
+                    instance(Role::HoldLoop as u32, 1),
+                    instance(Role::SwitchHeadOn as u32, 0),
+                ],
+                2,
+            ),
+            (
+                [first, instance(Role::HoldLoop as u32, 1), instance(0, 0)],
+                2,
+            ),
+        ];
+        for (instances, expected) in cases {
+            assert_eq!(
+                animation_run_end(&instances, 0, (0, 2), sampled_key),
+                expected
+            );
+        }
     }
 }
