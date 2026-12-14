@@ -27,6 +27,7 @@ export class AudioEngine {
     this.sfxLoading = null;
     this.sfxSet = 'default1';
     this.sfxPlayed = 0;
+    this.seenSfx = new Set();
   }
 
   ensureContext() {
@@ -256,7 +257,8 @@ export class AudioEngine {
     ) {
       return total;
     }
-    const seen = new Set();
+    const seen = this.seenSfx;
+    seen.clear();
     for (let index = 0; index < count; index += 1) {
       const offset = PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE;
       const frame = packed[offset];
