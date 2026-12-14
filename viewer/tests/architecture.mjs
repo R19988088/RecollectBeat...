@@ -24,7 +24,7 @@ const ownedByModules = {
   ],
   'viewer': [
     'state_json', 'loaded_json', 'debug_json', 'diagnostics_json', 'timeline_json',
-    'events_json', 'set_chart', 'set_options',
+    'events_json', 'events_packed', 'set_chart', 'set_options',
   ],
   'timeline': [
     'function densityFromChart', 'function frameAtTime', 'function timeAtX',
@@ -107,6 +107,9 @@ for (const [owner, expressions] of Object.entries(ownedByModules)) {
     assert.equal(main.includes(expression), false, `main.js must use ${owner}.mjs for ${expression}`);
   }
 }
+
+assert.equal(main.includes('state.viewer.eventsPacked('), true, 'judgement polling uses the packed path');
+assert.equal(main.includes('audio.playEvents('), true, 'judgement polling batches SFX');
 
 for (const module of ['library.mjs', 'audio.mjs', 'skin.mjs', 'viewer.mjs', 'timeline.mjs', 'options.mjs', 'url.mjs', 'loop.mjs', 'transport.mjs', 'keyboard.mjs', 'files.mjs']) {
   assert.equal(read(module).includes('document'), false, `${module} must remain DOM-free`);

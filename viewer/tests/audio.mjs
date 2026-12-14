@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
 import { AudioEngine } from '../www/audio.mjs';
+import {
+  EVENT_KIND,
+  PACKED_EVENTS_HEADER,
+  PACKED_EVENT_STRIDE,
+} from '../www/viewer.mjs';
+
+function packedSfx(rows, total = rows.length) {
+  const packed = new Float64Array(PACKED_EVENTS_HEADER + rows.length * PACKED_EVENT_STRIDE);
+  packed[0] = total;
+  packed[1] = rows.length;
+  rows.forEach((row, index) => packed.set(row, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE));
+  return packed;
+}
 
 class FakeGain {
   constructor() {
@@ -239,7 +252,54 @@ async function sfxLifecycle() {
   assert.equal(engine.sfxCount(), 0);
 }
 
+async function batchSfx() {
+  const engine = new AudioEngine(resources(), () => FakeContext);
+  await engine.loadSfxSet('arcade', {
+    just: 'just.ogg',
+    great: 'great.ogg',
+    rival: 'rival.ogg',
+  });
+
+  let sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [10, 0, 0, EVENT_KIND.hit, 0, 0, 0],
+    [10, 0, 1, EVENT_KIND.hit, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(engine.context.sources.length - sources, 1, 'same frame/player/key is one source');
+  assert.equal(engine.sfxPlayedCount(), 1);
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[]], 'batch sources start immediately');
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [20, 0, 2, EVENT_KIND.hit, 0, 0, 0],
+    [21, 0, 3, EVENT_KIND.hit, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(engine.context.sources.length - sources, 2, 'different frames stay separate');
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [30, 0, 4, EVENT_KIND.hit, 0, 0, 0],
+    [30, 1, 5, EVENT_KIND.hit, 0, 0, 0],
+    [30, 0, 6, EVENT_KIND.hit, 1, 0, 0],
+  ]), true), 3);
+  assert.equal(
+    engine.context.sources.length - sources,
+    3,
+    'different players or sound keys stay separate',
+  );
+
+  sources = engine.context.sources.length;
+  const played = engine.sfxPlayedCount();
+  assert.equal(engine.playEvents(packedSfx([
+    [40, 0, 7, EVENT_KIND.hit, 0, 0, 0],
+    [40, 0, 8, EVENT_KIND.hit, 0, 0, 0],
+  ], 17), false), 17);
+  assert.equal(engine.context.sources.length, sources, 'disabled SFX creates no sources');
+  assert.equal(engine.sfxPlayedCount(), played, 'disabled SFX does not count a playback');
+}
+
 await playbackLifecycle();
 await songAndStaleFileRequests();
 await sfxLifecycle();
+await batchSfx();
 console.log('audio engine tests passed');

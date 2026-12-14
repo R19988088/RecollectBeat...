@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
-import { ViewerBridge } from '../www/viewer.mjs';
+import {
+  EVENT_KIND,
+  PACKED_EVENTS_HEADER,
+  PACKED_EVENT_STRIDE,
+  ViewerBridge,
+} from '../www/viewer.mjs';
+
+function packedSnapshot(rows, total = rows.length) {
+  const packed = new Float64Array(PACKED_EVENTS_HEADER + rows.length * PACKED_EVENT_STRIDE);
+  packed[0] = total;
+  packed[1] = rows.length;
+  rows.forEach((row, index) => packed.set(row, PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE));
+  return packed;
+}
 
 function rawBinding() {
   const calls = [];
@@ -28,6 +41,9 @@ function rawBinding() {
     },
     timeline_json: (bins) => json({ bins, counts: [1, 2] }),
     events_json: (since) => json({ total: since + 1, events: [] }),
+    events_packed: (since) => packedSnapshot([
+      [since + 7, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12],
+    ], since + 1),
     validate_capture: () => json({ ok: true }),
     validate_route_capture: () => json({ ok: true }),
     needs_render: () => true,
@@ -54,6 +70,14 @@ function adapterContract() {
   assert.deepEqual(viewer.setSkin('{}', new Uint8Array([0]), 1, 1), { sprites: 4 });
   assert.deepEqual(viewer.timeline(480), { bins: 480, counts: [1, 2] });
   assert.deepEqual(viewer.events(3), { total: 4, events: [] });
+  const packed = viewer.eventsPacked(3);
+  assert.ok(packed instanceof Float64Array);
+  assert.equal(packed[0], 4);
+  assert.equal(packed[1], 1);
+  assert.deepEqual(
+    [...packed.subarray(PACKED_EVENTS_HEADER, PACKED_EVENTS_HEADER + PACKED_EVENT_STRIDE)],
+    [10, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12],
+  );
   assert.deepEqual(viewer.validateCapture('[]', 0), { ok: true });
   assert.deepEqual(viewer.validateRouteCapture('[]'), { ok: true });
   assert.equal(viewer.needsRender(), true);
@@ -97,13 +121,32 @@ function audioBeforeDraw() {
 function optionalExports() {
   const viewer = new ViewerBridge({
     events_json: undefined,
+    events_packed: undefined,
     timeline_json: undefined,
   });
   assert.deepEqual(viewer.events(), { total: 0, events: [] });
+  assert.equal(viewer.eventsPacked(), null);
   assert.equal(viewer.timeline(480), null);
+}
+
+function legacyEventFallback() {
+  let requested = null;
+  const viewer = new ViewerBridge({
+    events_json: since => {
+      requested = since;
+      return JSON.stringify({ total: 2, events: [[12, 0, 1, 'hit', 0, 4, 5]] });
+    },
+  });
+  assert.equal(viewer.eventsPacked(1), null);
+  assert.deepEqual(viewer.events(1), {
+    total: 2,
+    events: [[12, 0, 1, 'hit', 0, 4, 5]],
+  });
+  assert.equal(requested, 1);
 }
 
 adapterContract();
 audioBeforeDraw();
 optionalExports();
+legacyEventFallback();
 console.log('viewer bridge tests passed');

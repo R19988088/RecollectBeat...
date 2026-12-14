@@ -1101,6 +1101,11 @@ function pollJudgements(total) {
   }
   let data;
   try {
+    const packed = state.viewer.eventsPacked(state.eventCursor);
+    if (packed) {
+      state.eventCursor = audio.playEvents(packed, state.useSfx);
+      return;
+    }
     data = state.viewer.events(state.eventCursor);
   } catch {
     return;

@@ -3,6 +3,8 @@
 // The page owns playback intent and status messages. This module owns WebAudio objects, decoded
 // buffers, source replacement, clock offsets, and hit-sound playback. It has no DOM dependency.
 
+import { EVENT_KIND, PACKED_EVENTS_HEADER, PACKED_EVENT_STRIDE } from './viewer.mjs';
+
 export class AudioEngine {
   constructor(resources, contextFactory = defaultContextFactory) {
     this.resources = resources;
@@ -235,15 +237,47 @@ export class AudioEngine {
   playEvent(row, enabled) {
     if (!enabled || !this.context || this.sfxBuffers.size === 0) return;
     const [, player, , kind, grade] = row;
-    let key = null;
-    if (kind === 'hit') key = ['just', 'great', 'good'][grade] ?? null;
-    else if (kind === 'tail-keep') key = 'long_end';
-    else if (kind === 'point-keep') key = 'just';
-    if (!key) return;
-    let buffer = this.sfxBuffers.get(key) || null;
-    if (!buffer && key === 'long_end') buffer = this.sfxBuffers.get('just') || null;
+    const kindCode = legacyKindCode(kind);
+    const key = sfxKey(kindCode, grade);
+    if (key == null) return;
+    this.startSfx(player, kindCode === EVENT_KIND.hit, key);
+  }
+
+  /// Play a packed judgement snapshot (`[total, count, rows...]`) with one source per exact
+  /// `(frame, player, key)` group. Sources start immediately; the return value is the log total.
+  playEvents(packed, enabled) {
+    const total = packed.length >= PACKED_EVENTS_HEADER ? packed[0] : 0;
+    if (!enabled || !this.context || this.sfxBuffers.size === 0) return total;
+    const count = packed[1];
+    if (
+      !Number.isInteger(count) ||
+      count < 0 ||
+      packed.length < PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE
+    ) {
+      return total;
+    }
+    const seen = new Set();
+    for (let index = 0; index < count; index += 1) {
+      const offset = PACKED_EVENTS_HEADER + index * PACKED_EVENT_STRIDE;
+      const frame = packed[offset];
+      const player = packed[offset + 1];
+      const kind = packed[offset + 3];
+      const key = sfxKey(kind, packed[offset + 4]);
+      if (key == null) continue;
+      // frame and player are integers; 1024 leaves room for all u8 players and four sound keys.
+      const group = frame * 1024 + player * 4 + key;
+      if (seen.has(group)) continue;
+      seen.add(group);
+      this.startSfx(player, kind === EVENT_KIND.hit, key);
+    }
+    return total;
+  }
+
+  startSfx(player, isHit, key) {
+    let buffer = this.sfxBuffers.get(SFX_KEYS[key]) || null;
+    if (!buffer && key === SFX_KEY_LONG_END) buffer = this.sfxBuffers.get('just') || null;
     if (!buffer) return;
-    if (player === 1 && kind === 'hit') buffer = this.sfxBuffers.get('rival') || buffer;
+    if (player === 1 && isHit) buffer = this.sfxBuffers.get('rival') || buffer;
     const source = this.context.createBufferSource();
     source.buffer = buffer;
     const side = player === 0 ? 0 : 1;
@@ -280,4 +314,22 @@ export class AudioEngine {
 
 function defaultContextFactory() {
   return globalThis.AudioContext || globalThis.webkitAudioContext || null;
+}
+
+const SFX_KEY_LONG_END = 3;
+const SFX_KEYS = ['just', 'great', 'good', 'long_end'];
+
+function sfxKey(kind, grade) {
+  if (kind === EVENT_KIND.hit) return Number.isInteger(grade) && grade >= 0 && grade < 3 ? grade : null;
+  if (kind === EVENT_KIND.tailKeep) return SFX_KEY_LONG_END;
+  if (kind === EVENT_KIND.pointKeep) return 0;
+  return null;
+}
+
+function legacyKindCode(kind) {
+  if (typeof kind === 'number') return kind;
+  if (kind === 'hit') return EVENT_KIND.hit;
+  if (kind === 'tail-keep') return EVENT_KIND.tailKeep;
+  if (kind === 'point-keep') return EVENT_KIND.pointKeep;
+  return -1;
 }

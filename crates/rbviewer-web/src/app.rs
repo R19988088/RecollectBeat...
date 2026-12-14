@@ -18,6 +18,26 @@ pub(crate) fn js_error(message: impl Into<String>) -> JsValue {
     JsValue::from_str(&message.into())
 }
 
+/// Packed judgement-event wire format:
+/// `[total, row_count, (frame, player, note_index, kind_code, grade, x, y) * row_count]`.
+const PACKED_EVENTS_HEADER: usize = 2;
+const PACKED_EVENT_STRIDE: usize = 7;
+
+fn packed_event_kind(kind: &str) -> u8 {
+    match kind {
+        "hit" => 0,
+        "head-miss" => 1,
+        "tick-keep" => 2,
+        "tick-miss" => 3,
+        "tail-keep" => 4,
+        "tail-miss" => 5,
+        "point-keep" => 6,
+        "point-miss" => 7,
+        "auto-miss" => 8,
+        other => unreachable!("unknown judgement event kind: {other}"),
+    }
+}
+
 /// Forwards `log` records from `rbrender` (surface errors, device loss) to the browser console.
 struct ConsoleLogger;
 
@@ -569,6 +589,33 @@ impl Viewer {
             })
             .collect();
         json!({"total": events.len(), "events": rows}).to_string()
+    }
+
+    /// Judgement events from `since` as a `Float64Array` in the packed layout documented by
+    /// `PACKED_EVENTS_HEADER`/`PACKED_EVENT_STRIDE`. The numeric kind codes are stable:
+    /// 0 hit, 1 head-miss, 2 tick-keep, 3 tick-miss, 4 tail-keep, 5 tail-miss, 6 point-keep,
+    /// 7 point-miss, 8 auto-miss.
+    pub fn events_packed(&self, since: u32) -> Vec<f64> {
+        let events = self
+            .playback
+            .as_ref()
+            .map(|playback| playback.judgement_events())
+            .unwrap_or(&[]);
+        let start = (since as usize).min(events.len());
+        let count = events.len() - start;
+        let mut packed = Vec::with_capacity(PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE);
+        packed.push(events.len() as f64);
+        packed.push(count as f64);
+        for event in &events[start..] {
+            packed.push(f64::from(event.frame));
+            packed.push(f64::from(event.player));
+            packed.push(event.note_index as f64);
+            packed.push(f64::from(packed_event_kind(event.kind.as_str())));
+            packed.push(event.grade.index() as f64);
+            packed.push(f64::from(event.x));
+            packed.push(f64::from(event.y));
+        }
+        packed
     }
 
     /// Small snapshot for the HUD (called about ten times per second).

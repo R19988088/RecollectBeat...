@@ -2,8 +2,23 @@
 //
 // The generated binding exposes several snapshots as JSON strings. This adapter parses those
 // strings once at the platform boundary and keeps the page independent from generated method names.
+// Judgement polling also has a packed Float64Array path that avoids JSON entirely.
 
 import { collectionRecord } from './collection.mjs';
+
+export const PACKED_EVENTS_HEADER = 2;
+export const PACKED_EVENT_STRIDE = 7;
+export const EVENT_KIND = Object.freeze({
+  hit: 0,
+  headMiss: 1,
+  tickKeep: 2,
+  tickMiss: 3,
+  tailKeep: 4,
+  tailMiss: 5,
+  pointKeep: 6,
+  pointMiss: 7,
+  autoMiss: 8,
+});
 
 function parseJson(value) {
   return typeof value === 'string' ? JSON.parse(value) : value;
@@ -124,6 +139,29 @@ export class ViewerBridge {
   events(since = 0) {
     if (typeof this.raw.events_json !== 'function') return { total: 0, events: [] };
     return parseJson(this.raw.events_json(since));
+  }
+
+  // Header: [total, row_count]; each row: [frame, player, note_index, kind, grade, x, y].
+  eventsPacked(since = 0) {
+    if (typeof this.raw.events_packed !== 'function') return null;
+    const value = this.raw.events_packed(since);
+    if (value == null) return null;
+    const packed = value instanceof Float64Array ? value : Float64Array.from(value);
+    if (packed.length < PACKED_EVENTS_HEADER) {
+      throw new Error('invalid packed judgement event header');
+    }
+    const total = packed[0];
+    const count = packed[1];
+    if (
+      !Number.isInteger(total) ||
+      total < count ||
+      !Number.isInteger(count) ||
+      count < 0 ||
+      packed.length !== PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE
+    ) {
+      throw new Error('invalid packed judgement event rows');
+    }
+    return packed;
   }
 
   validateCapture(observationsJson, frameOffset) {
