@@ -22,6 +22,10 @@ use ndk_sys::{AInputEvent_release, AMotionEvent_fromJava, ANativeWindow_fromSurf
 /// SoundPool hit-sound player.
 static JAVA_VM: std::sync::OnceLock<jni::vm::JavaVM> = std::sync::OnceLock::new();
 
+/// Process-lifetime global reference backing the raw context pointer stored by `ndk-context`.
+static ANDROID_CONTEXT_REF: std::sync::OnceLock<Global<JObject<'static>>> =
+    std::sync::OnceLock::new();
+
 /// The registered `HitSfxPlayer` object (Kotlin singleton), or none before install.
 static HIT_SFX_PLAYER: std::sync::Mutex<Option<Global<JObject<'static>>>> =
     std::sync::Mutex::new(None);
@@ -171,13 +175,15 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInit<'local>(
     let outcome = env
         .with_env(|env| {
             let vm = env.get_java_vm()?;
-            // SAFETY: the JVM and the context object outlive this process's audio use.
-            unsafe {
-                ndk_context::initialize_android_context(
-                    vm.get_raw().cast(),
-                    context.as_raw().cast(),
-                )
-            };
+            let context_ref = env.new_global_ref(context)?;
+            let context_raw = context_ref.as_raw();
+            // SAFETY: `ANDROID_CONTEXT_REF` keeps the global reference alive for the process
+            // lifetime, and `ndk-context` stores only the raw JVM/context pointers.
+            if ANDROID_CONTEXT_REF.set(context_ref).is_ok() {
+                unsafe {
+                    ndk_context::initialize_android_context(vm.get_raw().cast(), context_raw.cast())
+                };
+            }
             let _ = JAVA_VM.set(vm);
             Ok::<_, jni::errors::Error>(())
         })
