@@ -29,6 +29,32 @@ const SWAY_TABLE: [i32; 7] = [-2, -2, -1, 0, 1, 2, 2];
 /// 0 entry, 1..=3 sway points, 4 target, 5 wall bounce, 6 exit.
 pub type RoutePoints = [Option<(i32, i32)>; 7];
 
+const MAX_ROUTE_COMMANDS: usize = 7;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct RouteCommands {
+    items: [u8; MAX_ROUTE_COMMANDS],
+    len: usize,
+}
+
+impl RouteCommands {
+    fn new() -> Self {
+        Self {
+            items: [0; MAX_ROUTE_COMMANDS],
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, command: u8) {
+        self.items[self.len] = command;
+        self.len += 1;
+    }
+
+    pub(crate) fn as_slice(&self) -> &[u8] {
+        &self.items[..self.len]
+    }
+}
+
 /// The sway point's slot (``), or `None` when no sway point is produced.
 ///
 /// `rnd16c` is the reflection bit: 0 selects the left column (slots 2..=5), 1 the right column
@@ -95,9 +121,26 @@ pub fn build_route(
     t190: i32,
     geo: &Geo,
 ) -> (RoutePoints, Vec<u8>) {
+    let (points, commands) =
+        build_route_commands(entry, final_slot, sway, route_side, kind, top, t190, geo);
+    (points, commands.as_slice().to_vec())
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_route_commands(
+    entry: (i32, i32),
+    final_slot: i32,
+    sway: impl IntoIterator<Item = i32>,
+    route_side: usize,
+    kind: Kind,
+    top: bool,
+    t190: i32,
+    geo: &Geo,
+) -> (RoutePoints, RouteCommands) {
     let mut pts: RoutePoints = [None; 7];
     pts[0] = Some(entry);
-    let mut cmds = vec![0];
+    let mut cmds = RouteCommands::new();
+    cmds.push(0);
     let mut last = entry;
     for (index, slot) in sway.into_iter().take(3).enumerate() {
         last = geo.slot_point(slot, route_side, t190);

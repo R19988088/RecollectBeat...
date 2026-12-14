@@ -3,7 +3,7 @@
 //! This module keeps renderer-facing calculations beside the fixed-step state they consume while
 //! leaving the public playback cursor and scene API in `playback.rs`.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use rbchart::Kind;
 use rbsim::Actor;
@@ -235,8 +235,8 @@ fn switch_geometry_stepped<'a>(
 #[derive(Default)]
 pub(super) struct MotionHistory {
     pub(super) reflec: super::reflec::ReflecPool,
-    holds: HashMap<usize, OrdinaryHold>,
-    switches: HashMap<usize, SwitchBody>,
+    holds: Vec<Option<OrdinaryHold>>,
+    switches: Vec<Option<SwitchBody>>,
     /// Each half and route slot owns a restartable reflection actor.
     pub(super) reflections: BTreeMap<(usize, i32), (i32, usize)>,
     /// Arrival frame of the TOP object counting down at each local ring.
@@ -246,6 +246,10 @@ pub(super) struct MotionHistory {
 impl MotionHistory {
     pub(super) fn record(&mut self, frame: i32, actors: &[Actor], runtime: &rbsim::Runtime) {
         self.reflec.record(frame, actors, runtime);
+        if self.holds.len() != runtime.len() {
+            self.holds.resize_with(runtime.len(), || None);
+            self.switches.resize_with(runtime.len(), || None);
+        }
         for actor in actors {
             let note = runtime.note(actor.note_index);
             if actor.alive && note.top && note.is_local() && actor.c0 >= 0 {
@@ -262,12 +266,11 @@ impl MotionHistory {
             }
             if note.kind == Kind::Long {
                 if actor.alive {
-                    self.holds
-                        .entry(note.index)
-                        .or_default()
+                    self.holds[note.index]
+                        .get_or_insert_with(OrdinaryHold::default)
                         .record(actor, note);
                 } else {
-                    self.holds.remove(&note.index);
+                    self.holds[note.index] = None;
                 }
                 continue;
             }
@@ -275,14 +278,11 @@ impl MotionHistory {
                 continue;
             }
             if actor.alive {
-                let body = self
-                    .switches
-                    .entry(note.index)
-                    .or_insert_with(|| SwitchBody {
-                        previous_head: actor.entry_point(),
-                        origin: None,
-                        marker_since: [None; 16],
-                    });
+                let body = self.switches[note.index].get_or_insert_with(|| SwitchBody {
+                    previous_head: actor.entry_point(),
+                    origin: None,
+                    marker_since: [None; 16],
+                });
                 body.record(actor, note);
                 if let Some(origin) = body.origin {
                     for (since, (_, exposed, before_line)) in body
@@ -298,15 +298,19 @@ impl MotionHistory {
                     }
                 }
             } else {
-                self.switches.remove(&note.index);
+                self.switches[note.index] = None;
             }
         }
     }
 
     pub(super) fn clear(&mut self) {
         self.reflec = Default::default();
-        self.switches.clear();
-        self.holds.clear();
+        for switch in &mut self.switches {
+            *switch = None;
+        }
+        for hold in &mut self.holds {
+            *hold = None;
+        }
         self.reflections.clear();
         self.assist_due = Default::default();
     }
@@ -404,7 +408,7 @@ pub(super) fn scene_note(
     let mut body_px = 0.0;
     let mut body_window_steps = 0.0;
     if playable_art && visual.kind == Kind::Long {
-        if let Some(body) = motion.holds.get(&note.index) {
+        if let Some(body) = motion.holds.get(note.index).and_then(Option::as_ref) {
             body_window_steps = body.window as f32;
             body_px = (body.offset.0 as f32).hypot(body.offset.1 as f32);
             let (dx, dy, tx, ty);
@@ -460,7 +464,11 @@ pub(super) fn scene_note(
         }
     }
     if playable_art && visual.kind == Kind::SwitchLong {
-        let origin = motion.switches.get(&note.index).and_then(|b| b.origin);
+        let origin = motion
+            .switches
+            .get(note.index)
+            .and_then(Option::as_ref)
+            .and_then(|body| body.origin);
         let display_steps = note.switch_markers.last().map_or(0, |p| p.offset.max(0));
         body_window_steps = display_steps as f32;
         let mut points = origin.map(|origin| {
@@ -491,7 +499,10 @@ pub(super) fn scene_note(
                 switch_chain.push(position);
                 switch_marks.push((exposed && before_line).then_some(position));
                 if visual.collection_mask & (2 << index) != 0 {
-                    if let Some(start) = motion.switches[&note.index].marker_since[index] {
+                    if let Some(start) = motion.switches[note.index]
+                        .as_ref()
+                        .and_then(|body| body.marker_since[index])
+                    {
                         collection_points.push((position, frame - start));
                     }
                 }

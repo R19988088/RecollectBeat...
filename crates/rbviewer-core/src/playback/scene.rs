@@ -212,7 +212,8 @@ impl Playback {
             let point_events = if game_mode {
                 Some(
                     self.point_events
-                        .get(&actor.note_index)
+                        .get(actor.note_index)
+                        .and_then(Option::as_ref)
                         .map_or(&[][..], Vec::as_slice),
                 )
             } else {

@@ -275,7 +275,11 @@ impl Sim {
                     continue;
                 }
             }
-            let wait_bpm = self.runtime.bpm_at(note.arrival());
+            let wait_bpm = if actor.waiting {
+                self.runtime.bpm_at(note.arrival())
+            } else {
+                0.0
+            };
             actor.advance(frame, wait_bpm, note.is_source);
         }
 
@@ -342,9 +346,9 @@ impl Sim {
 
     /// Spawn the reflection targets of a judged object.
     fn spawn_reflections(&mut self, note_index: usize, frame: i32, contact: Option<u64>) {
-        let targets = self.runtime.note(note_index).reflect_notes.clone();
-        for target in targets {
-            let t = target as usize;
+        let target_count = self.runtime.note(note_index).reflect_notes.len();
+        for target_index in 0..target_count {
+            let t = self.runtime.note(note_index).reflect_notes[target_index] as usize;
             if t < self.spawned.len() && !self.spawned[t] {
                 self.spawn_note(t, frame);
                 let note = self.runtime.note(t);

@@ -5,8 +5,6 @@
 //! the step depends only on the supplied time and the engine is deterministic, sampling the same
 //! play at 60, 120 or 165 Hz produces exactly the same state and judgement hash.
 
-use std::collections::HashMap;
-
 use rbchart::Chart;
 #[cfg(test)]
 use rbsim::Actor;
@@ -52,7 +50,7 @@ pub struct Playback {
     end_frame: i32,
     time_s: f64,
     visual_speed: f32,
-    point_events: HashMap<usize, Vec<(bool, i32)>>,
+    point_events: Vec<Option<Vec<(bool, i32)>>>,
     point_event_cursor: usize,
     impact_pool: scene::ImpactPool,
     judge_zones: Vec<crate::scene::SceneJudgeZone>,
@@ -106,6 +104,7 @@ impl Playback {
             .map(crate::scene::SceneJudgeOutline::from)
             .collect();
         let finish_beams = scene::finish_beam_positions(&runtime);
+        let point_events = vec![None; runtime.len()];
 
         let mut playback = Playback {
             chart,
@@ -120,7 +119,7 @@ impl Playback {
             end_frame,
             time_s: time_at_frame(first_frame),
             visual_speed: 1.0,
-            point_events: HashMap::new(),
+            point_events,
             point_event_cursor: 0,
             impact_pool: Default::default(),
             judge_zones,
@@ -266,7 +265,7 @@ impl Playback {
         );
         self.set_difficulty(self.difficulty);
         self.motion.clear();
-        self.point_events.clear();
+        self.point_events.fill(None);
         self.point_event_cursor = 0;
         self.impact_pool = Default::default();
     }
@@ -292,9 +291,8 @@ impl Playback {
                 rbsim::EventKind::PointMiss => false,
                 _ => continue,
             };
-            self.point_events
-                .entry(event.note_index)
-                .or_default()
+            self.point_events[event.note_index]
+                .get_or_insert_with(Vec::new)
                 .push((kept, event.frame));
         }
         self.point_event_cursor = events.len();

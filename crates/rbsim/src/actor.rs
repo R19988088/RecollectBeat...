@@ -16,7 +16,10 @@
 //!   simulation has a single step clock, so those six frames are the only source of one-step
 //!   position differences against that run (see the crate tests).
 
-use crate::route::{build_route, segments, sway_slot, ReflecRoute, Route, RoutePoints, Segment};
+use crate::route::{
+    build_route_commands, segments, sway_slot, ReflecRoute, Route, RouteCommands, RoutePoints,
+    Segment,
+};
 use crate::runtime::RuntimeNote;
 
 /// Judgement state of a long note / switch long note body.
@@ -92,7 +95,7 @@ pub struct Actor {
     pins_at_target: bool,
     /// Route template, rebuilt only when the loader would rebuild it.
     points: RoutePoints,
-    cmds: Vec<u8>,
+    cmds: RouteCommands,
     /// integrates twice on its first update, both after the source
     /// waiting beat and on reflected taps/slides. Long states integrate once (/).
     extra_step_pending: bool,
@@ -119,7 +122,7 @@ impl Actor {
         let elapsed = frame - note.start_frames;
         let c0 = (note.fly_frames - elapsed).max(10);
         let (points, cmds) = note_route_template(note);
-        let segs = segments(&points, &cmds, c0);
+        let segs = segments(&points, cmds.as_slice(), c0);
         Actor {
             note_index: note.index,
             c0,
@@ -147,7 +150,7 @@ impl Actor {
 
     /// Rebuild the velocity table for the steps that remain (``).
     fn rebuild(&mut self) {
-        let segs = segments(&self.points, &self.cmds, self.c0.max(1));
+        let segs = segments(&self.points, self.cmds.as_slice(), self.c0.max(1));
         self.route = Route::new(segs);
     }
 
@@ -239,7 +242,7 @@ impl Actor {
     ) {
         self.c0 -= 1;
         self.reflec_slots = route.slots(note.final_slot, self.x, note.route_side, right);
-        (self.points, self.cmds) = build_route(
+        (self.points, self.cmds) = build_route_commands(
             (self.x, self.y),
             note.final_slot,
             self.reflec_slots.into_iter().flatten(),
@@ -276,7 +279,12 @@ impl Actor {
 
     /// The last segment before the target in the live (possibly rebuilt) route.
     pub fn approach_segment(&self) -> Option<&Segment> {
-        let index = self.cmds.iter().skip(1).position(|&point| point == 4)?;
+        let index = self
+            .cmds
+            .as_slice()
+            .iter()
+            .skip(1)
+            .position(|&point| point == 4)?;
         self.segments().get(index)
     }
 
@@ -299,7 +307,7 @@ impl Actor {
     /// The route stepper signals a sway-slot reflection at the nearest step to the
     /// segment end.
     pub fn wall_reflection_slot(&self, note: &RuntimeNote) -> Option<i32> {
-        if !self.alive || self.waiting || self.pinned || self.cmds.get(1) != Some(&1) {
+        if !self.alive || self.waiting || self.pinned || self.cmds.as_slice().get(1) != Some(&1) {
             return None;
         }
         if self.reflec_frame.is_some() {
@@ -321,16 +329,17 @@ impl Actor {
 
 /// Build the route template of a note without an actor (verification use).
 pub fn note_route_points(note: &RuntimeNote) -> (RoutePoints, Vec<u8>) {
-    note_route_template(note)
+    let (points, cmds) = note_route_template(note);
+    (points, cmds.as_slice().to_vec())
 }
 
-fn note_route_template(note: &RuntimeNote) -> (RoutePoints, Vec<u8>) {
+fn note_route_template(note: &RuntimeNote) -> (RoutePoints, RouteCommands) {
     let sway = if note.top {
         None
     } else {
         sway_slot(note.final_slot, note.entry.0, note.route_side, note.rnd16c)
     };
-    build_route(
+    build_route_commands(
         note.entry,
         note.final_slot,
         sway,
