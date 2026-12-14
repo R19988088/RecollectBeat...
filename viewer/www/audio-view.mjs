@@ -51,9 +51,13 @@ export class AudioView {
     this.controls.audioOffset.addEventListener('change', () => {
       this.audio.setOffset((Number(this.controls.audioOffset.value) || 0) / 1000);
       const playback = this.getPlayback();
-      if (!this.audio.hasBuffer()) return;
+      if (!this.audio.hasBuffer()) {
+        this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
+        return;
+      }
       if (playback.playing) this.audio.startAt(playback.time, playback.speed);
       else this.audio.stopSource();
+      this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
     });
     this.controls.volume.addEventListener('input', () => {
       const value = Number(this.controls.volume.value) || 0;
@@ -97,6 +101,9 @@ export class AudioView {
 
   loadSfxSet(set) {
     this.audio.clearSfx();
-    return this.audio.loadSfxSet(set, this.catalog.sfxManifest?.sets?.[set]);
+    return this.audio.loadSfxSet(set, this.catalog.sfxManifest?.sets?.[set]).then(() => {
+      const playback = this.getPlayback();
+      this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
+    });
   }
 }

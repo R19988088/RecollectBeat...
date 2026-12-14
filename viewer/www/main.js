@@ -137,9 +137,12 @@ const audioView = new AudioView({
   },
   onSfxChange: (enabled) => {
     state.useSfx = enabled;
+    audio.setSfxEnabled(enabled);
     if (enabled) {
       const set = audio.sfxSetName();
       audio.ensureSfxLoaded(enabled, set, catalog.sfxManifest?.sets?.[set]);
+      ensureSfxSchedule();
+      audio.resetSfxSchedule(state.time, state.playing, state.speed);
     }
   },
   onAudioFile: loadAudioFile,
@@ -602,6 +605,7 @@ function stepFrame(now) {
     state.viewer.advance(state.time, pollJudgements);
     state.lastRenderedTime = state.time;
   }
+  audio.pumpSfxSchedule(state.time, state.speed, state.playing);
   if (finished) state.viewer.finishCollection();
   const timelineFrame = frameAtTime(state.time);
   if (timelineFrame !== state.lastTimelineTime) {
@@ -650,9 +654,11 @@ function startClock() {
   state.lastNow = performance.now();
   audio.ensureContext();
   audio.ensureSfxLoaded(state.useSfx, audio.sfxSetName(), catalog.sfxManifest?.sets?.[audio.sfxSetName()]);
+  ensureSfxSchedule();
   if (audio.hasBuffer()) {
     audio.startAt(state.time, state.speed);
   }
+  audio.resetSfxSchedule(state.time, true, state.speed);
   updateTransport();
 }
 
@@ -660,6 +666,7 @@ function stopClock() {
   resetPlayfieldInput?.();
   state.playing = false;
   audio.stopSource();
+  audio.stopScheduledSfx();
   updateTransport();
 }
 
@@ -676,6 +683,7 @@ function seekTo(time, keepPlaying = false) {
   resetPlayfieldInput?.();
   state.time = clamp(Number.isFinite(time) ? time : state.first, state.first, state.end);
   audio.seek(state.time, state.playing, state.speed);
+  audio.resetSfxSchedule(state.time, state.playing, state.speed);
   state.lastNow = performance.now();
   synchronizeViewerAt(state.time);
   updateHud();
@@ -723,6 +731,7 @@ async function loadChartText(text, name, identity = name) {
     state.chartJson = null;
   }
   applyLoaded(loaded);
+  refreshSfxSchedule();
   synchronizeViewerAt(state.time);
   refreshDensity();
   updateTrackLabel();
@@ -820,6 +829,24 @@ function applyLoaded(loaded, keepTime = false) {
   timelineView.draw();
 }
 
+/// Compute the chart's automatic one-shots once per playback configuration. The Rust side runs a
+/// detached AutoPlay simulation and caches the packed schedule; the audio clock can then queue
+/// rival / AutoPlay voices before the render loop reaches them.
+function ensureSfxSchedule() {
+  if (!state.loaded || !state.useSfx || !state.viewer || audio.hasSfxSchedule()) return;
+  try {
+    const schedule = state.viewer.sfxSchedule();
+    if (schedule) audio.setSfxSchedule(schedule, state.loaded.options.mode);
+  } catch (error) {
+    console.warn('automatic SFX schedule unavailable', error);
+  }
+}
+
+function refreshSfxSchedule() {
+  audio.setSfxSchedule(null);
+  ensureSfxSchedule();
+}
+
 function updateTrackLabel() {
   playbackView.updateTrackLabel({ trackMeta: state.trackMeta, loaded: state.loaded });
 }
@@ -834,6 +861,10 @@ async function initLibrary() {
   libraryView.updateCatalogSummary(catalog.snapshot());
   if (loaded.source === 'arcade' || catalog.sfxManifest) {
     audioView.populateSfxSets();
+    if (state.useSfx) {
+      const set = audio.sfxSetName();
+      audio.ensureSfxLoaded(true, set, catalog.sfxManifest?.sets?.[set]);
+    }
   }
   libraryView.render();
 }
@@ -959,6 +990,7 @@ async function applyOptions() {
     state.viewer.setSpeed(state.speed);
     if (state.loaded) {
       applyLoaded(loaded, true);
+      refreshSfxSchedule();
       state.time = clamp(time, state.first, state.end);
       synchronizeViewerAt(state.time);
       updateHud();
@@ -1104,6 +1136,7 @@ function setSpeed(value) {
   } else {
     state.speed = speed;
   }
+  audio.resetSfxSchedule(state.time, state.playing, state.speed);
   if (state.viewer) state.viewer.setSpeed(speed);
   state.lastNow = performance.now();
 }

@@ -44,6 +44,7 @@ const audio = {
     this.setName = name;
   },
   clearSfx() {},
+  resetSfxSchedule() {},
   loadSfxSet(name, manifest) {
     this.loaded = { name, manifest };
     return Promise.resolve();

@@ -15,8 +15,9 @@
 - 曲库：通过页面内导入加载——选择歌曲文件夹或 ZIP（`song.json` + `notes_<难度>.json` +
  可选封面/音频），浏览器本地解析并存入 IndexedDB，刷新不丢；本地开发也可用数据根的
  `library.json` + `fumens/` 目录（见下）。支持搜索、版本/难度筛选与排序。
-- 音频：曲包内音频由 WebAudio 解码并作为权威时钟；打击音按判定事件（JUST/GREAT/GOOD、长条尾、
- 开关点）实时播放，音源来自导入音效包或内置合成音效。音频与打击音可单独开关。
+- 音频：曲包内音频由 WebAudio 解码并作为权威时钟；本地触摸打击音按判定事件即时播放，
+  AutoPlay 与对手自动音按同一 AudioContext 时钟提前排程（不等待渲染循环轮询），音源来自导入
+  音效包或内置合成音效。音频与打击音可单独开关。
 - 时间：浏览器只提供“当前播放时间”（WebAudio 时钟或墙钟）；核心把时间换算为逻辑步，
  不读刷新率、不数渲染帧。换 60/120/165 Hz 只改变采样次数，不改变判定日志。
 - 模式：**AutoPlay（默认，双侧全 Perfect，长条/开关长条全程保持）**、Game（真实 `rbsim::Sim`，
@@ -162,8 +163,8 @@ node tests/browser.mjs
 
 - `tests/library.mjs` 使用注入式 fetch 验证曲库 API、文件列表回退、BPM 缓存、资源 URL 和难度
  可用/回退/循环规则，并检查 `main.js` 不重新拥有曲库端点，曲库模块保持无 DOM 依赖；
-- `tests/audio.mjs` 使用 fake AudioContext 验证音频加载、播放时钟、偏移、旧请求淘汰、SFX 和
- `main.js` 的 WebAudio 状态边界；
+- `tests/audio.mjs` 使用 fake AudioContext 验证音频加载、播放时钟、偏移、旧请求淘汰、SFX、
+ 自动音提前排程（暂停/seek/变速/音频时钟挂起）和 `main.js` 的 WebAudio 状态边界；
 - `tests/skin.mjs` 使用注入式 fetch 验证 atlas/UI 资源读取、缓存策略和 `/skin` URL 边界；
 - `tests/viewer.mjs` 使用 fake wasm binding 验证 JSON 快照解析、可选导出回退和生成绑定边界；
 - `tests/timeline.mjs` 验证谱面密度回退、时间与像素换算、预卷和末端 bin 边界；
@@ -255,6 +256,8 @@ RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=0 RB_BENCH_RAF=300 node tests
 - **打击音色**：默认内置合成套装；导入音效可替换。长按期间只播放头部/尾部/开关点。
 - **双起音**：手动 Game 模式下，与本地物件到达帧相同（或取整到相邻 ±2 帧）的对手打击音不播放，
   避免玩家略早/略晚的触摸与完美定时的 CPU 音叠成两次起音；对手独有物件和 AutoPlay 双侧仍照常发声。
+  AutoPlay/对手自动音由离线确定性预演生成时间表，并以 `AudioBufferSourceNode.start(when)` 提前提交
+  给音频线程；本地触摸音仍即时启动，暂停、seek、循环和变速会取消并重排未来音源。
 - Web 端走 WebGL2；正式 Android 工程的 wgpu 后端会是 Vulkan/GLES，渲染器代码可按 surface 替换。
 - 真机时序、输入延迟、音频设备延迟和 Android 性能不在本工具的验证范围内。
 

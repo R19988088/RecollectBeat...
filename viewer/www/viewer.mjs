@@ -8,6 +8,7 @@ import { collectionRecord } from './collection.mjs';
 
 export const PACKED_EVENTS_HEADER = 2;
 export const PACKED_EVENT_STRIDE = 8;
+export const PACKED_SFX_SCHEDULE_STRIDE = 4;
 export const EVENT_KIND = Object.freeze({
   hit: 0,
   headMiss: 1,
@@ -161,6 +162,24 @@ export class ViewerBridge {
       packed.length !== PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE
     ) {
       throw new Error('invalid packed judgement event rows');
+    }
+    return packed;
+  }
+
+  // Header: [row_count]; each row: [frame, player, sound_key, is_hit].
+  sfxSchedule() {
+    if (typeof this.raw.sfx_schedule_packed !== 'function') return null;
+    const value = this.raw.sfx_schedule_packed();
+    if (value == null) return null;
+    const packed = value instanceof Float64Array ? value : Float64Array.from(value);
+    if (packed.length < 1) throw new Error('invalid SFX schedule header');
+    const count = packed[0];
+    if (
+      !Number.isInteger(count) ||
+      count < 0 ||
+      packed.length !== 1 + count * PACKED_SFX_SCHEDULE_STRIDE
+    ) {
+      throw new Error('invalid SFX schedule rows');
     }
     return packed;
   }

@@ -28,6 +28,14 @@ export class AudioEngine {
     this.sfxSet = 'default1';
     this.sfxPlayed = 0;
     this.seenSfx = new Set();
+    this.scheduleRows = null;
+    this.scheduleMode = null;
+    this.scheduleCursor = 0;
+    this.scheduleTimes = null;
+    this.scheduledSources = new Set();
+    this.scheduleLookahead = 0.25;
+    this.scheduleBurst = 32;
+    this.sfxEnabled = true;
   }
 
   ensureContext() {
@@ -192,6 +200,7 @@ export class AudioEngine {
 
   clear() {
     this.token += 1;
+    this.stopScheduledSfx();
     this.stopSource();
     this.buffer = null;
     this.src = null;
@@ -225,6 +234,7 @@ export class AudioEngine {
 
   clearSfx() {
     this.sfxToken += 1;
+    this.stopScheduledSfx();
     this.sfxBuffers = new Map();
   }
 
@@ -239,6 +249,7 @@ export class AudioEngine {
     if (!enabled || !this.context || this.sfxBuffers.size === 0) return;
     if (row[7] === 0) return;
     const [, player, , kind, grade] = row;
+    if (!this.loggedPlayerAudible(player)) return;
     const kindCode = legacyKindCode(kind);
     const key = sfxKey(kindCode, grade);
     if (key == null) return;
@@ -258,6 +269,7 @@ export class AudioEngine {
     ) {
       return total;
     }
+    if (this.scheduleMode === 'auto') return total;
     const seen = this.seenSfx;
     seen.clear();
     for (let index = 0; index < count; index += 1) {
@@ -265,6 +277,7 @@ export class AudioEngine {
       const frame = packed[offset];
       const player = packed[offset + 1];
       if (packed[offset + 7] === 0) continue;
+      if (!this.loggedPlayerAudible(player)) continue;
       const kind = packed[offset + 3];
       const key = sfxKey(kind, packed[offset + 4]);
       if (key == null) continue;
@@ -277,7 +290,124 @@ export class AudioEngine {
     return total;
   }
 
-  startSfx(player, isHit, key) {
+  /// Replace the automatic one-shot schedule. The wasm side packs rows as
+  /// `[count, (frame, player, sound_key, is_hit) * count]`, already sorted by frame.
+  setSfxSchedule(packed, mode = null) {
+    this.stopScheduledSfx();
+    this.scheduleRows = null;
+    this.scheduleTimes = null;
+    this.scheduleCursor = 0;
+    this.scheduleMode = mode === 'auto' || mode === 'game' ? mode : null;
+    if (!packed) return;
+    const count = packed[0];
+    if (!Number.isInteger(count) || count < 0 || packed.length !== 1 + count * 4) {
+      this.scheduleMode = null;
+      throw new Error('invalid SFX schedule');
+    }
+    const rows = new Float64Array(count * 4);
+    const times = new Float64Array(count);
+    for (let index = 0; index < count; index += 1) {
+      const source = 1 + index * 4;
+      const target = index * 4;
+      rows[target] = packed[source];
+      rows[target + 1] = packed[source + 1];
+      rows[target + 2] = packed[source + 2];
+      rows[target + 3] = packed[source + 3];
+      times[index] = packed[source] / 60;
+    }
+    this.scheduleRows = rows;
+    this.scheduleTimes = times;
+  }
+
+  hasSfxSchedule() {
+    return this.scheduleRows !== null;
+  }
+
+  setSfxEnabled(enabled) {
+    this.sfxEnabled = Boolean(enabled);
+    if (!this.sfxEnabled) this.stopScheduledSfx();
+  }
+
+  /// Move the schedule cursor to `chartTime` and cancel sources that were queued for the old
+  /// transport position. Call after play, pause, seek, loop, speed or audio-offset changes.
+  resetSfxSchedule(chartTime, playing = false, speed = 1) {
+    this.stopScheduledSfx();
+    if (!this.scheduleTimes) return;
+    const time = Number.isFinite(chartTime) ? chartTime : 0;
+    let lo = 0;
+    let hi = this.scheduleTimes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.scheduleTimes[mid] < time - 1e-9) lo = mid + 1;
+      else hi = mid;
+    }
+    this.scheduleCursor = lo;
+    if (playing) this.pumpSfxSchedule(time, speed, true);
+  }
+
+  /// Submit every automatic one-shot in the lookahead window to the audio clock. This runs after
+  /// the render clock samples `chartNow`, so a dropped animation frame cannot delay a voice that
+  /// was already queued with `start(when)`.
+  pumpSfxSchedule(chartNow, speed, playing) {
+    if (
+      !playing ||
+      !this.sfxEnabled ||
+      !this.context ||
+      !this.scheduleRows ||
+      this.sfxBuffers.size === 0 ||
+      !Number.isFinite(chartNow) ||
+      !Number.isFinite(speed) ||
+      speed <= 0 ||
+      this.context.state !== 'running'
+    ) {
+      return;
+    }
+    const until = chartNow + this.scheduleLookahead * speed;
+    let index = this.scheduleCursor;
+    while (index < this.scheduleTimes.length && this.scheduleTimes[index] < chartNow - 0.02) {
+      index += 1;
+    }
+    let burst = this.scheduleBurst;
+    while (
+      burst > 0 &&
+      index < this.scheduleTimes.length &&
+      this.scheduleTimes[index] <= until
+    ) {
+      const eventTime = this.scheduleTimes[index];
+      const offset = index * 4;
+      const delay = (eventTime - chartNow) / speed;
+      const when = delay <= 0.003 ? undefined : this.context.currentTime + delay;
+      this.startSfx(
+        this.scheduleRows[offset + 1],
+        this.scheduleRows[offset + 3] !== 0,
+        this.scheduleRows[offset + 2],
+        when,
+      );
+      index += 1;
+      burst -= 1;
+    }
+    this.scheduleCursor = index;
+  }
+
+  stopScheduledSfx() {
+    for (const source of this.scheduledSources) {
+      try {
+        source.onended = null;
+        source.stop();
+      } catch {
+        // The queued start may already have ended or been stopped by the browser.
+      }
+      source.disconnect();
+    }
+    this.scheduledSources.clear();
+  }
+
+  loggedPlayerAudible(player) {
+    if (this.scheduleMode === 'auto') return false;
+    return !(this.scheduleMode === 'game' && player === 1);
+  }
+
+  startSfx(player, isHit, key, when = null) {
     let buffer = this.sfxBuffers.get(SFX_KEYS[key]) || null;
     if (!buffer && key === SFX_KEY_LONG_END) buffer = this.sfxBuffers.get('just') || null;
     if (!buffer) return;
@@ -292,7 +422,13 @@ export class AudioEngine {
       this.sfxGains[side] = gain;
     }
     source.connect(this.sfxGains[side]);
-    source.start();
+    if (when == null) {
+      source.start();
+    } else {
+      this.scheduledSources.add(source);
+      source.onended = () => this.scheduledSources.delete(source);
+      source.start(when);
+    }
     this.sfxPlayed += 1;
   }
 

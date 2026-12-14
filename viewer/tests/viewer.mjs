@@ -47,6 +47,7 @@ function rawBinding() {
     events_packed: (since) => packedSnapshot([
       [since + 7, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12, 1],
     ], since + 1),
+    sfx_schedule_packed: () => Float64Array.from([2, 90, 0, 0, 1, 120, 1, 3, 0]),
     validate_capture: () => json({ ok: true }),
     validate_route_capture: () => json({ ok: true }),
     needs_render: () => true,
@@ -81,6 +82,7 @@ function adapterContract() {
     [...packed.subarray(PACKED_EVENTS_HEADER, PACKED_EVENTS_HEADER + PACKED_EVENT_STRIDE)],
     [10, 1, 42, EVENT_KIND.tailKeep, 3, 11, -12, 1],
   );
+  assert.deepEqual([...viewer.sfxSchedule()], [2, 90, 0, 0, 1, 120, 1, 3, 0]);
   assert.deepEqual(viewer.validateCapture('[]', 0), { ok: true });
   assert.deepEqual(viewer.validateRouteCapture('[]'), { ok: true });
   assert.equal(viewer.needsRender(), true);
@@ -125,10 +127,12 @@ function optionalExports() {
   const viewer = new ViewerBridge({
     events_json: undefined,
     events_packed: undefined,
+    sfx_schedule_packed: undefined,
     timeline_json: undefined,
   });
   assert.deepEqual(viewer.events(), { total: 0, events: [] });
   assert.equal(viewer.eventsPacked(), null);
+  assert.equal(viewer.sfxSchedule(), null);
   assert.equal(viewer.timeline(480), null);
 }
 

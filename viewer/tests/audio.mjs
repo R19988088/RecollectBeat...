@@ -312,8 +312,105 @@ async function batchSfx() {
   assert.equal(engine.sfxPlayedCount(), played, 'disabled SFX does not count a playback');
 }
 
+async function scheduledSfx() {
+  const engine = new AudioEngine(resources(), () => FakeContext);
+  await engine.loadSfxSet('arcade', {
+    just: 'just.ogg',
+    great: 'great.ogg',
+    rival: 'rival.ogg',
+  });
+
+  // Frame 0 = 0s, 30 = 0.5s, 60 = 1s. AutoPlay pre-schedules both halves.
+  engine.setSfxSchedule(Float64Array.from([
+    3,
+    0, 0, 0, 1,
+    30, 1, 0, 1,
+    60, 0, 0, 1,
+  ]), 'auto');
+  engine.context.currentTime = 10;
+
+  let sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length - sources, 1, 'only the lookahead window is queued');
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[]], 'a due event starts now');
+
+  engine.pumpSfxSchedule(0.4, 1, true);
+  assert.equal(engine.context.sources.length - sources, 2);
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[10.1]], 'future event uses start(when)');
+  assert.equal(engine.scheduledSources.size, 1);
+
+  sources = engine.context.sources.length;
+  assert.equal(engine.playEvents(packedSfx([
+    [70, 0, 0, EVENT_KIND.hit, 0, 0, 0],
+    [70, 1, 1, EVENT_KIND.hit, 0, 0, 0],
+  ]), true), 2);
+  assert.equal(engine.context.sources.length, sources, 'AutoPlay logs yield to the pre-schedule');
+
+  engine.setSfxSchedule(null);
+  engine.setSfxSchedule(Float64Array.from([1, 600, 1, 0, 1]), 'game');
+  sources = engine.context.sources.length;
+  engine.playEvents(packedSfx([
+    [80, 0, 2, EVENT_KIND.hit, 0, 0, 0],
+    [80, 1, 3, EVENT_KIND.hit, 0, 0, 0],
+  ]), true);
+  assert.equal(engine.context.sources.length - sources, 1, 'manual touch sounds stay immediate');
+  assert.equal(engine.context.sources.at(-1).connections[0].gain.value, 0.75);
+
+  sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0.5, 1, false);
+  assert.equal(engine.context.sources.length, sources, 'paused transport queues nothing');
+
+  engine.resetSfxSchedule(5, true, 1);
+  assert.equal(engine.scheduledSources.size, 0, 'seek cancels queued sources');
+  assert.equal(engine.context.sources.length, sources, 'seek does not replay past events');
+
+  engine.setSfxSchedule(Float64Array.from([1, 6, 0, 0, 1]), 'auto');
+  engine.context.state = 'suspended';
+  engine.resetSfxSchedule(0, false, 1);
+  sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length, sources, 'a suspended clock queues nothing');
+  engine.context.state = 'running';
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length - sources, 1, 'the event survives until audio runs');
+
+  engine.setSfxEnabled(false);
+  engine.setSfxSchedule(Float64Array.from([1, 6, 0, 0, 1]), 'auto');
+  engine.resetSfxSchedule(0, false, 1);
+  sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length, sources, 'disabled SFX queues nothing');
+  engine.setSfxEnabled(true);
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length - sources, 1);
+
+  const burst = [40];
+  for (let index = 0; index < 40; index += 1) {
+    burst.push(0, index % 2, (index % 2) * 3, 1);
+  }
+  engine.setSfxSchedule(Float64Array.from(burst), 'auto');
+  engine.resetSfxSchedule(0, false, 1);
+  sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length - sources, 32, 'one frame caps source creation');
+  engine.pumpSfxSchedule(0, 1, true);
+  assert.equal(engine.context.sources.length - sources, 40, 'the next frame drains the backlog');
+
+  engine.setSfxSchedule(Float64Array.from([1, 30, 0, 0, 1]), 'auto');
+  engine.resetSfxSchedule(0, false, 1);
+  engine.pumpSfxSchedule(0, 2, true);
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[10.25]], 'speed scales the deadline');
+
+  assert.throws(
+    () => engine.setSfxSchedule(Float64Array.from([2, 0, 0, 0, 1]), 'auto'),
+    /invalid SFX schedule/,
+  );
+  assert.equal(engine.hasSfxSchedule(), false);
+}
+
 await playbackLifecycle();
 await songAndStaleFileRequests();
 await sfxLifecycle();
 await batchSfx();
+await scheduledSfx();
 console.log('audio engine tests passed');
