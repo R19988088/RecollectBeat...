@@ -77,7 +77,9 @@ release 的升级覆盖，要先卸载旧版。
 | `nativeSetBigbangShake(enabled)` | 画面震动开关（原版自定义页 4 的「ビッグバンオブジェクト演出」）：本地击中 bigbang（slide）对象时 HUD 横向摆动一次；只改渲染，重载谱面与 surface 重建后保留 |
 
 改名必须两侧同步。渲染线程自带 `ALooper`，`AChoreographer_postFrameCallback64` 节拍；命令走 mpsc，
-唤醒走管道。所有进入 Rust 的时间戳统一为 `CLOCK_MONOTONIC` 纳秒。游玩会话（`session.rs`）在渲染线程上：
+唤醒走管道。所有进入 Rust 的时间戳统一为 `CLOCK_MONOTONIC` 纳秒。游玩 `SurfaceView` 在 surface 创建时
+请求面板支持的最高刷新率，渲染 surface 只排队一帧；`AChoreographer` 仍按实际显示节拍驱动，模拟核心
+不读刷新率。游玩会话（`session.rs`）在渲染线程上：
 `rbaudio` 的 DAC 锚点经 `rbtime::ClockModel` 映射为谱面时间（谱面时间从 `-lead` 起，即开场前有一段
 静音前导：入场 74 帧 + READY 131 帧 + 谱面预留 150 帧，默认约 5.9 s；导入 READY 动画或谱面起点更早时
 `lead` 随之变化）。cpal 的 `playback` 时间戳描述本次回调首帧到达 DAC 的时刻，`StreamAnchor::song_frames`

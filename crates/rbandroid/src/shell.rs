@@ -420,6 +420,9 @@ impl Presenter {
         let surface = unsafe { window_surface(&instance, &window) }?;
         let mut renderer =
             Renderer::new(&instance, surface, width, height).map_err(|e| e.to_string())?;
+        // Present as soon as the compositor is ready; the render loop already paces itself on
+        // `AChoreographer`, so a second queued frame only adds display latency.
+        renderer.set_maximum_frame_latency(1);
         // Width-first fit centres the field when vertical slack remains (typical portrait
         // phones) and falls back to a bottom-aligned crop when the field overflows, so the
         // local judgement line is never cut off in either case. Touch conversion in
