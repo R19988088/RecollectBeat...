@@ -81,7 +81,11 @@ const state = {
   lastTimelineTime: null,
   lastDiagnostics: null,
   lastReportedDiagnostic: '',
+  diagnosticsAt: -Infinity,
 };
+
+const HUD_INTERVAL_MS = 100;
+const DIAGNOSTICS_INTERVAL_MS = 1000;
 
 const playbackView = new PlaybackView({
   diffNames: DIFF_NAMES,
@@ -621,9 +625,12 @@ function stepFrame(now) {
     state.fpsAt = now;
     playbackView.updateFps(fps);
   }
-  if (now - state.hudAt >= 100) {
+  if (now - state.hudAt >= HUD_INTERVAL_MS) {
     state.hudAt = now;
     updateHud();
+  }
+  if (now - state.diagnosticsAt >= DIAGNOSTICS_INTERVAL_MS) {
+    state.diagnosticsAt = now;
     try {
       state.lastDiagnostics = state.viewer.diagnostics();
       const diagnosticMessage =
@@ -687,6 +694,7 @@ function seekTo(time, keepPlaying = false) {
   state.lastNow = performance.now();
   synchronizeViewerAt(state.time);
   updateHud();
+  timelineView.invalidate();
   timelineView.draw();
   if (keepPlaying && !state.playing) startClock();
 }
@@ -1046,6 +1054,7 @@ function refreshDensity() {
   if (!state.loaded) {
     state.density = null;
     updateTransport();
+    timelineView.invalidate();
     timelineView.draw();
     return;
   }
@@ -1070,6 +1079,7 @@ function refreshDensity() {
     };
   }
   updateTransport();
+  timelineView.invalidate();
   timelineView.draw();
 }
 
@@ -1089,12 +1099,14 @@ function cycleAb() {
     setStatus('已清除 A–B 循环');
   }
   updateTransport();
+  timelineView.invalidate();
   timelineView.draw();
 }
 
 function setAbLoop(a, b) {
   state.ab = normalizeLoop(a, b, state.first, state.end);
   updateTransport();
+  timelineView.invalidate();
   timelineView.draw();
 }
 

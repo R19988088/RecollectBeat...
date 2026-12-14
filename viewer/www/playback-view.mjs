@@ -28,6 +28,30 @@ export function errorText(error) {
   return text.split('\n')[0];
 }
 
+function setTextIfChanged(element, value) {
+  if (!element) return;
+  const text = String(value);
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function setDisabledIfChanged(element, disabled) {
+  if (!element) return;
+  const next = Boolean(disabled);
+  if (element.disabled !== next) element.disabled = next;
+}
+
+function setClassIfChanged(element, name, enabled) {
+  if (!element?.classList) return;
+  const next = Boolean(enabled);
+  if (element.classList.contains(name) !== next) element.classList.toggle(name, next);
+}
+
+function setAttributeIfChanged(element, name, value) {
+  if (!element) return;
+  const text = String(value);
+  if (element.getAttribute(name) !== text) element.setAttribute(name, text);
+}
+
 export class PlaybackView {
   constructor({ elements, diffNames, windowRef = globalThis.window }) {
     this.elements = elements;
@@ -38,35 +62,38 @@ export class PlaybackView {
   }
 
   updateTransport({ loaded, playing, time, end, density, ab }) {
-    this.elements.empty?.classList.toggle('hidden', loaded);
-    this.elements.playPause.disabled = !loaded;
-    this.elements.restart.disabled = !loaded;
-    this.elements.stop.disabled = !loaded;
-    this.elements.abLoop.disabled = !loaded;
-    this.elements.playPause.textContent = playing ? '❚❚' : '▶';
-    this.elements.playPause.setAttribute('aria-label', playing ? '暂停' : '播放');
-    this.elements.abLoop.classList.toggle('on', ab.a != null && ab.b != null);
-    this.elements.timeLabel.textContent = `${formatClock(time)} / ${formatClock(end)}`;
-    this.elements.timelineStats.textContent = density
-      ? `${density.bins} bins · ${density.total} objects`
-      : '—';
+    setClassIfChanged(this.elements.empty, 'hidden', loaded);
+    setDisabledIfChanged(this.elements.playPause, !loaded);
+    setDisabledIfChanged(this.elements.restart, !loaded);
+    setDisabledIfChanged(this.elements.stop, !loaded);
+    setDisabledIfChanged(this.elements.abLoop, !loaded);
+    setTextIfChanged(this.elements.playPause, playing ? '❚❚' : '▶');
+    setAttributeIfChanged(this.elements.playPause, 'aria-label', playing ? '暂停' : '播放');
+    setClassIfChanged(this.elements.abLoop, 'on', ab.a != null && ab.b != null);
+    setTextIfChanged(this.elements.timeLabel, `${formatClock(time)} / ${formatClock(end)}`);
+    setTextIfChanged(
+      this.elements.timelineStats,
+      density ? `${density.bins} bins · ${density.total} objects` : '—',
+    );
   }
 
   updateFps(fps) {
-    this.elements.hudFps.textContent = Math.round(fps) + ' fps';
+    setTextIfChanged(this.elements.hudFps, Math.round(fps) + ' fps');
   }
 
   updateMode({ mode, loaded }) {
-    this.elements.showOpponent.disabled = mode === 'preview';
-    this.elements.runToEnd.disabled = !loaded || mode === 'preview';
-    this.elements.modeBadge.textContent = mode;
-    this.elements.modeBadge.classList.toggle('accent', mode !== 'preview');
-    this.elements.modeHint.textContent =
+    setDisabledIfChanged(this.elements.showOpponent, mode === 'preview');
+    setDisabledIfChanged(this.elements.runToEnd, !loaded || mode === 'preview');
+    setTextIfChanged(this.elements.modeBadge, mode);
+    setClassIfChanged(this.elements.modeBadge, 'accent', mode !== 'preview');
+    setTextIfChanged(
+      this.elements.modeHint,
       mode === 'auto'
         ? 'AutoPlay：双侧对象都在到达帧判定为 JUST，长条/开关长条全程保持，分数与量表按完美演奏累计；默认模式，用于预览和与原版对拍。'
         : mode === 'game'
           ? '播放时可在判定位置点按、长按和滑动。对手默认准时击打。'
-          : '仅用于读谱：所有对象按谱面 start 生成，不判定、不消失，双侧同时绘制；不代表游戏规则。';
+          : '仅用于读谱：所有对象按谱面 start 生成，不判定、不消失，双侧同时绘制；不代表游戏规则。',
+    );
   }
 
   updateTrackLabel({ trackMeta, loaded }) {
@@ -74,19 +101,23 @@ export class PlaybackView {
       const diff = trackMeta.diff
         ? ` · ${this.diffNames[trackMeta.diff] || trackMeta.diff}${trackMeta.level != null ? ' ' + trackMeta.level : ''}`
         : '';
-      this.elements.trackTitle.textContent = trackMeta.title + diff;
-      this.elements.trackSub.textContent = [trackMeta.artist, trackMeta.id, trackMeta.path]
-        .filter(Boolean)
-        .join(' · ');
-      this.elements.hudTrack.textContent = trackMeta.title + diff;
+      setTextIfChanged(this.elements.trackTitle, trackMeta.title + diff);
+      setTextIfChanged(
+        this.elements.trackSub,
+        [trackMeta.artist, trackMeta.id, trackMeta.path].filter(Boolean).join(' · '),
+      );
+      setTextIfChanged(this.elements.hudTrack, trackMeta.title + diff);
     } else if (loaded) {
-      this.elements.trackTitle.textContent = loaded.name;
-      this.elements.trackSub.textContent = `type ${loaded.info.format_type} · ${loaded.info.notes} objects · ${formatClock(loaded.end_time - loaded.first_time)}`;
-      this.elements.hudTrack.textContent = loaded.name;
+      setTextIfChanged(this.elements.trackTitle, loaded.name);
+      setTextIfChanged(
+        this.elements.trackSub,
+        `type ${loaded.info.format_type} · ${loaded.info.notes} objects · ${formatClock(loaded.end_time - loaded.first_time)}`,
+      );
+      setTextIfChanged(this.elements.hudTrack, loaded.name);
     } else {
-      this.elements.trackTitle.textContent = '未载入谱面';
-      this.elements.trackSub.textContent = '从左侧曲库选择一首歌';
-      this.elements.hudTrack.textContent = '';
+      setTextIfChanged(this.elements.trackTitle, '未载入谱面');
+      setTextIfChanged(this.elements.trackSub, '从左侧曲库选择一首歌');
+      setTextIfChanged(this.elements.hudTrack, '');
     }
   }
 
@@ -115,11 +146,13 @@ export class PlaybackView {
     add('种子 / 本地侧', `${loaded.options.seed_hex} / side ${loaded.options.player_side}`);
 
     if (info.has_switch_long) {
-      this.elements.type4Warn.textContent =
-        '含 type 4 开关长条：模拟器按单源描述实现，尚无原版对拍样本；参考模拟器 rbsimulator 把 type 4 当作滑动。';
-      this.elements.type4Warn.classList.remove('hidden');
+      setTextIfChanged(
+        this.elements.type4Warn,
+        '含 type 4 开关长条：模拟器按单源描述实现，尚无原版对拍样本；参考模拟器 rbsimulator 把 type 4 当作滑动。',
+      );
+      setClassIfChanged(this.elements.type4Warn, 'hidden', false);
     } else {
-      this.elements.type4Warn.classList.add('hidden');
+      setClassIfChanged(this.elements.type4Warn, 'hidden', true);
     }
   }
 
@@ -128,15 +161,17 @@ export class PlaybackView {
       this.updateTransport({ loaded: Boolean(loaded), playing, time, end, density, ab });
       return;
     }
-    this.elements.timeLabel.textContent = `${formatClock(time)} / ${formatClock(end)}`;
-    this.elements.hudTime.textContent = formatTime(time);
-    this.elements.hudSub.textContent = `frame ${hud.frame} · BPM ${Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—'} · ${playing ? 'playing' : 'paused'}`;
+    setTextIfChanged(this.elements.hudTime, formatTime(time));
+    setTextIfChanged(
+      this.elements.hudSub,
+      `frame ${hud.frame} · BPM ${Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—'} · ${playing ? 'playing' : 'paused'}`,
+    );
     const local = hud.visible?.local ?? 0;
     const opponent = hud.visible?.opponent ?? 0;
-    this.elements.hudNotes.textContent = `visible ${local + opponent}`;
-    this.elements.hash.textContent = hud.hash || '—';
-    this.elements.events.textContent = hud.game ? String(hud.game.events) : '—';
-    this.elements.modeBadge.textContent = hud.options.mode;
+    setTextIfChanged(this.elements.hudNotes, `visible ${local + opponent}`);
+    setTextIfChanged(this.elements.hash, hud.hash || '—');
+    setTextIfChanged(this.elements.events, hud.game ? String(hud.game.events) : '—');
+    setTextIfChanged(this.elements.modeBadge, hud.options.mode);
     this.updateTransport({ loaded: true, playing, time, end, density, ab });
   }
 
@@ -145,12 +180,12 @@ export class PlaybackView {
     this.lastStatus = text ?? '';
     this.window.clearTimeout(this.statusTimer);
     if (!text) {
-      box.classList.add('hidden');
+      setClassIfChanged(box, 'hidden', true);
       return;
     }
-    box.textContent = text;
-    box.classList.remove('hidden');
-    box.classList.toggle('error', error);
+    setTextIfChanged(box, text);
+    setClassIfChanged(box, 'hidden', false);
+    setClassIfChanged(box, 'error', error);
     this.statusTimer = this.window.setTimeout(() => box.classList.add('hidden'), hold ? 8000 : 3200);
   }
 

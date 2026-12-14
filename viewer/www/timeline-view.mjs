@@ -7,6 +7,10 @@ import { binAtTime, timeAtX, xAtTime } from './timeline.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
+// Repaint only after the playhead moved this far in device pixels. Comparing with the
+// last painted position lets successive sub-threshold steps accumulate.
+const PLAYHEAD_REDRAW_PX = 0.5;
+
 export class TimelineView {
   constructor({
     canvas,
@@ -26,16 +30,29 @@ export class TimelineView {
     this.formatClock = formatClock;
     this.onResize = onResize;
     this.window = windowRef;
+    this.dpr = null;
+    this.previous = null;
+    this.forceDraw = false;
+  }
+
+  /// Bypass the movement threshold for the next draw while keeping the dirty-region cache.
+  invalidate() {
+    this.forceDraw = true;
   }
 
   resize() {
     const dpr = Math.min(this.window.devicePixelRatio || 1, 2);
     const width = Math.max(1, Math.round(this.wrap.clientWidth * dpr));
     const height = Math.max(1, Math.round(this.wrap.clientHeight * dpr));
-    if (this.canvas.width === width && this.canvas.height === height) return;
-    this.canvas.width = width;
-    this.canvas.height = height;
+    const sizeChanged = this.canvas.width !== width || this.canvas.height !== height;
+    if (!sizeChanged && this.dpr === dpr) return;
+    if (sizeChanged) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
+    this.dpr = dpr;
     this.previous = null;
+    this.forceDraw = false;
     this.onResize?.();
   }
 
@@ -78,7 +95,12 @@ export class TimelineView {
     const height = this.canvas.height;
     const dpr = Math.min(this.window.devicePixelRatio || 1, 2);
     if (!snapshot.density || !Array.isArray(snapshot.density.counts) || snapshot.density.counts.length === 0) {
-      this.previous = null;
+      const prev = this.previous;
+      if (!this.forceDraw && prev?.empty && prev.width === width && prev.height === height && prev.dpr === dpr) {
+        return;
+      }
+      this.forceDraw = false;
+      this.previous = { empty: true, width, height, dpr };
       ctx.fillStyle = '#14100a';
       ctx.fillRect(0, 0, width, height);
       ctx.strokeStyle = '#3a2c14';
@@ -104,15 +126,18 @@ export class TimelineView {
     const prev = this.previous;
     let left = 0;
     let right = width;
-    if (prev && prev.density === density && prev.first === first && prev.end === end &&
+    // A changed density, viewport, hover marker or loop marker repaints in full.
+    if (prev && prev.density === density && prev.bins === bins && prev.max === max &&
+        prev.first === first && prev.end === end &&
         prev.width === width && prev.height === height && prev.dpr === dpr &&
         prev.hover === hover && prev.a === a && prev.b === b) {
-      if (prev.playhead === playhead) return;
+      if (!this.forceDraw && Math.abs(prev.playhead - playhead) < PLAYHEAD_REDRAW_PX) return;
       const margin = Math.ceil(Math.max(4 * dpr, barWidth)) + 1;
       left = Math.max(0, Math.floor(Math.min(prev.playhead, playhead)) - margin);
       right = Math.min(width, Math.ceil(Math.max(prev.playhead, playhead)) + margin);
     }
-    this.previous = { density, first, end, width, height, dpr, hover, a, b, playhead };
+    this.forceDraw = false;
+    this.previous = { density, bins, max, first, end, width, height, dpr, hover, a, b, playhead };
     ctx.save();
     ctx.beginPath();
     ctx.rect(left, 0, right - left, height);
