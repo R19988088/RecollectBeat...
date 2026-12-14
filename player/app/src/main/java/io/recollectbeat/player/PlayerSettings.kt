@@ -291,9 +291,27 @@ private fun hitVariant(root: File, name: String, grade: String): File? {
  * brings its `rival` voice for the opponent half. Native decoding happens on the calling
  * thread, so call this from an IO dispatcher.
  */
-fun installHitSfx(context: Context, hitSound: String = ""): String {
+internal fun installHitSfx(context: Context, hitSound: String = ""): HitSfxInstallResult {
     val keys = ArrayList<String>()
     val paths = ArrayList<String>()
+    val fallbackPaths = HashMap<String, String>()
+    val defaultDir = File(context.filesDir, "hit_sfx").apply { mkdirs() }
+
+    fun unpackDefault(key: String): String? {
+        val out = File(defaultDir, "$key.wav")
+        return runCatching {
+            val bytes = context.assets.open("sfx/game/$key.wav").use { it.readBytes() }
+            if (!out.isFile || out.length() != bytes.size.toLong()) {
+                out.outputStream().use { it.write(bytes) }
+            }
+            fallbackPaths[key] = out.absolutePath
+            out.absolutePath
+        }.onFailure { Log.w(TAG, "hit sfx missing: sfx/game/$key.wav", it) }.getOrNull()
+    }
+
+    for (key in listOf("hit_just", "hit_great", "hit_good", "hit_correct")) {
+        unpackDefault(key)
+    }
     val hitRoot = File(sfxDir(context), "hit")
     val family = hitSound.takeIf { it.isNotEmpty() }?.takeIf { hitVariant(hitRoot, it, "just") != null }
     if (family != null) {
@@ -324,38 +342,57 @@ fun installHitSfx(context: Context, hitSound: String = ""): String {
     if (keys.size < 3) {
         keys.clear()
         paths.clear()
-        val dir = File(context.filesDir, "hit_sfx").apply { mkdirs() }
         for (key in listOf("hit_just", "hit_great", "hit_good")) {
-            val asset = "sfx/game/$key.wav"
-            val out = File(dir, "$key.wav")
-            runCatching {
-                val bytes = context.assets.open(asset).use { it.readBytes() }
-                if (!out.isFile || out.length() != bytes.size.toLong()) {
-                    out.outputStream().use { it.write(bytes) }
-                }
+            fallbackPaths[key]?.let {
                 keys += key
-                paths += out.absolutePath
-            }.onFailure { Log.w(TAG, "hit sfx missing: $asset", it) }
+                paths += it
+            }
         }
     }
     // hit_correct is always the synthesized accent.
-    runCatching {
-        val dir = File(context.filesDir, "hit_sfx").apply { mkdirs() }
-        val out = File(dir, "hit_correct.wav")
-        val bytes = context.assets.open("sfx/game/hit_correct.wav").use { it.readBytes() }
-        if (!out.isFile || out.length() != bytes.size.toLong()) {
-            out.outputStream().use { it.write(bytes) }
-        }
+    fallbackPaths["hit_correct"]?.let {
         keys += "hit_correct"
-        paths += out.absolutePath
+        paths += it
     }
-    if (keys.isEmpty()) return """{"ok":false,"error":"no hit sfx assets"}"""
+    if (keys.isEmpty()) {
+        return HitSfxInstallResult(
+            reply = """{"ok":false,"error":"no hit sfx assets"}""",
+            soundPoolReady = emptySet(),
+        )
+    }
     // One-shot hit sounds play through SoundPool (see HitSfxPlayer); the native bank
-    // still receives the same files for the long-note loops and as the fallback.
-    HitSfxPlayer.loadSounds(keys.toTypedArray(), paths.toTypedArray())
+    // still receives the same files for the long-note loops. If a custom family slot fails
+    // to decode, substitute the bundled synth sample for that key before native install so
+    // both the SoundPool path and the mixer fallback stay usable.
+    val loaded = HitSfxPlayer.loadSounds(
+        keys.toTypedArray(),
+        paths.toTypedArray(),
+        fallbackPaths,
+    )
+    loaded.failed.forEach { key ->
+        val index = keys.indexOf(key)
+        fallbackPaths[key]?.let { fallback ->
+            if (index >= 0) paths[index] = fallback
+        }
+    }
+    Log.i(
+        TAG,
+        "SoundPool hit sfx ready ${loaded.ready.size}/${keys.size}, failed=${loaded.failed}",
+    )
     RbPlayer.nativeSetHitSfxPlayer(HitSfxPlayer)
-    return RbPlayer.nativeInstallHitSfx(keys.toTypedArray(), paths.toTypedArray())
+    return HitSfxInstallResult(
+        reply = RbPlayer.nativeInstallHitSfx(keys.toTypedArray(), paths.toTypedArray()),
+        soundPoolReady = loaded.ready,
+    )
 }
+
+/** One-shot slots the start gate waits for; they must be live in SoundPool, not the mixer. */
+internal val REQUIRED_HIT_SFX = setOf("hit_just", "hit_great", "hit_good", "hit_correct")
+
+internal data class HitSfxInstallResult(
+    val reply: String,
+    val soundPoolReady: Set<String>,
+)
 
 /** Maps the hit/correct enabled flags to native percent gains; zero mutes a layer. */
 fun applyHitSfxConfig(settings: PlayerSettings) {
@@ -601,9 +638,17 @@ object HitSfxPlayer {
             pool = soundPool
         }
 
-    /** Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call
-     *  this while the song is still loading. */
-    fun loadSounds(keys: Array<String>, paths: Array<String>) {
+    /**
+     * Decodes (or replaces) the given slots; SoundPool loads asynchronously, so call this
+     * while the song is still loading. Keys whose primary file fails to load are retried
+     * with `fallbacks` when one is supplied. Only fully loaded IDs enter the playable map.
+     */
+    internal fun loadSounds(
+        keys: Array<String>,
+        paths: Array<String>,
+        fallbacks: Map<String, String> = emptyMap(),
+    ): SoundPoolLoadResult {
+        require(keys.size == paths.size) { "hit sound keys and paths differ in length" }
         synchronized(installLock) {
             val soundPool = synchronized(this) { pool() }
             val nextIds = HashMap<String, Int>(keys.size)
@@ -615,23 +660,55 @@ object HitSfxPlayer {
                     pendingLoads += loadTracker.register(id)
                 }
             }
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
-            for (latch in pendingLoads) {
-                val remaining = deadline - System.nanoTime()
-                if (remaining <= 0 || !latch.await(remaining, TimeUnit.NANOSECONDS)) break
-            }
+            awaitLoads(pendingLoads, TimeUnit.SECONDS.toNanos(3))
 
+            val fallbackLoads = ArrayList<CountDownLatch>()
+            for (key in keys) {
+                val current = nextIds[key]
+                if (current != null && loadTracker.isReady(current)) continue
+                val fallback = fallbacks[key] ?: continue
+                if (current != null) {
+                    loadTracker.remove(current)
+                    soundPool.unload(current)
+                }
+                val id = soundPool.load(fallback, 1)
+                if (id != 0) {
+                    nextIds[key] = id
+                    fallbackLoads += loadTracker.register(id)
+                }
+            }
+            awaitLoads(fallbackLoads, TimeUnit.SECONDS.toNanos(2))
+
+            var ready: Map<String, Int> = emptyMap()
             synchronized(this) {
+                ready = nextIds.filterValues { loadTracker.isReady(it) }
                 val previousIds = ids.values.toSet()
-                val nextIdSet = nextIds.values.toSet()
+                val nextIdSet = ready.values.toSet()
                 ids.clear()
-                ids.putAll(nextIds)
+                ids.putAll(ready)
                 for (old in previousIds - nextIdSet) {
                     loadTracker.remove(old)
                     soundPool.stop(old)
                     soundPool.unload(old)
                 }
+                for (unready in nextIds.values.toSet() - nextIdSet) {
+                    loadTracker.remove(unready)
+                    soundPool.unload(unready)
+                }
             }
+            return SoundPoolLoadResult(
+                ready = ready.keys.toSet(),
+                failed = keys.filter { it !in ready }.toSet(),
+            )
+        }
+    }
+
+    private fun awaitLoads(latches: List<CountDownLatch>, timeoutNs: Long) {
+        val deadline = System.nanoTime() + timeoutNs
+        for (latch in latches) {
+            val remaining = deadline - System.nanoTime()
+            if (remaining <= 0) break
+            latch.await(remaining, TimeUnit.NANOSECONDS)
         }
     }
 
@@ -646,6 +723,11 @@ object HitSfxPlayer {
         return (pool ?: return false).play(id, g, g, priority, 0, 1f) != 0
     }
 }
+
+internal data class SoundPoolLoadResult(
+    val ready: Set<String>,
+    val failed: Set<String>,
+)
 
 /**
  * Plays one hit-sound sample as a picker preview (user request: tapping an option must sound

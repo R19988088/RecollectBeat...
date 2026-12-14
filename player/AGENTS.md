@@ -72,7 +72,7 @@ release 的升级覆盖，要先卸载旧版。
 | `nativeState: String` | 最近一帧的 HUD 快照，JSON。常用字段：`session,phase,playing,ended,autoplay,judge_area_percent,t,frame,score,combo,max_combo,gauge,gauge_max,just,great,good,keep,miss,objects,total`；这只是其中一部分，结算、对手、入场演出等其余键见 `Session::state_json_for_field`（`session.rs`）与 Kotlin 的 `HudState`（`autoplay` 供结算豁免与界面标记，`judge_area_percent` 是本局生效的判定倍率）。渲染线程采用新装载之前它仍报上一局，只有 `session` 等于 `nativeLoadSong` 返回的流水号的快照才代表当前这一局
 | `nativeTouch(event: MotionEvent)` | 整个事件传入；Rust 用 `AMotionEvent_fromJava` 读 action/指针/坐标/`eventTimeNanos` |
 | `nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String` | 装皮肤 atlas；PNG 必须 8bit RGBA（否则拒绝，保留几何回退）。应用到当前与未来所有 presenter（surface 重建不丢）。返回 `{"ok":true,width,height}` 或错误 |
-| `nativeSetHitSfxPlayer(player)` | 注册 Kotlin `HitSfxPlayer` 单例（同时拉起 rb-hit-sfx 线程）：实时本地输入的 one-shot 判定音只入队、由该线程回调 `playHit(key, gain)` 走 SoundPool 通道（JNI 附着与 SoundPool.play 都不在渲染线程同步做）；预计算的 AutoPlay 与 CPU 对手音效按输出采样帧排入混音器；本地音效未加载或播放失败时回落混音器，长音循环仍在混音器 |
+| `nativeSetHitSfxPlayer(player)` | 注册 Kotlin `HitSfxPlayer` 单例（同时拉起 rb-hit-sfx 线程）：实时本地输入的 one-shot 判定音只入队、由该线程回调 `playHit(key, gain)` 走 SoundPool 通道（JNI 附着与 SoundPool.play 都不在渲染线程同步做）；预计算的 AutoPlay 与 CPU 对手音效按输出采样帧排入混音器；`hit_just/great/good/correct` 四个必需槽位在 SoundPool 与原生音库都解码成功后才允许开始游玩，主文件解码失败的单槽先用内置 WAV 重试；本地音效播放失败时回落混音器，长音循环仍在混音器 |
 | `nativeSetJudgeAreaOverlay(enabled)` | 判定区域显示开关（默认关）：本地半场每条车道在判定线上、TOP 音符在每个判定环上（BASIC/MEDIUM 两个外环，其余难度三环）各以金色小角标、长条（每条车道、每个判定环）以白色小角标、滑动横条（装载器重映射出的五种形态）以青色小角标画出判定矩形（`Scene::judge_zones`/`judge_outlines`，同一判定函数），按判定倍率缩放。程序化场地线条（车道分隔线、外框、入场线）恒在，不归这个开关 |
 | `nativeSetBigbangShake(enabled)` | 画面震动开关（原版自定义页 4 的「ビッグバンオブジェクト演出」）：本地击中 bigbang（slide）对象时 HUD 横向摆动一次；只改渲染，重载谱面与 surface 重建后保留 |
 
@@ -142,14 +142,17 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
  （`assets/sfx/game/`，`synth.py` 确定性合成：hit_just/great/good、long_hold、countdown、
  result_in、decide）。aapt 会压缩 ogg，SoundPool 不能 openFd 直读——首次解压到 cacheDir 再 load。
  **判定打击音**：实时本地输入的 one-shot（分级音、`hit_correct`、`long_on`、`long_end`）经
- `HitSfxPlayer` 走 SoundPool 通道，渲染线程只投递非阻塞消息；预计算的 AutoPlay 和 CPU 对手音效
+ `HitSfxPlayer` 走 SoundPool 通道，渲染线程只投递非阻塞消息；`installHitSfx` 先解包内置 WAV，
+ 每个主文件加载失败时用同 key 的内置样本重试，只有解码成功的 ID 才进入播放表，原生音库同步换用
+ 成功路径。四个必需槽位未全部就绪时 `PlayScreen` 显示错误并允许重试，不把触摸音降级到深缓冲混音器。
+ 预计算的 AutoPlay 和 CPU 对手音效
  （含 `rival` 与 AutoPlay JUST 的 `hit_correct`）按判定帧对应的输出采样帧预排程到 Rust 混音器，
  避免等待显示帧回调再触发；`long_loop` 仍走 Rust 混音器。本地 SoundPool 未加载或播放失败时回落
  混音器（`installHitSfx` → `nativeInstallHitSfx` 装音库 + `HitSfxPlayer.loadSounds` 装 SoundPool，
  `nativeSetHitSfxConfig` 设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
 开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
 「显示对手半场」影响：取音色家族的 `rival`，没有则回退同等级音，音量为本地的 0.6 倍（沿用 viewer）；
-手动游玩时，与本地物件同一到达帧（±1 逻辑帧，吸收调度取整）的对手命中不发声，避免玩家略早/略晚的
+手动游玩时，与本地物件同一到达逻辑帧的对手命中不发声，避免玩家略早/略晚的
 触摸与完美定时的对手音形成双起音；没有本地对应物的对手命中仍发声，AutoPlay 没有本地触摸冲突，两半都
 照常发声。该取舍意味着本地漏打时，与其同帧的对手音也静音。
  不叠正解音、不开长条音。混音器声部表（64）满时淘汰最老的一次性声部，新触发的打击音不会被丢弃。

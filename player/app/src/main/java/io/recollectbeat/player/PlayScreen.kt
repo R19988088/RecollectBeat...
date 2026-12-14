@@ -252,6 +252,16 @@ private fun parseLoadReply(json: String): LoadState = runCatching {
     }
 }.getOrElse { LoadState.Failed(it.message ?: "parse error") }
 
+/** Keys the native mixer actually decoded from `nativeInstallHitSfx`'s reply. */
+private fun parseInstalledHitSfx(reply: String): Set<String> = runCatching {
+    val o = JSONObject(reply)
+    if (!o.optBoolean("ok", false)) return@runCatching emptySet()
+    val installed = o.optJSONArray("installed") ?: return@runCatching emptySet()
+    buildSet {
+        for (index in 0 until installed.length()) add(installed.getString(index))
+    }
+}.getOrDefault(emptySet())
+
 /**
  * Play screen: loads `songDir` at `difficulty`, PLAY overlays the field, a HUD in the bottom
  * band fed by `nativeState`, and a result card. `onExit` returns to song select.
@@ -277,6 +287,8 @@ fun PlayScreen(
     var retryAutoPlay by remember { mutableStateOf(false) }
     var requestedPlay by remember { mutableStateOf(false) }
     var installedHitSound by remember { mutableStateOf<String?>(null) }
+    var hitSfxFailure by remember { mutableStateOf<String?>(null) }
+    var hitSfxReloadId by remember { mutableIntStateOf(0) }
 
     var reloadId by remember { mutableIntStateOf(0) }
     // Read the same settings that Compose displays. A READY button can change
@@ -305,14 +317,29 @@ fun PlayScreen(
     }
 
     // Native hit-sound decoding is not free; unpack/install on IO before the chart can start.
-    LaunchedEffect(settings.hitSound) {
+    LaunchedEffect(settings.hitSound, hitSfxReloadId) {
         installedHitSound = null
-        val reply = withContext(Dispatchers.IO) {
+        hitSfxFailure = null
+        val result = withContext(Dispatchers.IO) {
             runCatching { installHitSfx(context, settings.hitSound) }
-                .getOrElse { "{\"ok\":false,\"error\":\"${it.message}\"}" }
         }
-        Log.i(TAG, "installHitSfx: $reply")
-        installedHitSound = settings.hitSound
+        result.onSuccess { installed ->
+            Log.i(TAG, "installHitSfx: ${installed.reply}")
+            val nativeInstalled = parseInstalledHitSfx(installed.reply)
+            val missing = REQUIRED_HIT_SFX - (nativeInstalled intersect installed.soundPoolReady)
+            if (missing.isEmpty()) {
+                installedHitSound = settings.hitSound
+            } else {
+                val failure = "Judgement sounds unavailable in SoundPool: " +
+                    missing.sorted().joinToString()
+                hitSfxFailure = failure
+                Log.w(TAG, failure)
+            }
+        }.onFailure {
+            val failure = "Judgement sound install failed: ${it.message}"
+            hitSfxFailure = failure
+            Log.w(TAG, failure, it)
+        }
     }
 
     // Volumes double as switches: zero mutes. Rust keeps this config for future sessions too.
@@ -550,30 +577,40 @@ fun PlayScreen(
             is LoadState.Failed -> FailureCard(state.message, Modifier.align(Alignment.Center).padding(24.dp), onRetry = { reloadId++ })
             // `hud != null` is the first snapshot of the loaded session: the surface still shows
             // the previous session's last frame until then, so nothing is drawn over it before.
-            is LoadState.Ready -> if (hud != null) when (hud?.phase ?: Phase.READY) {
-                Phase.READY -> if (!settings.skipReadyPanel && !retryAutoPlay) {
-                    ReadyPanel(
-                        song = song,
-                        settings = settings,
-                        onSettings = onSettings,
-                        onReload = { reloadId++ },
-                        onPlay = {
-                            if (hitSoundsReady) {
-                                sfx?.play("countdown")
-                                RbPlayer.nativePlay()
-                            } else {
-                                requestedPlay = true
-                            }
-                        },
-                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+            is LoadState.Ready -> {
+                val sfxFailure = hitSfxFailure
+                when {
+                    sfxFailure != null -> FailureCard(
+                        sfxFailure,
+                        Modifier.align(Alignment.Center).padding(24.dp),
+                        onRetry = { hitSfxReloadId++ },
                     )
-                }
-                Phase.ENDED -> hud?.let {
-                    ResultEntrance(it) { numberTick ->
-                        ResultBoard(it, numberTick, entry, state.song, sfx, onExit)
+                    hud != null -> when (hud?.phase ?: Phase.READY) {
+                        Phase.READY -> if (!settings.skipReadyPanel && !retryAutoPlay) {
+                            ReadyPanel(
+                                song = song,
+                                settings = settings,
+                                onSettings = onSettings,
+                                onReload = { reloadId++ },
+                                onPlay = {
+                                    if (hitSoundsReady) {
+                                        sfx?.play("countdown")
+                                        RbPlayer.nativePlay()
+                                    } else {
+                                        requestedPlay = true
+                                    }
+                                },
+                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                            )
+                        }
+                        Phase.ENDED -> hud?.let {
+                            ResultEntrance(it) { numberTick ->
+                                ResultBoard(it, numberTick, entry, state.song, sfx, onExit)
+                            }
+                        }
+                        Phase.PLAYING, Phase.PAUSED -> Unit
                     }
                 }
-                Phase.PLAYING, Phase.PAUSED -> Unit
             }
             LoadState.Loading -> Unit
         }
