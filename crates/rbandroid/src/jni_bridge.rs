@@ -5,6 +5,7 @@
 //! `with_env`, which also catches panics so nothing unwinds into the JVM. Heavy work (audio
 //! decoding) happens on the calling thread here; the render thread only receives ready objects.
 
+use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
 use jni::JValue;
 use jni::{EnvUnowned, Outcome};
 use ndk::native_window::NativeWindow;
-use ndk_sys::{AMotionEvent_fromJava, ANativeWindow_fromSurface};
+use ndk_sys::{AInputEvent_release, AMotionEvent_fromJava, ANativeWindow_fromSurface};
 
 /// JVM handle captured at `nativeInit`, for render-thread upcalls into the
 /// SoundPool hit-sound player.
@@ -31,6 +32,7 @@ static HIT_POOL_UPCALL_FAILED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 use crate::input::ffi::decode_motion_event;
+use crate::input::OwnedNativeEvent;
 use crate::shell::{self, Command};
 use crate::skin;
 use crate::song;
@@ -770,14 +772,27 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeTouch<'local>(
     if event.is_null() {
         return;
     }
-    // SAFETY: `event` is a live android.view.MotionEvent for the duration of this call; the
-    // returned AInputEvent is read immediately and not retained.
-    let raw = unsafe { AMotionEvent_fromJava(env.as_raw() as *mut _, event.as_raw() as *mut _) };
-    if raw.is_null() {
+    let decoded = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        // SAFETY: `event` is a live android.view.MotionEvent for the duration of this call.
+        let raw =
+            unsafe { AMotionEvent_fromJava(env.as_raw() as *mut _, event.as_raw() as *mut _) };
+        // SAFETY: `AMotionEvent_fromJava` returns an owned copy (or null) that
+        // `AInputEvent_release` must consume exactly once after decoding.
+        let owned = unsafe { OwnedNativeEvent::new(raw, AInputEvent_release) };
+        let Some(owned) = owned else {
+            return Vec::new();
+        };
+        // SAFETY: `owned` keeps the native copy alive through decoding and releases it on drop,
+        // including if decoding unwinds.
+        let touches = unsafe { decode_motion_event(owned.as_ptr()) };
+        drop(owned);
+        touches
+    }));
+    let Ok(touches) = decoded else {
+        log::error!("nativeTouch decode panicked; event dropped");
         return;
-    }
-    // SAFETY: `raw` is a valid AInputEvent from AMotionEvent_fromJava (see above).
-    for touch in unsafe { decode_motion_event(raw) } {
+    };
+    for touch in touches {
         shell::send(Command::Touch(touch));
     }
 }

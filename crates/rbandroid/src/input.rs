@@ -21,6 +21,44 @@ pub struct RawTouch {
     pub event_time_ns: i64,
 }
 
+/// Owns a native event copy returned by `AMotionEvent_fromJava` and releases it exactly once.
+#[must_use = "the owned native event is released when dropped"]
+pub(crate) struct OwnedNativeEvent<T> {
+    raw: *const T,
+    release: unsafe extern "C" fn(*const T),
+}
+
+impl<T> OwnedNativeEvent<T> {
+    /// Takes ownership of a non-null native event; a null pointer yields `None` and is not
+    /// passed to `release`.
+    ///
+    /// # Safety
+    ///
+    /// `raw` must be null or a live pointer accepted by `release`, which must tolerate being
+    /// called exactly once while the pointee is still valid.
+    pub(crate) unsafe fn new(
+        raw: *const T,
+        release: unsafe extern "C" fn(*const T),
+    ) -> Option<Self> {
+        if raw.is_null() {
+            None
+        } else {
+            Some(Self { raw, release })
+        }
+    }
+
+    pub(crate) fn as_ptr(&self) -> *const T {
+        self.raw
+    }
+}
+
+impl<T> Drop for OwnedNativeEvent<T> {
+    fn drop(&mut self) {
+        // SAFETY: `new` accepted only a live non-null pointer paired with its release function.
+        unsafe { (self.release)(self.raw) };
+    }
+}
+
 #[cfg(target_os = "android")]
 pub(crate) mod ffi {
     use super::{RawTouch, TouchAction};
@@ -93,5 +131,53 @@ pub(crate) mod ffi {
                 Vec::new()
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::OwnedNativeEvent;
+
+    static RELEASES: AtomicUsize = AtomicUsize::new(0);
+    static LAST_RELEASED: AtomicUsize = AtomicUsize::new(0);
+
+    unsafe extern "C" fn release(ptr: *const u8) {
+        LAST_RELEASED.store(ptr as usize, Ordering::SeqCst);
+        RELEASES.fetch_add(1, Ordering::SeqCst);
+    }
+
+    #[test]
+    fn owned_native_event_releases_once_on_normal_and_unwind_paths() {
+        RELEASES.store(0, Ordering::SeqCst);
+        LAST_RELEASED.store(0, Ordering::SeqCst);
+        let pointer = 0x1234usize as *const u8;
+
+        let event = unsafe { OwnedNativeEvent::new(pointer, release) }.expect("non-null event");
+        assert_eq!(event.as_ptr(), pointer);
+        drop(event);
+        assert_eq!(RELEASES.load(Ordering::SeqCst), 1);
+        assert_eq!(LAST_RELEASED.load(Ordering::SeqCst), pointer as usize);
+
+        let null = unsafe { OwnedNativeEvent::new(std::ptr::null::<u8>(), release) };
+        assert!(null.is_none());
+        assert_eq!(
+            RELEASES.load(Ordering::SeqCst),
+            1,
+            "a null event must not be released"
+        );
+
+        let panicked = catch_unwind(AssertUnwindSafe(|| {
+            let _event = unsafe { OwnedNativeEvent::new(pointer, release) }.unwrap();
+            panic!("decode failed");
+        }));
+        assert!(panicked.is_err());
+        assert_eq!(
+            RELEASES.load(Ordering::SeqCst),
+            2,
+            "unwinding must release a live event exactly once"
+        );
     }
 }
