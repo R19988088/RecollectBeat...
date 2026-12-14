@@ -287,6 +287,7 @@ pub struct Renderer {
     batch_vertex_capacity: usize,
     identity_instance: wgpu::Buffer,
     render_ops: Vec<RenderOp>,
+    role_ranks: Vec<(u32, u32)>,
     peak_frame_instances: usize,
     frame_diagnostics: FrameDiagnostics,
     background_cache: BackgroundCache,
@@ -590,7 +591,8 @@ impl Renderer {
             batch_vertex_slot: 0,
             batch_vertex_capacity: INITIAL_BATCH_VERTEX_CAPACITY,
             identity_instance,
-            render_ops: Vec::new(),
+            render_ops: Vec::with_capacity(64),
+            role_ranks: Vec::with_capacity(32),
             peak_frame_instances: 0,
             frame_diagnostics: FrameDiagnostics::default(),
             background_cache: BackgroundCache::new(),
@@ -953,8 +955,7 @@ impl Renderer {
         }
         let animations = &self.animations;
         let instances = self.instance_buffer.instances();
-        let mut ranks: HashMap<u32, u32> = HashMap::new();
-        let mut next_rank = 0u32;
+        self.role_ranks.clear();
         let mut ordinary_start = 0usize;
         let mut i = 0usize;
         while i < instances.len() {
@@ -971,11 +972,14 @@ impl Renderer {
                     end: i as u32,
                 });
             }
-            let rank = *ranks.entry(role).or_insert_with(|| {
-                let rank = next_rank;
-                next_rank += 1;
-                rank
-            });
+            let rank = match self.role_ranks.iter().find(|(id, _)| *id == role) {
+                Some(&(_, rank)) => rank,
+                None => {
+                    let rank = self.role_ranks.len() as u32;
+                    self.role_ranks.push((role, rank));
+                    rank
+                }
+            };
             let end = animation_run_end(instances, i, sampled, |tick| layer.sample_key(tick));
             stats.runs += 1;
             stats.instances += end - i;
@@ -1030,7 +1034,11 @@ impl Renderer {
             }
             self.render_ops.push(RenderOp::Batch {
                 order: bucket.first,
-                rank: ranks.get(&role).copied().unwrap_or(0),
+                rank: self
+                    .role_ranks
+                    .iter()
+                    .find(|(id, _)| *id == role)
+                    .map_or(0, |&(_, rank)| rank),
                 role,
                 group,
                 blend,
@@ -1330,11 +1338,22 @@ impl Renderer {
             let (sx, sy, sw, sh) =
                 playfield_rect_fit(self.config.width, self.config.height, self.fit);
             pass.set_scissor_rect(sx, sy, sw, sh);
+            let mut quads_active = false;
+            let mut batch_buffers = false;
+            let mut batch_blend = None;
+            let mut batch_role = None;
             for op in &self.render_ops {
                 match op {
                     RenderOp::Quads { start, end, .. } => {
-                        frame_diagnostics.ordinary_quad_draw_calls +=
-                            self.draw_quads(&mut pass, *start..*end, &ready_range);
+                        frame_diagnostics.ordinary_quad_draw_calls += self.draw_quads(
+                            &mut pass,
+                            *start..*end,
+                            &ready_range,
+                            &mut quads_active,
+                        );
+                        batch_buffers = false;
+                        batch_blend = None;
+                        batch_role = None;
                     }
                     RenderOp::Batch {
                         role,
@@ -1372,13 +1391,23 @@ impl Renderer {
                         } else {
                             false
                         };
-                        pass.set_pipeline(&pipelines[*blend as usize]);
-                        pass.set_bind_group(0, &atlas.bind_group, &[]);
-                        pass.set_vertex_buffer(
-                            0,
-                            self.batch_vertex_buffers[self.batch_vertex_slot].slice(..),
-                        );
-                        pass.set_vertex_buffer(1, self.identity_instance.slice(..));
+                        if batch_blend != Some(*blend) {
+                            pass.set_pipeline(&pipelines[*blend as usize]);
+                            batch_blend = Some(*blend);
+                        }
+                        if batch_role != Some(*role) {
+                            pass.set_bind_group(0, &atlas.bind_group, &[]);
+                            batch_role = Some(*role);
+                        }
+                        if !batch_buffers {
+                            pass.set_vertex_buffer(
+                                0,
+                                self.batch_vertex_buffers[self.batch_vertex_slot].slice(..),
+                            );
+                            pass.set_vertex_buffer(1, self.identity_instance.slice(..));
+                            batch_buffers = true;
+                        }
+                        quads_active = false;
                         pass.draw(vertices.clone(), 0..1);
                         if damage_scissor {
                             pass.set_scissor_rect(sx, sy, sw, sh);
@@ -1400,6 +1429,10 @@ impl Renderer {
                         let Some(scene) = scene else {
                             continue;
                         };
+                        quads_active = false;
+                        batch_buffers = false;
+                        batch_blend = None;
+                        batch_role = None;
                         let offset = (*start as usize * size_of::<Instance>()) as u64;
                         pass.set_vertex_buffer(1, self.instance_buffer.buffer().slice(offset..));
                         let count = *end - *start;
@@ -1443,12 +1476,16 @@ impl Renderer {
         pass: &mut wgpu::RenderPass<'_>,
         range: std::ops::Range<u32>,
         ready: &std::ops::Range<u32>,
+        active: &mut bool,
     ) -> usize {
         if range.is_empty() {
             return 0;
         }
-        pass.set_pipeline(&self.pipeline);
-        pass.set_vertex_buffer(0, self.instance_buffer.buffer().slice(..));
+        if !*active {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_vertex_buffer(0, self.instance_buffer.buffer().slice(..));
+            *active = true;
+        }
         let overlap = range.start.max(ready.start)..range.end.min(ready.end);
         if overlap.is_empty() {
             pass.set_bind_group(0, &self.bind_group, &[]);
