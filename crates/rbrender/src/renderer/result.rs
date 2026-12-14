@@ -226,8 +226,11 @@ impl super::Renderer {
             scale: [1.0, -1.0],
             offset: [0.0; 2],
         };
-        self.queue
-            .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+        if self.uploaded_globals.get() != Some(globals) {
+            self.queue
+                .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+            self.uploaded_globals.set(Some(globals));
+        }
         self.queue
             .write_buffer(quad_buffer, 0, bytemuck::bytes_of(&quad));
         let view = texture.texture.create_view(&Default::default());

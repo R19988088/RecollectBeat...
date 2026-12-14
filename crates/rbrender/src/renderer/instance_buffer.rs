@@ -17,25 +17,22 @@ pub(super) const BUFFER_SLOTS: usize = 64;
 /// Compact GPU-side view of an [`Instance`].
 ///
 /// Animation ids and ticks stay CPU-only, colours and the corner radius use half floats, and
-/// flags share their word with the radius. This cuts each upload from 80 to 52 bytes and the
-/// vertex layout from six attributes to four without changing the instance-building code.
+/// flags share their word with the radius. UVs use normalized 16-bit pairs, which are more
+/// precise than half floats at atlas extents. This cuts each upload from 80 to 44 bytes and the
+/// vertex layout from six attributes to three without changing the instance-building code.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(super) struct GpuInstance {
     pub(super) placement: [f32; 4],
-    pub(super) bounds: [f32; 4],
-    pub(super) color: [u32; 2],
-    pub(super) radius_flags: u32,
-    pub(super) transform: [u32; 2],
+    pub(super) color_bounds: [u32; 4],
+    pub(super) radius_transform: [u32; 3],
 }
 
 impl GpuInstance {
     pub(super) const IDENTITY: Self = Self {
         placement: [0.0, 0.0, 1.0, 1.0],
-        bounds: [0.0; 4],
-        color: [0x3c003c00; 2],
-        radius_flags: 0,
-        transform: [0x3c00_0000, 0],
+        color_bounds: [0x3c003c00, 0x3c003c00, 0, u32::MAX],
+        radius_transform: [0, 0x3c00_0000, 0],
     };
 }
 
@@ -45,6 +42,10 @@ impl From<&Instance> for GpuInstance {
         let pair = |a: f32, b: f32| {
             u32::from(f16::from_f32(a).to_bits()) | (u32::from(f16::from_f32(b).to_bits()) << 16)
         };
+        let unorm_pair = |a: f32, b: f32| {
+            let quantize = |value: f32| (value.clamp(0.0, 1.0) * 65535.0 + 0.5) as u32;
+            quantize(a) | (quantize(b) << 16)
+        };
         Self {
             placement: [
                 instance.center[0],
@@ -52,19 +53,14 @@ impl From<&Instance> for GpuInstance {
                 instance.half[0],
                 instance.half[1],
             ],
-            bounds: [
-                instance.uv_min[0],
-                instance.uv_min[1],
-                instance.uv_max[0],
-                instance.uv_max[1],
-            ],
-            color: [
+            color_bounds: [
                 pair(instance.color[0], instance.color[1]),
                 pair(instance.color[2], instance.color[3]),
+                unorm_pair(instance.uv_min[0], instance.uv_min[1]),
+                unorm_pair(instance.uv_max[0], instance.uv_max[1]),
             ],
-            radius_flags: (u32::from(f16::from_f32(instance.radius).to_bits()) << 16)
-                | instance.flags,
-            transform: [
+            radius_transform: [
+                (u32::from(f16::from_f32(instance.radius).to_bits()) << 16) | instance.flags,
                 pair(instance.rotation_sin, instance.rotation_cos),
                 pair(instance.perspective[0], instance.perspective[1]),
             ],
@@ -176,7 +172,7 @@ mod tests {
 
     #[test]
     fn gpu_instance_is_compact_and_preserves_hot_fields() {
-        assert_eq!(size_of::<GpuInstance>(), 52);
+        assert_eq!(size_of::<GpuInstance>(), 44);
         let instance = Instance {
             center: [12.0, -4.0],
             half: [8.0, 6.0],
@@ -193,31 +189,50 @@ mod tests {
         };
         let packed = GpuInstance::from(&instance);
         assert_eq!(packed.placement, [12.0, -4.0, 8.0, 6.0]);
-        assert_eq!(packed.bounds, [0.125, 0.25, 0.5, 0.75]);
+        let unpack_unorm = |word: u32| {
+            [
+                f32::from(word as u16) / 65535.0,
+                f32::from((word >> 16) as u16) / 65535.0,
+            ]
+        };
+        let close = |actual: [f32; 2], expected: [f32; 2]| {
+            actual
+                .into_iter()
+                .zip(expected)
+                .all(|(a, b)| (a - b).abs() <= 1.0 / 65535.0)
+        };
+        assert!(close(unpack_unorm(packed.color_bounds[2]), [0.125, 0.25]));
+        assert!(close(unpack_unorm(packed.color_bounds[3]), [0.5, 0.75]));
         assert_eq!(
-            packed.color.map(|word| {
-                [
-                    f16::from_bits(word as u16),
-                    f16::from_bits((word >> 16) as u16),
-                ]
-            }),
+            packed.color_bounds[..2]
+                .iter()
+                .map(|word| {
+                    [
+                        f16::from_bits(*word as u16),
+                        f16::from_bits((*word >> 16) as u16),
+                    ]
+                })
+                .collect::<Vec<_>>(),
             [
                 [f16::from_f32(1.0), f16::from_f32(0.5)],
                 [f16::from_f32(0.25), f16::from_f32(0.75)],
             ]
         );
-        assert_eq!(packed.radius_flags & 0xffff, instance.flags);
+        assert_eq!(packed.radius_transform[0] & 0xffff, instance.flags);
         assert_eq!(
-            f16::from_bits((packed.radius_flags >> 16) as u16),
+            f16::from_bits((packed.radius_transform[0] >> 16) as u16),
             f16::from_f32(instance.radius)
         );
         assert_eq!(
-            packed.transform.map(|word| {
-                [
-                    f16::from_bits(word as u16),
-                    f16::from_bits((word >> 16) as u16),
-                ]
-            }),
+            packed.radius_transform[1..]
+                .iter()
+                .map(|word| {
+                    [
+                        f16::from_bits(*word as u16),
+                        f16::from_bits((*word >> 16) as u16),
+                    ]
+                })
+                .collect::<Vec<_>>(),
             [
                 [f16::from_f32(0.6), f16::from_f32(0.8)],
                 [f16::from_f32(-0.2), f16::from_f32(0.1)],

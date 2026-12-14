@@ -13,16 +13,16 @@ struct VertexOut {
 @vertex
 fn vs_main(@location(0) position_uv: vec4<f32>, @location(1) mult: vec4<f32>,
            @location(2) add: vec4<f32>, @location(3) w: f32,
-           @location(4) placement: vec4<f32>, @location(5) color_bits: vec2<u32>,
-           @location(6) angle_bits: u32) -> VertexOut {
+           @location(4) placement: vec4<f32>, @location(5) color_bounds: vec4<u32>,
+           @location(6) radius_transform: vec3<u32>) -> VertexOut {
     let position = position_uv.xy;
     let uv = position_uv.zw;
     let center = placement.xy;
     let extent = placement.zw;
-    let angle = unpack2x16float(angle_bits);
+    let angle = unpack2x16float(radius_transform.y);
     let rotation = mat2x2<f32>(vec2(angle.y, -angle.x), angle);
     let logical = center + rotation * (position * extent);
-    let color = vec4<f32>(unpack2x16float(color_bits.x), unpack2x16float(color_bits.y));
+    let color = vec4<f32>(unpack2x16float(color_bounds.x), unpack2x16float(color_bounds.y));
     let tint = vec4(1.0, 1.0, 1.0, color.a);
     return VertexOut(vec4<f32>(logical * globals.scale + globals.offset, 0.0, 1.0) * w, uv, mult * tint, add * tint);
 }

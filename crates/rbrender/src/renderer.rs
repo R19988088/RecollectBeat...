@@ -10,6 +10,7 @@
 //! surface. Platform shells create the [`wgpu::Instance`] and the [`wgpu::Surface`]; everything
 //! after that is shared.
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::mem::size_of;
 
@@ -60,7 +61,7 @@ use skin::{Skin, SkinManifest, Sprite};
 const CLAMP_SPRITE_EDGES: u32 = 4096;
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Pod, PartialEq, Zeroable)]
 struct Globals {
     scale: [f32; 2],
     offset: [f32; 2],
@@ -84,8 +85,8 @@ struct Instance {
     animation_tick: i32,
 }
 
-const INSTANCE_ATTRS: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
-    0 => Float32x4, 1 => Float32x4, 2 => Uint32x3, 3 => Uint32x2
+const INSTANCE_ATTRS: [wgpu::VertexAttribute; 3] = wgpu::vertex_attr_array![
+    0 => Float32x4, 1 => Uint32x4, 2 => Uint32x3
 ];
 
 const INITIAL_INSTANCE_CAPACITY: usize = 2048;
@@ -274,6 +275,7 @@ pub struct Renderer {
     lettering: wgpu::TextureView,
     bind_group_layout: wgpu::BindGroupLayout,
     globals: wgpu::Buffer,
+    uploaded_globals: Cell<Option<Globals>>,
     sampler: wgpu::Sampler,
     instance_buffer: InstanceBuffer,
     batch_buckets: HashMap<(u32, u16, crate::animation::Blend), BatchBucket>,
@@ -588,6 +590,7 @@ impl Renderer {
             bind_group,
             bind_group_layout,
             globals,
+            uploaded_globals: Cell::new(None),
             sampler,
             instance_buffer,
             batch_buckets: HashMap::new(),
@@ -961,7 +964,7 @@ impl Renderer {
         if instances_len == 0 {
             return stats;
         }
-        if !enabled {
+        if !enabled || self.animations.is_empty() {
             push_quad_splits(
                 &mut self.render_ops,
                 QuadSource::Instances,
@@ -978,6 +981,10 @@ impl Renderer {
         let mut i = 0usize;
         while i < instances.len() {
             let role = instances[i].animation_id;
+            if role == 0 {
+                i += 1;
+                continue;
+            }
             let Some(layer) = animations.get(&role) else {
                 i += 1;
                 continue;
@@ -1339,8 +1346,11 @@ impl Renderer {
             .upload_dynamic(&self.queue, self.background_cache.len());
 
         let globals = Globals { scale, offset };
-        self.queue
-            .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+        if self.uploaded_globals.get() != Some(globals) {
+            self.queue
+                .write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
+            self.uploaded_globals.set(Some(globals));
+        }
         let batch_stats = self.prepare_animation_batches(
             scene.is_some() && self.animations_enabled && self.animation_pipelines.is_some(),
             &ready_range,

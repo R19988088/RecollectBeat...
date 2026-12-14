@@ -34,22 +34,25 @@ struct VertexOut {
 fn vs_main(
     @builtin(vertex_index) vertex_index: u32,
     @location(0) placement: vec4<f32>,
-    @location(1) bounds: vec4<f32>,
-    @location(2) color_radius_flags: vec3<u32>,
-    @location(3) transform_bits: vec2<u32>,
+    @location(1) color_bounds: vec4<u32>,
+    @location(2) radius_transform: vec3<u32>,
 ) -> VertexOut {
     let center = placement.xy;
     let half_size = placement.zw;
     let color = vec4<f32>(
-        unpack2x16float(color_radius_flags.x),
-        unpack2x16float(color_radius_flags.y),
+        unpack2x16float(color_bounds.x),
+        unpack2x16float(color_bounds.y),
     );
-    let radius = unpack2x16float(color_radius_flags.z >> 16u).x;
-    let flags = color_radius_flags.z & 0xffffu;
-    let rotation = unpack2x16float(transform_bits.x);
+    let bounds = vec4<f32>(
+        unpack2x16unorm(color_bounds.z),
+        unpack2x16unorm(color_bounds.w),
+    );
+    let radius = unpack2x16float(radius_transform.x >> 16u).x;
+    let flags = radius_transform.x & 0xffffu;
+    let rotation = unpack2x16float(radius_transform.y);
     let rotation_sin = rotation.x;
     let rotation_cos = rotation.y;
-    let perspective = unpack2x16float(transform_bits.y);
+    let perspective = unpack2x16float(radius_transform.z);
     var corners = array<vec2<f32>, 6>(
         vec2<f32>(-1.0, -1.0),
         vec2<f32>(1.0, -1.0),
