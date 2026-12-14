@@ -1155,6 +1155,10 @@ function setSpeed(value) {
 
 function pollJudgements(total) {
   if (!state.loaded || !state.viewer) return;
+  if (audio.automaticSfxOnly()) {
+    state.eventCursor = total;
+    return;
+  }
   if (state.eventCursor == null || total <= state.eventCursor || !state.useSfx || !audio.sfxCount()) {
     state.eventCursor = total;
     return;

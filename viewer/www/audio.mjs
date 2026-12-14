@@ -323,6 +323,12 @@ export class AudioEngine {
     return this.scheduleRows !== null;
   }
 
+  /// AutoPlay voices are all submitted ahead of time, so the page does not need to poll
+  /// judgement events for sound. Manual play still needs the judged local events.
+  automaticSfxOnly() {
+    return this.scheduleMode === 'auto';
+  }
+
   setSfxEnabled(enabled) {
     this.sfxEnabled = Boolean(enabled);
     if (!this.sfxEnabled) this.stopScheduledSfx();

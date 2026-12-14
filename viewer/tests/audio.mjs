@@ -327,6 +327,7 @@ async function scheduledSfx() {
     30, 1, 0, 1,
     60, 0, 0, 1,
   ]), 'auto');
+  assert.equal(engine.automaticSfxOnly(), true);
   engine.context.currentTime = 10;
 
   let sources = engine.context.sources.length;
@@ -406,6 +407,7 @@ async function scheduledSfx() {
     /invalid SFX schedule/,
   );
   assert.equal(engine.hasSfxSchedule(), false);
+  assert.equal(engine.automaticSfxOnly(), false);
 }
 
 await playbackLifecycle();
