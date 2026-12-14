@@ -63,8 +63,11 @@ pub trait AudioSink {
     /// Drop every keyed loop at once (session end/restart).
     fn release_all_sfx_loops(&self) {}
     fn sample_rate(&self) -> u32;
-    /// Start (or restart) playback from the beginning; returns the first clock anchor.
-    fn begin(&mut self, now_ns: MonotonicNs) -> Anchor;
+    /// Install the song at frame 0 without advancing output.
+    fn prepare(&mut self);
+    /// Start advancing from frame 0 after all pre-scheduled effects are queued; returns the
+    /// first clock anchor.
+    fn start(&mut self, now_ns: MonotonicNs) -> Anchor;
     /// The newest anchor since the last call, if the output reported one.
     fn latest_anchor(&self) -> Option<Anchor>;
     fn pause(&mut self);
@@ -90,7 +93,9 @@ impl AudioSink for SilentSink {
         self.rate
     }
 
-    fn begin(&mut self, now_ns: MonotonicNs) -> Anchor {
+    fn prepare(&mut self) {}
+
+    fn start(&mut self, now_ns: MonotonicNs) -> Anchor {
         Anchor {
             monotonic_ns: now_ns,
             audio_frames: 0,
@@ -702,10 +707,11 @@ impl Session {
         match self.phase {
             Phase::Paused => self.resume(now_ns),
             Phase::Ready => {
-                let anchor = self.audio.begin(now_ns);
+                self.audio.prepare();
+                self.schedule_autoplay_sfx();
+                let anchor = self.audio.start(now_ns);
                 self.clock.anchor(anchor);
                 self.rebase_clock_on_anchor = true;
-                self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
             Phase::Ended => {
@@ -719,10 +725,11 @@ impl Session {
                 self.local_sfx_mask.set(0);
                 self.active_holds.clear();
                 self.audio.release_all_sfx_loops();
-                let anchor = self.audio.begin(now_ns);
+                self.audio.prepare();
+                self.schedule_autoplay_sfx();
+                let anchor = self.audio.start(now_ns);
                 self.clock.anchor(anchor);
                 self.rebase_clock_on_anchor = true;
-                self.schedule_autoplay_sfx();
                 self.phase = Phase::Playing;
             }
             Phase::Playing => {}

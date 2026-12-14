@@ -1,25 +1,99 @@
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use crate::Pcm;
 
 const MAX_SFX_VOICES: usize = 64;
+const MAX_CONVERTED_SFX: usize = 32;
 type ConvertedSfx = (Arc<Pcm>, Arc<Vec<f32>>);
+
+#[derive(Default)]
+struct ConvertedSfxCache {
+    entries: HashMap<usize, ConvertedSfx>,
+    order: VecDeque<usize>,
+}
+
+impl ConvertedSfxCache {
+    fn get(&mut self, key: usize, sfx: &Arc<Pcm>) -> Option<Arc<Vec<f32>>> {
+        let (pcm, samples) = self.entries.get(&key)?;
+        if !Arc::ptr_eq(pcm, sfx) {
+            return None;
+        }
+        let samples = Arc::clone(samples);
+        self.touch(key);
+        Some(samples)
+    }
+
+    fn insert(&mut self, key: usize, sfx: Arc<Pcm>, samples: Arc<Vec<f32>>) {
+        if !self.entries.contains_key(&key) && self.entries.len() >= MAX_CONVERTED_SFX {
+            while let Some(oldest) = self.order.pop_front() {
+                if self.entries.remove(&oldest).is_some() {
+                    break;
+                }
+            }
+        }
+        self.entries.insert(key, (sfx, samples));
+        self.touch(key);
+    }
+
+    fn touch(&mut self, key: usize) {
+        if let Some(position) = self.order.iter().position(|&entry| entry == key) {
+            self.order.remove(position);
+        }
+        self.order.push_back(key);
+    }
+
+    fn clear(&mut self) {
+        self.entries.clear();
+        self.order.clear();
+    }
+}
+
+const POSITION_BITS: u32 = 32;
+const POSITION_MASK: u64 = (1u64 << POSITION_BITS) - 1;
+const GENERATION_MASK: u64 = (1u64 << (63 - POSITION_BITS)) - 1;
+const PLAYING_BIT: u64 = 1u64 << 63;
+
+fn pack_transport(playing: bool, generation: u64, position_frames: u64) -> u64 {
+    let playing_bits = if playing { PLAYING_BIT } else { 0 };
+    playing_bits
+        | ((generation & GENERATION_MASK) << POSITION_BITS)
+        | (position_frames & POSITION_MASK)
+}
+
+fn transport_playing(state: u64) -> bool {
+    state & PLAYING_BIT != 0
+}
+
+fn transport_generation(state: u64) -> u64 {
+    (state >> POSITION_BITS) & GENERATION_MASK
+}
+
+fn transport_position(state: u64) -> u64 {
+    state & POSITION_MASK
+}
+
+pub(crate) struct RenderReport {
+    pub generation: u64,
+    pub playing: bool,
+    pub start_frame: u64,
+}
 
 /// Fixed-format mixer shared by the UI thread and the cpal callback.
 ///
-/// The callback reads atomic transport state, clones the current song handle briefly, and mixes
-/// from fixed-format buffers prepared by [`Mixer::set_song`] and [`Mixer::trigger`]. It performs
-/// no heap allocation.
+/// The callback snapshots the small transport state, clones the current song handle briefly, and
+/// mixes from fixed-format buffers prepared by [`Mixer::set_song`] and [`Mixer::trigger`]. It
+/// performs no heap allocation.
 pub struct Mixer {
     pub(crate) rate: u32,
     pub(crate) channels: u16,
-    playing: AtomicBool,
-    position_frames: AtomicU64,
+    /// Playing flag, generation and position packed into one atomic so the audio callback
+    /// snapshots and commits a block without taking a mutex.
+    transport: AtomicU64,
     song: Mutex<Option<Arc<Song>>>,
     sfx: Mutex<SfxQueue>,
-    converted_sfx: Mutex<HashMap<usize, ConvertedSfx>>,
+    converted_sfx: Mutex<ConvertedSfxCache>,
 }
 
 struct Song {
@@ -142,11 +216,27 @@ impl Mixer {
         Self {
             rate,
             channels,
-            playing: AtomicBool::new(false),
-            position_frames: AtomicU64::new(0),
+            transport: AtomicU64::new(0),
             song: Mutex::new(None),
             sfx: Mutex::new(SfxQueue::new()),
-            converted_sfx: Mutex::new(HashMap::new()),
+            converted_sfx: Mutex::new(ConvertedSfxCache::default()),
+        }
+    }
+
+    fn reset_transport(&self) -> u64 {
+        let mut current = self.transport.load(Ordering::Acquire);
+        loop {
+            let generation = transport_generation(current).wrapping_add(1) & GENERATION_MASK;
+            let next = pack_transport(false, generation, 0);
+            match self.transport.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return generation,
+                Err(actual) => current = actual,
+            }
         }
     }
 
@@ -157,42 +247,59 @@ impl Mixer {
     /// Negative, NaN or infinite lead values are treated as zero.
     pub fn set_song(&self, pcm: Arc<Pcm>, lead_s: f64) {
         let song = Song::new(pcm, self.rate, self.channels, lead_s).map(Arc::new);
+        self.reset_transport();
         if let Ok(mut slot) = self.song.lock() {
             *slot = song;
         }
-        self.position_frames.store(0, Ordering::Release);
-        self.playing.store(false, Ordering::Release);
         self.clear_sfx();
     }
 
     /// Drop the current song, reset the position and clear pending effects.
     pub fn clear_song(&self) {
+        self.reset_transport();
         if let Ok(mut slot) = self.song.lock() {
             *slot = None;
         }
-        self.position_frames.store(0, Ordering::Release);
-        self.playing.store(false, Ordering::Release);
         self.clear_sfx();
     }
 
-    pub fn play(&self) {
-        self.playing.store(true, Ordering::Release);
+    pub fn play(&self) -> u64 {
+        let mut current = self.transport.load(Ordering::Acquire);
+        loop {
+            let generation = transport_generation(current).wrapping_add(1) & GENERATION_MASK;
+            let next = pack_transport(true, generation, transport_position(current));
+            match self.transport.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return generation,
+                Err(actual) => current = actual,
+            }
+        }
     }
 
     pub fn pause(&self) {
-        self.playing.store(false, Ordering::Release);
+        self.transport.fetch_and(!PLAYING_BIT, Ordering::AcqRel);
     }
 
     /// Stop playback and return to the start of the lead-in.
     pub fn stop(&self) {
-        self.playing.store(false, Ordering::Release);
-        self.position_frames.store(0, Ordering::Release);
+        self.reset_transport();
         self.clear_sfx();
     }
 
     /// Queue a one-shot effect. It is mixed with the song until its samples run out.
     pub fn trigger(&self, sfx: Arc<Pcm>) {
         self.trigger_gain(sfx, 1.0);
+    }
+
+    /// Drop converted SFX buffers, for example after replacing the hit-sound bank.
+    pub fn clear_sfx_cache(&self) {
+        if let Ok(mut cache) = self.converted_sfx.lock() {
+            cache.clear();
+        }
     }
 
     /// Queue a one-shot effect with a linear gain applied at mix time.
@@ -206,7 +313,7 @@ impl Mixer {
     /// second and pile up in dense patterns. Keyed loops are never stolen; when they fill the
     /// whole table the new effect is dropped.
     pub fn trigger_gain(&self, sfx: Arc<Pcm>, gain: f32) {
-        let start_frame = self.position_frames.load(Ordering::Acquire);
+        let start_frame = self.position_frames();
         self.schedule_gain_at(sfx, gain, start_frame);
     }
 
@@ -221,7 +328,7 @@ impl Mixer {
             return;
         }
         if let Ok(mut queue) = self.sfx.lock() {
-            let start_frame = start_frame.max(self.position_frames.load(Ordering::Acquire));
+            let start_frame = start_frame.max(self.position_frames());
             queue.enqueue(SfxVoice {
                 samples,
                 frames,
@@ -241,16 +348,14 @@ impl Mixer {
         }
         let key = Arc::as_ptr(&sfx) as usize;
         if let Ok(mut cache) = self.converted_sfx.lock() {
-            if let Some((pcm, samples)) = cache.get(&key) {
-                if Arc::ptr_eq(pcm, &sfx) {
-                    return Some(Arc::clone(samples));
-                }
+            if let Some(samples) = cache.get(key, &sfx) {
+                return Some(samples);
             }
             let samples = Arc::new(convert_pcm(&sfx, self.rate, self.channels));
             if samples.is_empty() {
                 return None;
             }
-            cache.insert(key, (sfx, Arc::clone(&samples)));
+            cache.insert(key, sfx, Arc::clone(&samples));
             Some(samples)
         } else {
             let samples = convert_pcm(&sfx, self.rate, self.channels);
@@ -261,7 +366,7 @@ impl Mixer {
     /// Start a keyed looping effect. Re-keying an active loop is a no-op, so callers may
     /// re-assert the loop every frame without stacking voices. No-op when the slot cap is hit.
     pub fn trigger_loop(&self, key: &str, sfx: Arc<Pcm>, gain: f32) {
-        let start_frame = self.position_frames.load(Ordering::Acquire);
+        let start_frame = self.position_frames();
         self.schedule_loop_at(key, sfx, gain, start_frame);
     }
 
@@ -275,7 +380,7 @@ impl Mixer {
             return;
         }
         if let Ok(mut queue) = self.sfx.lock() {
-            let start_frame = start_frame.max(self.position_frames.load(Ordering::Acquire));
+            let start_frame = start_frame.max(self.position_frames());
             if queue
                 .active
                 .iter()
@@ -302,13 +407,13 @@ impl Mixer {
     /// Mark a loop for release: it keeps playing to the end of the current iteration and then
     /// retires, which avoids a hard mid-sample click. Unknown keys are ignored.
     pub fn release_loop(&self, key: &str) {
-        self.release_loop_at(key, self.position_frames.load(Ordering::Acquire));
+        self.release_loop_at(key, self.position_frames());
     }
 
     /// Release a keyed loop at an output-stream frame, preserving its current iteration.
     pub fn release_loop_at(&self, key: &str, frame: u64) {
         if let Ok(mut queue) = self.sfx.lock() {
-            let position = self.position_frames.load(Ordering::Acquire);
+            let position = self.position_frames();
             for voice in queue.active.iter_mut() {
                 if voice.loop_key == key {
                     voice.release_frame = Some(frame);
@@ -346,7 +451,7 @@ impl Mixer {
     ///
     /// This includes the lead-in silence. Pausing stops advancement; stopping resets to zero.
     pub fn position_frames(&self) -> u64 {
-        self.position_frames.load(Ordering::Acquire)
+        transport_position(self.transport.load(Ordering::Acquire))
     }
     /// Output sample rate this mixer renders at.
     pub fn rate(&self) -> u32 {
@@ -358,146 +463,190 @@ impl Mixer {
     }
 
     pub fn is_playing(&self) -> bool {
-        self.playing.load(Ordering::Acquire)
+        transport_playing(self.transport.load(Ordering::Acquire))
     }
 
     /// Fill `out` with interleaved output samples.
     ///
     /// Called by the cpal callback. Paused or stopped mixers write silence. The final trailing
     /// samples (when `out.len` is not a multiple of the channel count) are zeroed.
-    pub(crate) fn render(&self, out: &mut [f32]) {
+    pub(crate) fn render(&self, out: &mut [f32]) -> RenderReport {
         let channels = usize::from(self.channels);
         let frames = out.len() / channels;
+        let transport = self.transport.load(Ordering::Acquire);
+        let playing = transport_playing(transport);
+        let generation = transport_generation(transport);
+        let start_frame = transport_position(transport);
         if frames == 0 {
             out.fill(0.0);
-            return;
+            return RenderReport {
+                generation,
+                playing,
+                start_frame,
+            };
         }
-        if !self.playing.load(Ordering::Acquire) {
+        if !playing {
             out.fill(0.0);
-            return;
+            return RenderReport {
+                generation,
+                playing,
+                start_frame,
+            };
         }
 
-        let start_frame = self.position_frames.load(Ordering::Acquire);
         let song = self
             .song
             .lock()
             .ok()
             .and_then(|slot| slot.as_ref().cloned());
         // Scheduled events move into a fixed-capacity active list at their output sample.
-        let mut queue = match self.sfx.lock() {
-            Ok(queue) => queue,
-            Err(poisoned) => poisoned.into_inner(),
-        };
+        {
+            let mut queue = match self.sfx.lock() {
+                Ok(queue) => queue,
+                Err(poisoned) => poisoned.into_inner(),
+            };
 
-        let end_frame = start_frame.saturating_add(frames as u64);
-        for frame in 0..frames {
-            let position = start_frame.saturating_add(frame as u64);
-            let output_start = frame * channels;
-            for channel in 0..channels {
-                out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
-                    if position < song.lead_frames {
-                        return 0.0;
-                    }
-                    let song_frame = position - song.lead_frames;
-                    if song_frame < song.frames as u64 {
-                        song.sample(song_frame as usize, channel)
-                    } else {
-                        0.0
-                    }
-                });
-            }
-        }
-
-        let mut segment_start = start_frame;
-        while segment_start < end_frame {
-            while queue.next < queue.pending.len() {
-                let Some(voice) = queue.pending[queue.next].as_ref() else {
-                    queue.next += 1;
-                    continue;
-                };
-                if voice.start_frame > segment_start {
-                    break;
+            let end_frame = start_frame.saturating_add(frames as u64);
+            for frame in 0..frames {
+                let position = start_frame.saturating_add(frame as u64);
+                let output_start = frame * channels;
+                for channel in 0..channels {
+                    out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
+                        if position < song.lead_frames {
+                            return 0.0;
+                        }
+                        let song_frame = position - song.lead_frames;
+                        if song_frame < song.frames as u64 {
+                            song.sample(song_frame as usize, channel)
+                        } else {
+                            0.0
+                        }
+                    });
                 }
-                let next = queue.next;
-                let voice = queue.pending[next].take().unwrap();
-                queue.next = next + 1;
-                if voice.loop_key.is_empty()
-                    && segment_start.saturating_sub(voice.start_frame) >= voice.frames as u64
-                {
-                    continue;
-                }
-                queue.activate(voice);
             }
 
-            let segment_end = queue.pending[queue.next..]
-                .iter()
-                .flatten()
-                .next()
-                .map_or(end_frame, |voice| voice.start_frame.min(end_frame));
-            for voice in &mut queue.active {
-                if voice.frames == 0 {
-                    continue;
+            let mut segment_start = start_frame;
+            while segment_start < end_frame {
+                while queue.next < queue.pending.len() {
+                    let Some(voice) = queue.pending[queue.next].as_ref() else {
+                        queue.next += 1;
+                        continue;
+                    };
+                    if voice.start_frame > segment_start {
+                        break;
+                    }
+                    let next = queue.next;
+                    let voice = queue.pending[next].take().unwrap();
+                    queue.next = next + 1;
+                    if voice.loop_key.is_empty()
+                        && segment_start.saturating_sub(voice.start_frame) >= voice.frames as u64
+                    {
+                        continue;
+                    }
+                    queue.activate(voice);
                 }
-                let voice_start = segment_start.max(voice.start_frame);
-                if let Some(release) = voice.release_frame {
-                    let release_position = segment_start.max(voice.start_frame).max(release);
-                    if release_position < segment_end {
-                        voice.release_after_loop = true;
-                        if voice.release_end_frame.is_none() {
-                            let relative = release_position.saturating_sub(voice.start_frame);
-                            voice.release_end_frame = Some(
-                                voice.start_frame
-                                    + (relative / voice.frames as u64 + 1) * voice.frames as u64,
-                            );
+
+                let segment_end = queue.pending[queue.next..]
+                    .iter()
+                    .flatten()
+                    .next()
+                    .map_or(end_frame, |voice| voice.start_frame.min(end_frame));
+                for voice in &mut queue.active {
+                    if voice.frames == 0 {
+                        continue;
+                    }
+                    let voice_start = segment_start.max(voice.start_frame);
+                    if let Some(release) = voice.release_frame {
+                        let release_position = segment_start.max(voice.start_frame).max(release);
+                        if release_position < segment_end {
+                            voice.release_after_loop = true;
+                            if voice.release_end_frame.is_none() {
+                                let relative = release_position.saturating_sub(voice.start_frame);
+                                voice.release_end_frame = Some(
+                                    voice.start_frame
+                                        + (relative / voice.frames as u64 + 1)
+                                            * voice.frames as u64,
+                                );
+                            }
+                        }
+                    }
+                    let mut voice_end = segment_end;
+                    if voice.loop_key.is_empty() {
+                        voice_end = voice_end.min(voice.start_frame + voice.frames as u64);
+                    } else if voice.release_after_loop {
+                        if let Some(release_end) = voice.release_end_frame {
+                            voice_end = voice_end.min(release_end);
+                        }
+                    }
+                    for position in voice_start..voice_end {
+                        let relative = (position - voice.start_frame) as usize;
+                        let sample_frame = if voice.loop_key.is_empty() {
+                            relative
+                        } else {
+                            relative % voice.frames
+                        };
+                        let output_start = ((position - start_frame) as usize) * channels;
+                        let sample_start = sample_frame * channels;
+                        for channel in 0..channels {
+                            out[output_start + channel] +=
+                                voice.samples[sample_start + channel] * voice.gain;
                         }
                     }
                 }
-                let mut voice_end = segment_end;
+                segment_start = segment_end;
+            }
+
+            for sample in out[..frames * channels].iter_mut() {
+                *sample = soft_clip(*sample);
+            }
+
+            let end_position = end_frame;
+            queue.active.retain(|voice| {
                 if voice.loop_key.is_empty() {
-                    voice_end = voice_end.min(voice.start_frame + voice.frames as u64);
-                } else if voice.release_after_loop {
-                    if let Some(release_end) = voice.release_end_frame {
-                        voice_end = voice_end.min(release_end);
-                    }
+                    end_position < voice.start_frame.saturating_add(voice.frames as u64)
+                } else {
+                    !voice.release_after_loop
+                        || voice.release_end_frame.is_none_or(|end| end_position < end)
                 }
-                for position in voice_start..voice_end {
-                    let relative = (position - voice.start_frame) as usize;
-                    let sample_frame = if voice.loop_key.is_empty() {
-                        relative
-                    } else {
-                        relative % voice.frames
-                    };
-                    let output_start = ((position - start_frame) as usize) * channels;
-                    let sample_start = sample_frame * channels;
-                    for channel in 0..channels {
-                        out[output_start + channel] +=
-                            voice.samples[sample_start + channel] * voice.gain;
-                    }
-                }
+            });
+            if queue.next == queue.pending.len() {
+                queue.pending.clear();
+                queue.next = 0;
             }
-            segment_start = segment_end;
-        }
-
-        for sample in out[..frames * channels].iter_mut() {
-            *sample = soft_clip(*sample);
-        }
-
-        let end_position = end_frame;
-        queue.active.retain(|voice| {
-            if voice.loop_key.is_empty() {
-                end_position < voice.start_frame.saturating_add(voice.frames as u64)
-            } else {
-                !voice.release_after_loop
-                    || voice.release_end_frame.is_none_or(|end| end_position < end)
-            }
-        });
-        if queue.next == queue.pending.len() {
-            queue.pending.clear();
-            queue.next = 0;
         }
         out[frames * channels..].fill(0.0);
-        self.position_frames
-            .fetch_add(frames as u64, Ordering::AcqRel);
+        self.commit_render(transport, start_frame.saturating_add(frames as u64));
+        RenderReport {
+            generation,
+            playing,
+            start_frame,
+        }
+    }
+
+    fn commit_render(&self, expected: u64, end_position: u64) {
+        let generation = transport_generation(expected);
+        let mut current = self.transport.load(Ordering::Acquire);
+        loop {
+            if transport_generation(current) != generation {
+                return;
+            }
+            // A concurrent pause preserves the position rendered by this block (the device
+            // has already queued it) while keeping the transport paused.
+            let next = pack_transport(
+                transport_playing(current),
+                generation,
+                end_position.min(POSITION_MASK),
+            );
+            match self.transport.compare_exchange_weak(
+                current,
+                next,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return,
+                Err(actual) => current = actual,
+            }
+        }
     }
 
     fn clear_sfx(&self) {
@@ -600,9 +749,10 @@ fn channel_sample(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::Ordering;
     use std::sync::Arc;
 
-    use super::Mixer;
+    use super::{Mixer, MAX_CONVERTED_SFX};
     use crate::Pcm;
 
     fn pcm(rate: u32, channels: u16, samples: Vec<f32>) -> Arc<Pcm> {
@@ -949,5 +1099,67 @@ mod tests {
             out.iter().all(|sample| *sample == 0.0),
             "keyed loops are never stolen, so the one-shot is dropped: {out:?}"
         );
+    }
+
+    #[test]
+    fn converted_sfx_cache_is_bounded_and_reused() {
+        let mixer = Mixer::new(1000, 1);
+        let reused = pcm(500, 1, vec![0.25; 8]);
+        for _ in 0..4 {
+            mixer.trigger(Arc::clone(&reused));
+        }
+        assert_eq!(mixer.converted_sfx.lock().unwrap().entries.len(), 1);
+
+        for index in 1..=(MAX_CONVERTED_SFX + 8) {
+            mixer.trigger(pcm(500, 1, vec![index as f32 * 0.001; 4]));
+        }
+        assert_eq!(
+            mixer.converted_sfx.lock().unwrap().entries.len(),
+            MAX_CONVERTED_SFX
+        );
+
+        mixer.clear_sfx_cache();
+        assert!(mixer.converted_sfx.lock().unwrap().entries.is_empty());
+    }
+
+    #[test]
+    fn stale_transport_generations_cannot_advance_the_position() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 64]), 0.0);
+        let first = mixer.play();
+        let stale_state = mixer.transport.load(Ordering::Acquire);
+
+        let mut out = vec![0.0f32; 4];
+        let report = mixer.render(&mut out);
+        assert_eq!(report.generation, first);
+        assert_eq!(report.start_frame, 0);
+        assert_eq!(mixer.position_frames(), 4);
+
+        mixer.pause();
+        let resumed = mixer.play();
+        assert_ne!(resumed, first);
+        mixer.commit_render(stale_state, 100);
+        assert_eq!(
+            mixer.position_frames(),
+            4,
+            "a block from an older transport generation must not move the resumed song"
+        );
+
+        mixer.stop();
+        assert!(!mixer.is_playing());
+        assert_eq!(mixer.position_frames(), 0);
+    }
+
+    #[test]
+    fn pause_during_render_keeps_the_rendered_position() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 64]), 0.0);
+        mixer.play();
+        let in_flight = mixer.transport.load(Ordering::Acquire);
+
+        mixer.pause();
+        mixer.commit_render(in_flight, 4);
+        assert!(!mixer.is_playing());
+        assert_eq!(mixer.position_frames(), 4);
     }
 }

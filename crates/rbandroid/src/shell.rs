@@ -681,8 +681,12 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                         judge_area_percent,
                         pcm,
                     } = *load;
-                    if let Some(active) = session.as_mut() {
+                    // Close the previous output stream before constructing the replacement.
+                    // Overlapping AAudio streams can force the new one onto a deep-buffer
+                    // legacy route even when both individually request low-latency mode.
+                    if let Some(mut active) = session.take() {
                         active.stop();
+                        drop(active);
                     }
                     // From here on the snapshots describe this load, whether a session comes
                     // out of it or not: the previous session is already back in Ready.

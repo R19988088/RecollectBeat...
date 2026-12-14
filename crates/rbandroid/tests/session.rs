@@ -263,7 +263,8 @@ fn recorder(
         fn sample_rate(&self) -> u32 {
             48_000
         }
-        fn begin(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+        fn prepare(&mut self) {}
+        fn start(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
             rbtime::Anchor {
                 monotonic_ns: now_ns,
                 audio_frames: 0,
@@ -462,17 +463,16 @@ struct AudioLog {
     loops: Vec<String>,
     hits: Vec<String>,
     released_all: usize,
+    events: Vec<&'static str>,
 }
 
 struct AudioLogSink(Arc<Mutex<AudioLog>>);
 
 impl session::AudioSink for AudioLogSink {
     fn schedule_sfx(&self, key: &str, _gain: f32, stream_frame: u64) -> bool {
-        self.0
-            .lock()
-            .unwrap()
-            .hits
-            .push(format!("{key}@{stream_frame}"));
+        let mut log = self.0.lock().unwrap();
+        log.hits.push(format!("{key}@{stream_frame}"));
+        log.events.push("schedule");
         true
     }
     fn loop_sfx(&self, loop_id: &str, key: &str, _gain: f32) {
@@ -484,6 +484,7 @@ impl session::AudioSink for AudioLogSink {
     }
     fn schedule_loop_sfx(&self, loop_id: &str, key: &str, _gain: f32, _stream_frame: u64) {
         self.loop_sfx(loop_id, key, 0.0);
+        self.0.lock().unwrap().events.push("schedule");
     }
     fn release_sfx_loop(&self, loop_id: &str) {
         self.0
@@ -503,7 +504,11 @@ impl session::AudioSink for AudioLogSink {
     fn sample_rate(&self) -> u32 {
         48_000
     }
-    fn begin(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+    fn prepare(&mut self) {
+        self.0.lock().unwrap().events.push("prepare");
+    }
+    fn start(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+        self.0.lock().unwrap().events.push("start");
         rbtime::Anchor {
             monotonic_ns: now_ns,
             audio_frames: 0,
@@ -520,6 +525,62 @@ impl session::AudioSink for AudioLogSink {
         }
     }
     fn stop(&mut self) {}
+}
+
+#[test]
+fn autoplay_queues_all_audio_before_starting_the_stream() {
+    let dir = write_song_dir("autoplay-queues-before-start");
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        false,
+        true,
+        100,
+        30,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 1.0,
+    });
+
+    session.play(0);
+
+    let log = audio_log.lock().unwrap();
+    let start = log
+        .events
+        .iter()
+        .position(|event| *event == "start")
+        .expect("the stream starts once play is requested");
+    assert_eq!(log.events[0], "prepare");
+    assert!(
+        log.events[1..start]
+            .iter()
+            .filter(|event| **event == "schedule")
+            .count()
+            > 0,
+        "the precomputed schedule is non-empty: {:?}",
+        log.events
+    );
+    assert!(
+        log.events[1..start]
+            .iter()
+            .all(|event| *event == "schedule"),
+        "every precomputed event is queued before the write head can advance: {:?}",
+        log.events
+    );
+    assert!(
+        log.events[start + 1..].is_empty(),
+        "nothing is queued after starting: {:?}",
+        log.events
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -971,7 +1032,8 @@ fn resume_rebases_the_clock_on_the_first_measured_anchor() {
         fn sample_rate(&self) -> u32 {
             48_000
         }
-        fn begin(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+        fn prepare(&mut self) {}
+        fn start(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
             rbtime::Anchor {
                 monotonic_ns: now_ns,
                 audio_frames: 0,

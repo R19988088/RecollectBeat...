@@ -21,6 +21,8 @@ pub struct Sink {
     sfx_bank: Arc<SfxBank>,
     /// `frames_submitted` of the last anchor handed to the clock.
     seen_stream_frames: Cell<Option<u64>>,
+    /// Transport generation of the current play/resume; older stream anchors are ignored.
+    generation: Cell<u64>,
     /// Whether the first measured output latency has been logged yet.
     latency_logged: Cell<bool>,
 }
@@ -45,16 +47,9 @@ impl Sink {
             lead_s,
             sfx_bank,
             seen_stream_frames: Cell::new(None),
+            generation: Cell::new(0),
             latency_logged: Cell::new(false),
         })
-    }
-
-    /// Skip the anchor currently stored by the output: it describes the previous run (or the
-    /// pause), and feeding it to the freshly reset clock would map "now" to the old song
-    /// position for one frame.
-    fn prime_seen_anchor(&self) {
-        self.seen_stream_frames
-            .set(self.output.anchor().map(|anchor| anchor.frames_submitted));
     }
 
     fn mixer_anchor(&self, anchor: &StreamAnchor) -> Anchor {
@@ -62,6 +57,13 @@ impl Sink {
             monotonic_ns: anchor.playback_ns,
             audio_frames: anchor.song_frames,
         }
+    }
+
+    /// The newest callback anchor rendered by the current transport generation.
+    fn current_output_anchor(&self) -> Option<StreamAnchor> {
+        self.output
+            .anchor()
+            .filter(|anchor| anchor.playing && anchor.generation == self.generation.get())
     }
 
     /// Nominal anchor for the mixer write head before the next DAC callback arrives.
@@ -78,8 +80,7 @@ impl Sink {
         // time is still in the future it is more accurate than `now + latency`; once the
         // projection has passed, the callback is late and `now + latency` is the closer estimate.
         let monotonic_ns = self
-            .output
-            .anchor()
+            .current_output_anchor()
             .map(|anchor| anchor.next_playback_ns)
             .filter(|next| *next >= now_ns)
             .unwrap_or_else(|| now_ns.saturating_add(latency_ns));
@@ -170,15 +171,17 @@ impl AudioSink for Sink {
         self.mixer.rate()
     }
 
-    fn begin(&mut self, now_ns: MonotonicNs) -> Anchor {
+    fn prepare(&mut self) {
         self.mixer.set_song(Arc::clone(&self.pcm), self.lead_s);
-        self.mixer.play();
-        self.prime_seen_anchor();
+    }
+
+    fn start(&mut self, now_ns: MonotonicNs) -> Anchor {
+        self.generation.set(self.mixer.play());
         self.nominal_anchor(now_ns, 0)
     }
 
     fn latest_anchor(&self) -> Option<Anchor> {
-        let anchor = self.output.anchor()?;
+        let anchor = self.current_output_anchor()?;
         if self.seen_stream_frames.get() == Some(anchor.frames_submitted) {
             return None;
         }
@@ -200,8 +203,7 @@ impl AudioSink for Sink {
     fn resume(&mut self, now_ns: MonotonicNs, _chart_frames: u64) -> Anchor {
         // The mixer kept its position across the pause, so the song resumes exactly where it
         // stopped; the first DAC anchor after this corrects the nominal one.
-        self.mixer.play();
-        self.prime_seen_anchor();
+        self.generation.set(self.mixer.play());
         self.nominal_anchor(now_ns, self.mixer.position_frames())
     }
 

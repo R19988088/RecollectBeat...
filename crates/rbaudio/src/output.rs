@@ -14,6 +14,8 @@ use crate::{AudioError, Mixer};
 /// position before rendering that first frame (song frames consumed since the last `play`, lead
 /// silence included, 0 while stopped), which is what a play clock needs: it tracks the song
 /// rather than the device, and goes backwards exactly when the song is restarted.
+/// `generation` and `playing` identify the transport state that rendered the block, so a clock
+/// can ignore anchors from before its own start or resume.
 /// `next_playback_ns` projects the next callback's first frame under steady callback cadence for
 /// nominal anchors taken between callbacks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +24,8 @@ pub struct StreamAnchor {
     pub next_playback_ns: u128,
     pub frames_submitted: u64,
     pub song_frames: u64,
+    pub generation: u64,
+    pub playing: bool,
     pub rate: u32,
     pub channels: u16,
 }
@@ -115,11 +119,9 @@ impl Output {
             .build_output_stream(
                 stream_config,
                 move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
-                    // cpal's AAudio timestamp names the first frame of this callback. Capture the
-                    // mixer position before rendering so the anchor pairs that timestamp with the
-                    // frame it actually describes, not with the end of the buffer.
-                    let song_frames = callback_mixer.position_frames();
-                    callback_mixer.render(data);
+                    // cpal's AAudio timestamp names the first frame of this callback. The render
+                    // report carries the transport snapshot the block actually rendered from.
+                    let report = callback_mixer.render(data);
 
                     let frames = data.len() / usize::from(channels);
                     let timestamp = info.timestamp();
@@ -140,7 +142,9 @@ impl Output {
                             playback_ns,
                             next_playback_ns,
                             frames_submitted: submitted,
-                            song_frames,
+                            song_frames: report.start_frame,
+                            generation: report.generation,
+                            playing: report.playing,
                             rate,
                             channels,
                         });
