@@ -28,16 +28,62 @@ impl FakeClock {
 }
 
 fn write_song_dir(tag: &str) -> PathBuf {
+    write_song_dir_with_chart(tag, CHART)
+}
+
+fn write_song_dir_with_chart(tag: &str, chart: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rbandroid-session-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("notes_medium.json"), CHART).unwrap();
+    std::fs::write(dir.join("notes_medium.json"), chart).unwrap();
     std::fs::write(
         dir.join("song.json"),
         r#"{"format":1,"id":"synthetic","title":"Synthetic","artist":"Fixture","version":0,"levels":{"m":5},"charts":{"m":"notes_medium.json"},"cover":null,"audio":null}"#,
     )
     .unwrap();
     dir
+}
+
+fn chart_with_rival_offset(local_starttime: i32, rival_starttime: i32) -> String {
+    let note = |id: i32, starttime: i32, side: i32| {
+        serde_json::json!({
+            "starttime": starttime,
+            "flytime": 2300,
+            "id": id,
+            "source": -1,
+            "numreflectnotes": 0,
+            "reflectnotes": [],
+            "numalsoreflectednotes": 0,
+            "side": side,
+            "istop": 0,
+            "type": 0,
+            "lolength": 0,
+            "position": 3,
+            "isset": 0,
+            "magicnumber": 16,
+            "chainlastid": -1,
+            "chainnextid": -1,
+            "chainid": 0,
+            "chaindeltatime": 0
+        })
+    };
+    serde_json::json!({
+        "header": 1179009618,
+        "type": 20,
+        "startbpm": 120.0,
+        "length": 6000,
+        "numnotes": 2,
+        "numbpmchanges": 0,
+        "numgeneratednotes": 2,
+        "numsopoints": 0,
+        "notes": [
+            note(0, local_starttime, 0),
+            note(1, rival_starttime, 1)
+        ],
+        "bpmchanges": [],
+        "sopoints": []
+    })
+    .to_string()
 }
 
 fn state(session: &Session) -> serde_json::Value {
@@ -74,6 +120,8 @@ fn render_scene_reuses_buffers_without_changing_the_snapshot() {
 
 type SoundLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32)>>>;
 type ScheduleLog = std::sync::Arc<std::sync::Mutex<Vec<(String, f32, u64)>>>;
+type SoundSnapshot = Vec<(String, f32)>;
+type ScheduleSnapshot = Vec<(String, f32, u64)>;
 
 /// A bank-backed sink without a device: every key the session asks for is answered from
 /// `bank`, and the ones it provides are logged. Returns the log and the sink factory a session
@@ -674,6 +722,169 @@ fn dual_play_tap_requests_one_hit_sound_when_correct_layer_is_muted() {
         .collect();
     assert_eq!(state(&session)["just"], 1, "the tap judges exactly once");
     assert_eq!(hit_sounds, ["hit_just"], "one tap requests one hit sample");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn tap_mirrored_manual_chart(offset_ms: i64) -> (SoundSnapshot, ScheduleSnapshot) {
+    let dir =
+        write_song_dir_with_chart("manual-tap-mirrored-chart", &chart_with_rival_offset(0, 0));
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (sounds, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0);
+
+    let index = session.first_local_note().expect("a local object");
+    let (x, y) = session.target_point(index);
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+    let event_ns = arrival_ns + offset_ms * 1_000_000;
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns + 8_000_000,
+    });
+    session.advance(event_ns as u128 + 100_000_000);
+
+    let state = state(&session);
+    let hits = ["just", "great", "good"]
+        .iter()
+        .map(|grade| state[*grade].as_u64().unwrap())
+        .sum::<u64>();
+    assert_eq!(hits, 1, "the intentionally off-time tap judges once");
+
+    let sounds = sounds.lock().unwrap().clone();
+    let scheduled = scheduled.lock().unwrap().clone();
+    let _ = std::fs::remove_dir_all(dir);
+    (sounds, scheduled)
+}
+
+#[test]
+fn manual_mirrored_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
+    for offset_ms in [-35, 35] {
+        let (sounds, scheduled) = tap_mirrored_manual_chart(offset_ms);
+        assert!(
+            scheduled.iter().all(|(key, _, _)| key != "rival"),
+            "the mirrored rival hit is silent for offset {offset_ms}ms: {scheduled:?}"
+        );
+        let hit_sounds: Vec<_> = sounds
+            .iter()
+            .filter(|(key, _)| key.starts_with("hit_"))
+            .map(|(key, _)| key.as_str())
+            .collect();
+        assert_eq!(
+            hit_sounds.len(),
+            1,
+            "one touch requests one local attack at offset {offset_ms}ms: {sounds:?}"
+        );
+    }
+}
+
+#[test]
+fn manual_play_keeps_rival_hits_without_a_local_counterpart() {
+    let dir = write_song_dir_with_chart(
+        "manual-rival-without-local-counterpart",
+        &chart_with_rival_offset(0, 600),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().any(|(key, _, _)| key == "rival"),
+        "a rival object without a local counterpart still sounds: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn autoplay_keeps_both_halves_of_a_mirrored_chart() {
+    let dir = write_song_dir_with_chart(
+        "autoplay-mirrored-both-halves",
+        &chart_with_rival_offset(0, 0),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        true,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    let local_frames: Vec<_> = scheduled
+        .iter()
+        .filter(|(key, _, _)| key == "hit_just")
+        .map(|(_, _, frame)| *frame)
+        .collect();
+    let rival_frames: Vec<_> = scheduled
+        .iter()
+        .filter(|(key, _, _)| key == "rival")
+        .map(|(_, _, frame)| *frame)
+        .collect();
+    assert_eq!(local_frames.len(), 1, "local mirrored hit is scheduled");
+    assert_eq!(
+        rival_frames, local_frames,
+        "AutoPlay keeps the rival hit at the same stream frame"
+    );
     let _ = std::fs::remove_dir_all(dir);
 }
 

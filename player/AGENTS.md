@@ -144,8 +144,11 @@ Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.j
  避免等待显示帧回调再触发；`long_loop` 仍走 Rust 混音器。本地 SoundPool 未加载或播放失败时回落
  混音器（`installHitSfx` → `nativeInstallHitSfx` 装音库 + `HitSfxPlayer.loadSounds` 装 SoundPool，
  `nativeSetHitSfxConfig` 设音量，`Session::sound_new_judgements` 触发）：本地命中按等级 one-shot，JUST 再叠 `hit_correct`，长条头
- 开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
- 「显示对手半场」影响：取音色家族的 `rival`，没有则回退同等级音，音量为本地的 0.6 倍（沿用 viewer，），
+开 `long_on`/keyed `long_loop`、尾释放并放 `long_end`。对手半场（`player == 1`）的命中同样发声，且不受
+「显示对手半场」影响：取音色家族的 `rival`，没有则回退同等级音，音量为本地的 0.6 倍（沿用 viewer）；
+手动游玩时，与本地物件同一到达帧（±1 逻辑帧，吸收调度取整）的对手命中不发声，避免玩家略早/略晚的
+触摸与完美定时的对手音形成双起音；没有本地对应物的对手命中仍发声，AutoPlay 没有本地触摸冲突，两半都
+照常发声。该取舍意味着本地漏打时，与其同帧的对手音也静音。
  不叠正解音、不开长条音。混音器声部表（64）满时淘汰最老的一次性声部，新触发的打击音不会被丢弃。
  每 64 次本地命中以 `rbtelemetry` 汇总一次发声数，用于在设备上区分「没判成命中」和「音库缺音色」。
  默认开启（音量 70）。

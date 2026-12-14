@@ -300,6 +300,33 @@ fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
     }
 }
 
+/// Logic-frame guard around a local object's arrival. Imported charts mirror most objects onto
+/// both halves with the same arrival; the rival replay then taps perfectly while the player's
+/// touch is early or late, producing two attacks a few tens of milliseconds apart. In manual play
+/// the local object is the player's feedback, so the mirrored rival accent yields to it whether
+/// the local object is hit or missed. Opponent-only objects keep their voice, and AutoPlay keeps
+/// both halves.
+const RIVAL_LOCAL_SFX_GUARD_FRAMES: i32 = 1;
+
+fn local_sound_frames(source: &Playback) -> std::collections::BTreeSet<i32> {
+    let mut frames = std::collections::BTreeSet::new();
+    for note in source.runtime().notes() {
+        if !note.is_local() {
+            continue;
+        }
+        frames.insert(note.arrival());
+        for point in &note.switch_points {
+            frames.insert(note.arrival() + *point);
+        }
+    }
+    frames
+}
+
+fn local_sound_near(frames: &std::collections::BTreeSet<i32>, frame: i32) -> bool {
+    (-RIVAL_LOCAL_SFX_GUARD_FRAMES..=RIVAL_LOCAL_SFX_GUARD_FRAMES)
+        .any(|delta| frames.contains(&(frame + delta)))
+}
+
 /// Build deterministic AutoPlay and CPU-opponent sound events ahead of the display clock.
 ///
 /// AutoPlay has no input, and the CPU opponent is independent of local input, so a core replay
@@ -322,10 +349,19 @@ fn build_scheduled_sfx(source: &Playback) -> Vec<ScheduledSfx> {
             .get(index)
             .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
     };
+    let manual = source.options().mode != Mode::Auto;
+    let local_frames = manual.then(|| local_sound_frames(source));
     replay.advance_to(time_at_frame(replay.end_frame()));
     for event in replay.judgement_events() {
         let rival = event.player != 0;
         if !rival && source.options().mode != Mode::Auto {
+            continue;
+        }
+        if rival
+            && local_frames
+                .as_ref()
+                .is_some_and(|frames| local_sound_near(frames, event.frame))
+        {
             continue;
         }
         match event.kind {
@@ -735,7 +771,11 @@ impl Session {
     /// - tap/slide/head hits: graded one-shot hit_just/great/good, plus hit_correct on JUST;
     /// - the rival half sounds whether it is drawn or not: its hits take the family's `rival`
     ///   voice when the bank has one, else the graded tap, at `RIVAL_GAIN`, and never the
-    ///   accent or the long-note voices (the viewer's rule, );
+    ///   accent or the long-note voices (the viewer's rule). In manual play a rival hit whose
+    ///   arrival matches a local object's arrival (within one logic frame) is silent: the local
+    ///   tap is the player's feedback, and layering the perfectly timed rival tap turns an
+    ///   early/late touch into a flam. AutoPlay keeps both halves because there is no local
+    ///   touch to conflict with;
     /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`
     ///   voice when the family ships them (exported arcade families do);
     /// - switch-point keeps replay the graded one-shot (the families ship no point sound);
