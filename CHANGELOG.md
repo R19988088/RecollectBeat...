@@ -60,6 +60,8 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 ### 性能
 
+- 动态实例直接写入 `StagingBelt` 映射区，移除 CPU 中间实例数组与整块复制（密集帧约
+  49 KB）；密集谱 570 tick p99 0.5–0.8 ms、1920 Hz 单步预算超限 5–16/570，240 Hz 零超限
 - 游玩场景改为原位复用 `SceneNote` 缓冲并预计算目标列坐标；实例构建合并链/收藏与光束
   扫描，连接光束只计算一次三角函数；场景更新直接回写目标字段并复用各子向量容量，避免
   临时大结构搬运。密集压力谱网页完整 tick p95 0.9→0.7 ms、

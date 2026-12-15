@@ -1,10 +1,12 @@
 //! CPU staging data and GPU storage for one frame's instanced quads.
 
-use std::mem::size_of;
+use std::mem::{align_of, size_of};
+use std::ptr::NonNull;
 
 use bytemuck::{Pod, Zeroable};
 use half::f16;
 use wgpu::util::StagingBelt;
+use wgpu::WriteOnly;
 
 use super::Instance;
 
@@ -138,12 +140,31 @@ pub(super) fn pack_instances(instances: &[Instance], out: &mut Vec<GpuInstance>)
     out.extend(instances.iter().map(GpuInstance::from));
 }
 
+fn write_gpu_instances(instances: &[Instance], mut dst: WriteOnly<'_, [u8]>) {
+    let expected_len = instances.len() * size_of::<GpuInstance>();
+    assert_eq!(dst.len(), expected_len);
+    if instances.is_empty() {
+        return;
+    }
+    let gpu_ptr = dst.as_raw_element_ptr().cast::<GpuInstance>();
+    assert_eq!(
+        (gpu_ptr.as_ptr() as usize) % align_of::<GpuInstance>(),
+        0,
+        "staging mapping is not aligned for GpuInstance"
+    );
+    // SAFETY: the mapped slice has matching length and at least GpuInstance's 4-byte
+    // alignment. `WriteOnly` writes values without creating a readable `&mut` reference,
+    // which is required for write-combining staging memory.
+    let gpu_dst =
+        unsafe { WriteOnly::new(NonNull::slice_from_raw_parts(gpu_ptr, instances.len())) };
+    gpu_dst.write_iter(instances.iter().map(GpuInstance::from));
+}
+
 pub(super) struct InstanceBuffer {
     buffers: [wgpu::Buffer; BUFFER_SLOTS],
     slot: usize,
     capacity: usize,
     data: Vec<Instance>,
-    gpu_data: Vec<GpuInstance>,
 }
 
 impl InstanceBuffer {
@@ -153,7 +174,6 @@ impl InstanceBuffer {
             slot: 0,
             capacity,
             data: Vec::with_capacity(capacity),
-            gpu_data: Vec::with_capacity(capacity),
         }
     }
 
@@ -198,10 +218,6 @@ impl InstanceBuffer {
         if self.data.capacity() < self.capacity {
             self.data.reserve(self.capacity - self.data.capacity());
         }
-        if self.gpu_data.capacity() < self.capacity {
-            self.gpu_data
-                .reserve(self.capacity - self.gpu_data.capacity());
-        }
         true
     }
 
@@ -221,8 +237,7 @@ impl InstanceBuffer {
             return;
         };
         let mut view = staging.write_buffer(encoder, &self.buffers[self.slot], offset, size);
-        pack_instances(&self.data[background_len..], &mut self.gpu_data);
-        view.copy_from_slice(bytemuck::cast_slice(&self.gpu_data));
+        write_gpu_instances(&self.data[background_len..], view.slice(..));
     }
 
     pub(super) fn buffer(&self) -> &wgpu::Buffer {
@@ -353,5 +368,48 @@ mod tests {
         assert_eq!(packed.color_bounds[2], 0);
         assert_eq!(packed.color_bounds[3], u32::MAX);
         assert_eq!(packed.radius_transform, [7, 0x3c00_0000, 0]);
+    }
+
+    #[test]
+    fn direct_staging_write_matches_packed_instances() {
+        let instances = [
+            Instance {
+                center: [12.0, -4.0],
+                half: [8.0, 6.0],
+                color: [1.0, 0.5, 0.25, 0.75],
+                radius: 3.5,
+                uv_min: [0.125, 0.25],
+                uv_max: [0.5, 0.75],
+                flags: 0x1234,
+                rotation_sin: 0.6,
+                rotation_cos: 0.8,
+                perspective: [-0.2, 0.1],
+                animation_id: 7,
+                animation_tick: 9,
+            },
+            Instance {
+                center: [-1.0, 2.0],
+                half: [3.0, 4.0],
+                color: [0.0, 1.0, 0.5, 1.0],
+                radius: 0.0,
+                uv_min: [0.0, 0.0],
+                uv_max: [1.0, 1.0],
+                flags: 7,
+                rotation_sin: 0.0,
+                rotation_cos: 1.0,
+                perspective: [0.0, 0.0],
+                animation_id: 0,
+                animation_tick: 0,
+            },
+        ];
+        let mut expected = Vec::new();
+        pack_instances(&instances, &mut expected);
+        let mut actual = vec![GpuInstance::IDENTITY; instances.len()];
+        let bytes = bytemuck::cast_slice_mut::<_, u8>(&mut actual);
+        write_gpu_instances(&instances, WriteOnly::from_mut(bytes));
+        assert_eq!(
+            bytemuck::cast_slice::<_, u8>(&actual),
+            bytemuck::cast_slice::<_, u8>(&expected)
+        );
     }
 }
