@@ -43,6 +43,8 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 - JNI 字符串与字节数组转换失败不再触发 `panic=abort`：原生入口统一记录上下文并返回可空
   字符串、错误 JSON 或 `false`，Kotlin 侧逐项降级为错误提示，避免瞬时 JNI/OOM 错误直接杀掉
   正在游玩的进程
+- 判定音安装的 JNI 字符串参数改为直接转换由 Java 数组取出的本地引用，避免同一 local ref
+  被重复包装带来的所有权风险
 - 游玩期间 GPU 纹理占用约 203 MiB 降至约 77 MiB：同 archive 角色共享图集（实测约 66 MiB），
   图集角色不再重复上传逐图纹理，重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，
   降低真机显存峰值

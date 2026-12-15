@@ -446,11 +446,10 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInstallHitSfx<'lo
             for index in 0..count {
                 let key_obj = keys.get_element(env, index)?;
                 let path_obj = paths.get_element(env, index)?;
-                let key_jstr = unsafe { JString::from_raw(env, key_obj.as_raw()) };
-                let path_jstr = unsafe { JString::from_raw(env, path_obj.as_raw()) };
+                let key_jstr = env.cast_local::<JString>(key_obj)?;
+                let path_jstr = env.cast_local::<JString>(path_obj)?;
                 let key: String = key_jstr.try_to_string(env)?;
                 let path: String = path_jstr.try_to_string(env)?;
-                // The wrappers own the local refs `get_element` created and release them on drop.
                 match rbaudio::decode_file(std::path::Path::new(&path)) {
                     Ok(pcm) => {
                         if let Ok(mut bank) = shell::sfx_bank().write() {
