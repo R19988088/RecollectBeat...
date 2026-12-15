@@ -31,6 +31,7 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   循环的反射/链式引用，零长度路线腿补齐退出点，皮肤零尺寸或越界 sprite 在入口拒绝，
   Surface 与结果层尺寸按设备纹理上限收敛；release 构建的 panic hook 在 abort 前把线程、
   位置、载荷与回溯写入 logcat，便于真机定位剩余崩溃
+- 调试构建恢复 `.debug` 应用 ID 后缀，避免覆盖正式安装并可独立更新；调试取包命令同步包名
 - 游玩期间 GPU 纹理占用约 203 MiB 降至约 77 MiB：同 archive 角色共享图集（实测约 66 MiB），
   图集角色不再重复上传逐图纹理，重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，
   降低真机显存峰值
