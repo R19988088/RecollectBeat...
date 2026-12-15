@@ -393,18 +393,13 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
         point_events,
         step_fraction,
     } = input;
-    let mut collection_points = std::mem::take(&mut target.collection_points);
-    collection_points.clear();
-    let mut switch_chain = std::mem::take(&mut target.switch_chain);
-    switch_chain.clear();
-    let mut switch_marks = std::mem::take(&mut target.switch_marks);
-    switch_marks.clear();
-    let mut switch_points = std::mem::take(&mut target.switch_points);
-    switch_points.clear();
-    let mut switch_rings = std::mem::take(&mut target.switch_rings);
-    switch_rings.clear();
-    let mut switch_point_kept = std::mem::take(&mut target.switch_point_kept);
-    switch_point_kept.clear();
+    target.collection_points.clear();
+    target.switch_chain.clear();
+    target.switch_marks.clear();
+    target.switch_points.clear();
+    target.switch_rings.clear();
+    target.switch_point_kept.clear();
+    target.switch_points.extend_from_slice(&note.switch_points);
     // only allocates bodies for playable records. Preview exposes
     // both complete chart parts.
     let playable_art = visual.local || point_events.is_none();
@@ -526,27 +521,29 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
             if let Some((position, exposed, before_line)) = points.as_mut().and_then(Iterator::next)
             {
                 let position = (position.0 as f32, position.1 as f32);
-                switch_chain.push(position);
-                switch_marks.push((exposed && before_line).then_some(position));
+                target.switch_chain.push(position);
+                target
+                    .switch_marks
+                    .push((exposed && before_line).then_some(position));
                 if visual.collection_mask & (2 << index) != 0 {
                     if let Some(start) = motion.switches[note.index]
                         .as_ref()
                         .and_then(|body| body.marker_since[index])
                     {
-                        collection_points.push((position, frame - start));
+                        target.collection_points.push((position, frame - start));
                     }
                 }
                 // draws flagged rings even when several unrevealed
                 // points coincide at the origin. A closing semicircle has no ring.
                 let tail_cap = index + 1 == note.switch_markers.len() && index.is_multiple_of(2);
                 if before_line && !tail_cap && marker.flags & 1 != 0 {
-                    switch_rings.push(crate::scene::SwitchRing {
+                    target.switch_rings.push(crate::scene::SwitchRing {
                         position,
                         diagonal: marker.flags & 2 != 0,
                     });
                 }
             } else {
-                switch_marks.push(None);
+                target.switch_marks.push(None);
             }
             // Game mode knows the real outcomes from the judgement log; without a log
             // (preview) the schedule is perfect, so a point counts as kept the moment its
@@ -556,9 +553,9 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                 None if frame >= note.arrival() + note.switch_points[index] => Some(true),
                 None => None,
             };
-            switch_point_kept.push(kept);
+            target.switch_point_kept.push(kept);
         }
-        if let Some(&(tx, ty)) = switch_chain.last() {
+        if let Some(&(tx, ty)) = target.switch_chain.last() {
             body_visible_px = (hx - tx).hypot(hy - ty);
             let full = switch_point(
                 (f64::from(hx), f64::from(hy)),
@@ -616,81 +613,69 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
     } else {
         actor.long.switch_light_frame
     };
-    *target = SceneNote {
-        collection_head: head_since.map(|at| frame - at),
-        collection_points,
-        index: actor.note_index as u32,
-        kind: visual.kind.code(),
-        head_kind,
-        age: frame - actor.spawn_frame,
-        slide_variant: note.t190,
-        simultaneous_ring: !note.kind.is_slide()
-            && note.magic & 1 != 0
-            && !(note.is_switch_long() && head_kept.is_some()),
-        diagonal_ring: note.magic & 2 != 0,
-        switch_rings,
-        light_age: if visual.kind == Kind::SwitchLong {
-            switch_on_frame.filter(|&on| actor.long.switch_off_frame.is_none_or(|off| on > off))
-        } else if playable_art {
-            actor.long.contact_frame
-        } else {
-            None
-        }
-        .map(|start| frame - start),
-        switch_on_age: switch_on_frame.map(|on| frame - on),
-        switch_off_age: frame - actor.long.switch_off_frame.unwrap_or(actor.spawn_frame),
-        isset: note.isset,
-        top: visual.top,
-        local: visual.local,
-        route_side: note.route_side as u8,
-        red: is_red_chart_side(note.side),
-        x: hx,
-        y: hy,
-        target_x: visual.target_x,
-        c0: actor.c0,
-        counter: actor.route_counter(),
-        waiting: actor.waiting,
-        head_done: actor.head_done,
-        source: note.source,
-        chain_next: if note.is_chained() {
-            note.chain_next
-        } else {
-            -1
-        },
-        // / selects this head independently for each record.
-        gold: visual.kind == Kind::Tap && !visual.top && !note.reflect_notes.is_empty(),
-        // advances the head artwork on a judged transition, including a
-        // missed transition. Preview has no judgement stream and uses each due step.
-        switch_on: point_events.map_or_else(
-            || note.switch_segment_on((-actor.c0).max(0)),
-            |events| events.len().is_multiple_of(2),
-        ),
-        body_steps: visual.body_steps,
-        body_px,
-        body_visible_px,
-        tail_pos,
-        tail_angle,
-        body_window_steps,
-        switch_points: {
-            switch_points.extend_from_slice(&note.switch_points);
-            switch_points
-        },
-        switch_chain,
-        switch_marks,
-        switch_point_kept,
-        head_kept,
-        hold_beat_steps: visual.beat_steps,
-        body_failed: actor.long.head_missed || actor.long.body_missed,
-        // fixes normal/gold/slide sprites to their participant's
-        // orientation. TOP and long heads use the live velocity.
-        body_angle: if visual.top || matches!(head_kind, Kind::Long | Kind::SwitchLong) {
-            let (vx, vy) = actor.velocity();
-            vx.atan2(vy)
-        } else if visual.local {
-            0.0
-        } else {
-            std::f32::consts::PI
-        },
+    target.collection_head = head_since.map(|at| frame - at);
+    target.index = actor.note_index as u32;
+    target.kind = visual.kind.code();
+    target.head_kind = head_kind;
+    target.age = frame - actor.spawn_frame;
+    target.slide_variant = note.t190;
+    target.simultaneous_ring = !note.kind.is_slide()
+        && note.magic & 1 != 0
+        && !(note.is_switch_long() && head_kept.is_some());
+    target.diagonal_ring = note.magic & 2 != 0;
+    target.light_age = if visual.kind == Kind::SwitchLong {
+        switch_on_frame.filter(|&on| actor.long.switch_off_frame.is_none_or(|off| on > off))
+    } else if playable_art {
+        actor.long.contact_frame
+    } else {
+        None
+    }
+    .map(|start| frame - start);
+    target.switch_on_age = switch_on_frame.map(|on| frame - on);
+    target.switch_off_age = frame - actor.long.switch_off_frame.unwrap_or(actor.spawn_frame);
+    target.isset = note.isset;
+    target.top = visual.top;
+    target.local = visual.local;
+    target.route_side = note.route_side as u8;
+    target.red = is_red_chart_side(note.side);
+    target.x = hx;
+    target.y = hy;
+    target.target_x = visual.target_x;
+    target.c0 = actor.c0;
+    target.counter = actor.route_counter();
+    target.waiting = actor.waiting;
+    target.head_done = actor.head_done;
+    target.source = note.source;
+    target.chain_next = if note.is_chained() {
+        note.chain_next
+    } else {
+        -1
+    };
+    // / selects this head independently for each record.
+    target.gold = visual.kind == Kind::Tap && !visual.top && !note.reflect_notes.is_empty();
+    // advances the head artwork on a judged transition, including a
+    // missed transition. Preview has no judgement stream and uses each due step.
+    target.switch_on = point_events.map_or_else(
+        || note.switch_segment_on((-actor.c0).max(0)),
+        |events| events.len().is_multiple_of(2),
+    );
+    target.body_steps = visual.body_steps;
+    target.body_px = body_px;
+    target.body_visible_px = body_visible_px;
+    target.tail_pos = tail_pos;
+    target.tail_angle = tail_angle;
+    target.body_window_steps = body_window_steps;
+    target.head_kept = head_kept;
+    target.hold_beat_steps = visual.beat_steps;
+    target.body_failed = actor.long.head_missed || actor.long.body_missed;
+    // fixes normal/gold/slide sprites to their participant's
+    // orientation. TOP and long heads use the live velocity.
+    target.body_angle = if visual.top || matches!(head_kind, Kind::Long | Kind::SwitchLong) {
+        vx.atan2(vy)
+    } else if visual.local {
+        0.0
+    } else {
+        std::f32::consts::PI
     };
 }
 
