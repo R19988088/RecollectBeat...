@@ -6,6 +6,8 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
+private const val TAG = "RecollectBeat"
+
 internal object MenuMovies {
     var resultLayouts by androidx.compose.runtime.mutableStateOf(emptyMap<String, ScorePanelTrack>())
     var cardMovies by androidx.compose.runtime.mutableStateOf(List(6) { false })
@@ -47,10 +49,6 @@ class RbApp : Application() {
                 StartupAssets.markReady()
             }
         }
-    }
-
-    private companion object {
-        const val TAG = "RecollectBeat"
     }
 }
 
