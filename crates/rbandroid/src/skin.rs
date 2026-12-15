@@ -13,6 +13,19 @@ pub struct DecodedSkin {
     pub manifest_json: String,
 }
 
+/// Compressed skin source kept across presenter rebuilds. Pixels are decoded only while
+/// uploading to a presenter and dropped immediately afterwards.
+pub struct SkinSource {
+    pub png: Vec<u8>,
+    pub manifest_json: String,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub fn decode_skin(source: &SkinSource) -> Result<DecodedSkin, String> {
+    decode_png_rgba(&source.png, source.manifest_json.clone())
+}
+
 /// Decodes a PNG into RGBA8. The atlas must already be 8-bit RGBA; anything else is rejected
 /// rather than silently converted, because `pack.py` output is deterministic RGBA and a
 /// mismatch means the wrong file was bundled.
@@ -77,20 +90,146 @@ fn animation_png(bytes: &[u8]) -> Result<rbrender::animation::AnimationImage, St
 }
 
 #[cfg(any(test, target_os = "android"))]
+pub enum AnimationImageSource {
+    Png {
+        name: String,
+        bytes: std::sync::Arc<[u8]>,
+    },
+    Missing,
+}
+
+#[cfg(any(test, target_os = "android"))]
+pub struct AnimationClipSource {
+    pub role: rbrender::animation::Role,
+    pub animation: rbrender::animation::Animation,
+    pub images: Vec<AnimationImageSource>,
+}
+
+#[cfg(any(test, target_os = "android"))]
+pub struct AnimationArchiveSource {
+    pub archive: &'static str,
+    pub clips: Vec<AnimationClipSource>,
+    pub hud_swing: Option<rbrender::animation::HudSwing>,
+    pub hard_hud_swing: Option<rbrender::animation::HudSwing>,
+    pub hard_bar_swing: Option<rbrender::animation::HudSwing>,
+}
+
+/// Animation geometry plus compressed PNGs. Decoded pixels are never kept across uploads:
+/// each archive is decoded just before its GPU upload and released afterwards.
+#[cfg(any(test, target_os = "android"))]
+pub struct AnimationSource {
+    archives: Vec<AnimationArchiveSource>,
+    pub hud_swing: Option<rbrender::animation::HudSwing>,
+    pub hard_hud_swing: Option<rbrender::animation::HudSwing>,
+    pub hard_bar_swing: Option<rbrender::animation::HudSwing>,
+}
+
+#[cfg(any(test, target_os = "android"))]
+impl AnimationSource {
+    pub fn archives(&self) -> &[AnimationArchiveSource] {
+        &self.archives
+    }
+
+    pub fn archive(&self, name: &str) -> Option<&AnimationArchiveSource> {
+        self.archives.iter().find(|archive| archive.archive == name)
+    }
+
+    pub fn role_count(&self) -> usize {
+        self.archives
+            .iter()
+            .map(|archive| archive.clips.len())
+            .sum()
+    }
+
+    pub fn contains(&self, role: rbrender::animation::Role) -> bool {
+        self.archives
+            .iter()
+            .any(|archive| archive.clips.iter().any(|clip| clip.role == role))
+    }
+
+    pub fn ready_frames(&self) -> Option<usize> {
+        self.archives
+            .iter()
+            .flat_map(|archive| &archive.clips)
+            .find(|clip| clip.role == rbrender::animation::Role::Ready)
+            .map(|clip| clip.animation.frame_count())
+    }
+}
+
+#[cfg(any(test, target_os = "android"))]
 pub struct LoadedAnimations {
-    pub assets: rbrender::animation::AnimationAssets,
+    pub source: AnimationSource,
     pub touch: rbrender::animation::CardTouch,
     pub pitch: [f32; 2],
     pub result_layouts: std::collections::BTreeMap<&'static str, rbrender::animation::ScorePanel>,
 }
 
 #[cfg(any(test, target_os = "android"))]
-pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, String> {
-    use rbrender::animation::{compile_archive, AnimationAsset, AnimationAssets, BINDINGS};
+pub fn decode_archive_assets(
+    archive: &AnimationArchiveSource,
+    include: &impl Fn(rbrender::animation::Role) -> bool,
+) -> Result<rbrender::animation::AnimationAssets, String> {
+    use rbrender::animation::{AnimationAsset, AnimationAssets, AnimationImage};
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
     let mut assets = AnimationAssets::new();
+    let mut decoded: HashMap<String, Arc<AnimationImage>> = HashMap::new();
+    let mut any = false;
+    for clip in &archive.clips {
+        if !include(clip.role) {
+            continue;
+        }
+        any = true;
+        let images = clip
+            .images
+            .iter()
+            .enumerate()
+            .map(|(index, source)| match source {
+                AnimationImageSource::Missing => {
+                    clip.animation.missing_variant(index).ok_or_else(|| {
+                        format!("{}: required texture {} is missing", archive.archive, index)
+                    })
+                }
+                AnimationImageSource::Png { name, bytes } => {
+                    if let Some(image) = decoded.get(name) {
+                        return Ok(Arc::clone(image));
+                    }
+                    let image = Arc::new(
+                        animation_png(bytes)
+                            .map_err(|error| format!("{}: {name}: {error}", archive.archive))?,
+                    );
+                    decoded.insert(name.clone(), Arc::clone(&image));
+                    Ok(image)
+                }
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        assets.insert(
+            clip.role,
+            AnimationAsset {
+                animation: clip.animation.clone(),
+                images,
+            },
+        );
+    }
+    if any {
+        assets.hud_swing = archive.hud_swing.clone();
+        assets.hard_hud_swing = archive.hard_hud_swing.clone();
+        assets.hard_bar_swing = archive.hard_bar_swing.clone();
+    }
+    Ok(assets)
+}
+
+#[cfg(any(test, target_os = "android"))]
+pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, String> {
+    use rbrender::animation::{compile_archive, BINDINGS};
+    let mut sources = Vec::new();
     let mut touch = None;
     let mut pitch = None;
     let mut result_layouts = std::collections::BTreeMap::new();
+    let mut hud_swing = None;
+    let mut hard_hud_swing = None;
+    let mut hard_bar_swing = None;
     let archives: std::collections::BTreeSet<_> =
         BINDINGS.iter().map(|(_, archive, _)| archive).collect();
     for &archive in archives {
@@ -101,51 +240,75 @@ pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, 
             Err(error) => return Err(format!("{}: {error}", path.display())),
         };
         let textures = directory.join("textures").join(archive);
-        let mut cache = std::collections::BTreeMap::new();
+        let mut cache = std::collections::BTreeMap::<String, std::sync::Arc<[u8]>>::new();
         let compiled = compile_archive(&json, archive)?;
         touch = touch.or(compiled.card_touch);
         pitch = pitch.or(compiled.card_pitch);
         result_layouts.extend(compiled.result_layouts);
-        if compiled.hud_swing.is_some() {
-            assets.hud_swing = compiled.hud_swing;
+        let archive_hud_swing = compiled.hud_swing.clone();
+        let archive_hard_hud_swing = compiled.hard_hud_swing.clone();
+        let archive_hard_bar_swing = compiled.hard_bar_swing.clone();
+        if archive_hud_swing.is_some() {
+            hud_swing = archive_hud_swing.clone();
         }
-        if compiled.hard_hud_swing.is_some() {
-            assets.hard_hud_swing = compiled.hard_hud_swing;
-            assets.hard_bar_swing = compiled.hard_bar_swing;
+        if archive_hard_hud_swing.is_some() {
+            hard_hud_swing = archive_hard_hud_swing.clone();
+            hard_bar_swing = archive_hard_bar_swing.clone();
         }
+        let mut clips = Vec::new();
         for (role, animation) in compiled.clips {
             let images = animation
                 .textures
                 .iter()
                 .enumerate()
                 .map(|(index, name)| {
-                    if let Some(image) = cache.get(name) {
-                        return Ok(std::sync::Arc::clone(image));
+                    if let Some(bytes) = cache.get(name) {
+                        return Ok(AnimationImageSource::Png {
+                            name: name.clone(),
+                            bytes: std::sync::Arc::clone(bytes),
+                        });
                     }
                     let path = textures.join(format!("{name}.png"));
                     let bytes = match std::fs::read(&path) {
                         Ok(bytes) => bytes,
                         Err(error) => {
-                            if error.kind() == std::io::ErrorKind::NotFound {
-                                if let Some(blank) = animation.missing_variant(index) {
-                                    return Ok(blank);
-                                }
+                            if error.kind() == std::io::ErrorKind::NotFound
+                                && animation.missing_variant(index).is_some()
+                            {
+                                return Ok(AnimationImageSource::Missing);
                             }
                             return Err(format!("{}: {error}", path.display()));
                         }
                     };
-                    let image = animation_png(&bytes)
-                        .map_err(|error| format!("{}: {error}", path.display()))?;
-                    let result = std::sync::Arc::new(image);
-                    cache.insert(name.clone(), std::sync::Arc::clone(&result));
-                    Ok::<_, String>(result)
+                    let bytes: std::sync::Arc<[u8]> = bytes.into();
+                    cache.insert(name.clone(), std::sync::Arc::clone(&bytes));
+                    Ok(AnimationImageSource::Png {
+                        name: name.clone(),
+                        bytes,
+                    })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            assets.insert(role, AnimationAsset { animation, images });
+            clips.push(AnimationClipSource {
+                role,
+                animation,
+                images,
+            });
         }
+        sources.push(AnimationArchiveSource {
+            archive,
+            clips,
+            hud_swing: archive_hud_swing,
+            hard_hud_swing: archive_hard_hud_swing,
+            hard_bar_swing: archive_hard_bar_swing,
+        });
     }
     Ok(LoadedAnimations {
-        assets,
+        source: AnimationSource {
+            archives: sources,
+            hud_swing,
+            hard_hud_swing,
+            hard_bar_swing,
+        },
         touch: touch.unwrap_or_else(rbrender::animation::builtin_card_touch),
         pitch: pitch.unwrap_or(rbrender::animation::CARD_PITCH),
         result_layouts,
@@ -197,19 +360,20 @@ mod tests {
         let loaded = load_animations(std::path::Path::new(&dir)).unwrap();
         assert!(!loaded.touch.is_empty());
         assert!(loaded.pitch[0] > 0.);
+        assert!(loaded.source.role_count() > 0);
         assert!(loaded
-            .assets
+            .source
             .hud_swing
             .as_ref()
             .is_some_and(|s| s.len() == 32));
         // The HARD layout ships its own swing and versus-bar samples.
         let hard = loaded
-            .assets
+            .source
             .hard_hud_swing
             .as_ref()
             .expect("gmbase_01 body swing");
         let bar = loaded
-            .assets
+            .source
             .hard_bar_swing
             .as_ref()
             .expect("gmbase_01 bar swing");
@@ -218,16 +382,37 @@ mod tests {
         for panel in loaded.result_layouts.values() {
             assert!(panel.period >= panel.frames.len());
         }
-        let assets = loaded.assets;
         for (role, frames) in [
             (rbrender::animation::Role::LifeGaugeYou, 241),
             (rbrender::animation::Role::LifeGaugeRival, 241),
             (rbrender::animation::Role::Danger, 60),
             (rbrender::animation::Role::DangerEff, 60),
         ] {
+            let archive = loaded
+                .source
+                .archives()
+                .iter()
+                .find(|archive| archive.clips.iter().any(|clip| clip.role == role))
+                .unwrap_or_else(|| panic!("{role:?} archive"));
+            let assets = decode_archive_assets(archive, &|candidate| candidate == role).unwrap();
             let asset = assets.get(&role).unwrap_or_else(|| panic!("{role:?}"));
             assert_eq!(asset.animation.frame_count(), frames, "{role:?}");
         }
+        let archive = loaded
+            .source
+            .archives()
+            .iter()
+            .find(|archive| {
+                archive
+                    .clips
+                    .iter()
+                    .any(|clip| clip.role == rbrender::animation::Role::Background)
+            })
+            .expect("background archive");
+        let assets = decode_archive_assets(archive, &|role| {
+            role == rbrender::animation::Role::Background
+        })
+        .unwrap();
         let asset = &assets[&rbrender::animation::Role::Background];
         assert_eq!(asset.images.len(), 2);
         assert_eq!(asset.animation.textures.len(), asset.images.len());
@@ -235,6 +420,28 @@ mod tests {
             .images
             .iter()
             .all(|image| image.pixels.iter().any(|byte| *byte != 0)));
+
+        // Same-archive clips reuse one decoded backing image per texture name so the GPU
+        // atlas builder can deduplicate them by pointer.
+        let archive = loaded.source.archive("gmbg_00").expect("gmbg_00 archive");
+        let assets = decode_archive_assets(archive, &|role| {
+            matches!(
+                role,
+                rbrender::animation::Role::Background | rbrender::animation::Role::BackgroundClear
+            )
+        })
+        .unwrap();
+        let mut seen = std::collections::HashMap::new();
+        for asset in assets.values() {
+            for (name, image) in asset.animation.textures.iter().zip(&asset.images) {
+                if let Some(previous) = seen.insert(name.as_str(), image) {
+                    assert!(
+                        std::sync::Arc::ptr_eq(previous, image),
+                        "texture {name} decoded twice"
+                    );
+                }
+            }
+        }
     }
 
     /// Encodes a solid-color RGBA PNG with the `png` crate and round-trips the decoder.
@@ -254,6 +461,15 @@ mod tests {
         assert_eq!((skin.width, skin.height), (4, 2));
         assert_eq!(skin.pixels.len(), 4 * 2 * 4);
         assert_eq!(&skin.pixels[..4], &[255, 0, 0, 255]);
+        let source = SkinSource {
+            png: encoded,
+            manifest_json: "{}".to_owned(),
+            width: 4,
+            height: 2,
+        };
+        let decoded = decode_skin(&source).expect("decode source");
+        assert_eq!((decoded.width, decoded.height), (4, 2));
+        assert_eq!(decoded.pixels, skin.pixels);
     }
 
     #[test]

@@ -27,6 +27,10 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   触发系统 NDK MediaCodec 解码器销毁竞态；现在 UI 音效、判定音与试听共用进程级单一
   `SoundPool`，样本由后台线程逐个串行加载，按文件路径、大小与修改时间缓存且加载后不再卸载；
   同时移除把 sampleID 误当 streamID 的 `SoundPool.stop()` 调用，避免偶发误停其他打击音
+- 开始游玩后崩溃路径的防御加固：动态帧槽与动画帧区间改为安全查表，谱面校验拒绝前向或
+  循环的反射/链式引用，零长度路线腿补齐退出点，皮肤零尺寸或越界 sprite 在入口拒绝，
+  Surface 与结果层尺寸按设备纹理上限收敛；release 构建的 panic hook 在 abort 前把线程、
+  位置、载荷与回溯写入 logcat，便于真机定位剩余崩溃
 - 游玩期间 GPU 纹理占用约 203 MiB 降至约 77 MiB：同 archive 角色共享图集（实测约 66 MiB），
   图集角色不再重复上传逐图纹理，重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，
   降低真机显存峰值
@@ -48,6 +52,9 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 - 模拟核心移除每 tick 的路由/运动 `HashMap` 分配与克隆；密集 2000 音符压力谱的原生
   `Game` tick p50 0.026 ms、p99 0.058 ms、最大 0.064 ms，0/570 超过 1920 Hz 单步预算
 - 渲染场景合并链式与收藏标记扫描，只对实际带收藏数据的音符生成标记
+- Android 皮肤与动画改为压缩源常驻、按归档懒解码：上传 GPU 后立即释放解码像素，动画按归档
+  逐批上传；常驻 CPU 像素从约 135 MiB 降到约 20 MiB 量级，Waydroid 进游玩后 PSS 从约
+  311 MiB 降到约 237 MiB，72 个动画场景上传约 0.31–0.35 s
 - Android 游玩 Surface 请求面板支持的最高刷新率并只排队一帧；模拟仍由固定 60 Hz 逻辑步进
   驱动，不随渲染帧率改变判定
 - Android 皮肤与动画安装后对全部混合管线和纹理绑定做一次离屏预热，把首次重度绘制时的

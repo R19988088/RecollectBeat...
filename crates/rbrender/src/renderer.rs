@@ -396,6 +396,9 @@ impl Renderer {
     ) -> Result<Renderer, RenderInitError> {
         let width = width.max(1);
         let height = height.max(1);
+        let limit = device.limits().max_texture_dimension_2d;
+        let width = width.min(limit);
+        let height = height.min(limit);
         let info = adapter.get_info();
         let backend = format!("{:?} / {}", info.backend, info.name);
         let diagnostics = DiagnosticsHandle::new(&device);
@@ -814,13 +817,36 @@ impl Renderer {
                 manifest.atlas.width, manifest.atlas.height, width, height
             ));
         }
-        let expected = width as usize * height as usize * 4;
+        if width == 0 || height == 0 {
+            return Err("skin atlas has zero extent".into());
+        }
+        let limit = self.device.limits().max_texture_dimension_2d;
+        if width > limit || height > limit {
+            return Err(format!(
+                "skin atlas {width}x{height} exceeds device texture limit {limit}"
+            ));
+        }
+        let expected = usize::try_from(u64::from(width) * u64::from(height) * 4)
+            .map_err(|_| "skin atlas extent overflow".to_owned())?;
         if pixels.len() < expected {
             return Err(format!(
                 "skin pixels too short: {} < {}",
                 pixels.len(),
                 expected
             ));
+        }
+        for (name, sprite) in &manifest.sprites {
+            let right = sprite.x.checked_add(sprite.w);
+            let bottom = sprite.y.checked_add(sprite.h);
+            if sprite.w == 0
+                || sprite.h == 0
+                || right.is_none_or(|right| right > width)
+                || bottom.is_none_or(|bottom| bottom > height)
+            {
+                return Err(format!(
+                    "skin sprite {name:?} lies outside the {width}x{height} atlas"
+                ));
+            }
         }
 
         let format = if self.surface_srgb {
@@ -932,6 +958,42 @@ impl Renderer {
         Ok(())
     }
 
+    /// Drop every installed animation layer before a batched rebuild.
+    pub fn clear_animation_layers(&mut self) {
+        self.animations.clear();
+    }
+
+    /// Upload one archive's roles and merge them into the installed layers. Callers decode
+    /// one archive at a time so only its decoded pixels are resident during the upload, then
+    /// call [`Self::finish_animation_layers`] once the whole set is installed.
+    pub fn append_animation_layers(
+        &mut self,
+        assets: &crate::animation::AnimationAssets,
+        include: impl Fn(crate::animation::Role) -> bool,
+    ) -> Result<(), String> {
+        let layers = animation::upload_layers(self, assets, include)?;
+        if let Some(swing) = &assets.hud_swing {
+            self.hud_swing = swing.clone();
+        }
+        if let Some(swing) = &assets.hard_hud_swing {
+            self.hard_hud_swing = swing.clone();
+        }
+        if let Some(swing) = &assets.hard_bar_swing {
+            self.hard_bar_swing = swing.clone();
+        }
+        if !layers.is_empty() && self.animation_pipelines.is_none() {
+            self.animation_pipelines = Some(animation::pipelines(self));
+        }
+        self.animations.extend(layers);
+        Ok(())
+    }
+
+    /// Warm the animation paths after a batched rebuild. Doing this once at the end avoids
+    /// re-prewarming every installed layer after each archive.
+    pub fn finish_animation_layers(&mut self) {
+        self.prewarm();
+    }
+
     /// Execute one tiny offscreen pass covering every blend pipeline and texture binding.
     ///
     /// ANGLE compiles/initializes shader and texture state lazily on first use. Left until the
@@ -1036,6 +1098,9 @@ impl Renderer {
         if width == 0 || height == 0 {
             return;
         }
+        let limit = self.device.limits().max_texture_dimension_2d;
+        let width = width.min(limit);
+        let height = height.min(limit);
         if width == self.config.width && height == self.config.height {
             return;
         }

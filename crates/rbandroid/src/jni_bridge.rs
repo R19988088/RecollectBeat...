@@ -170,6 +170,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInit<'local>(
             .with_tag("RecollectBeat")
             .with_max_level(log::LevelFilter::Info),
     );
+    install_panic_hook();
     // cpal's AAudio host reads the Android context through ndk-context; it must be set before
     // any audio device is enumerated.
     let outcome = env
@@ -194,6 +195,43 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInit<'local>(
         Outcome::Panic(_) => std::process::abort(),
     }
     shell::init();
+}
+
+/// Release builds abort on panic, so the default stderr report never reaches logcat.
+/// Record the panic location and payload before the process dies; a real-device crash then
+/// has a concrete Rust site instead of an unexplained SIGABRT.
+fn install_panic_hook() {
+    use std::sync::Once;
+
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        std::panic::set_hook(Box::new(|info| {
+            let thread = std::thread::current();
+            let thread_name = thread.name().unwrap_or("<unnamed>");
+            let location = info.location().map_or_else(
+                || "<unknown>".to_owned(),
+                |location| {
+                    format!(
+                        "{}:{}:{}",
+                        location.file(),
+                        location.line(),
+                        location.column()
+                    )
+                },
+            );
+            let payload = if let Some(message) = info.payload().downcast_ref::<&str>() {
+                (*message).to_owned()
+            } else if let Some(message) = info.payload().downcast_ref::<String>() {
+                message.clone()
+            } else {
+                "<non-string panic payload>".to_owned()
+            };
+            log::error!(
+                "rust panic on thread '{thread_name}' at {location}: {payload}\n{}",
+                std::backtrace::Backtrace::force_capture()
+            );
+        }));
+    });
 }
 
 #[unsafe(no_mangle)]
@@ -742,12 +780,25 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetSkin<'local>(
     let manifest = java_string(&mut env, &manifest_json);
     let reply = match skin::decode_png_rgba(&png, manifest) {
         Ok(decoded) => {
+            let skin::DecodedSkin {
+                pixels,
+                width,
+                height,
+                manifest_json,
+            } = decoded;
+            drop(pixels);
             let summary = serde_json::json!({
                 "ok": true,
-                "width": decoded.width,
-                "height": decoded.height,
+                "width": width,
+                "height": height,
             });
-            if shell::send(Command::SetSkin(Box::new(decoded))) {
+            let source = skin::SkinSource {
+                png,
+                manifest_json,
+                width,
+                height,
+            };
+            if shell::send(Command::SetSkin(Box::new(source))) {
                 summary
             } else {
                 serde_json::json!({"ok": false, "error": "render thread unavailable"})
@@ -766,14 +817,21 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeLoadAnimations<'l
 ) -> JString<'local> {
     let path = PathBuf::from(java_string(&mut env, &directory));
     let result = skin::load_animations(&path).and_then(|loaded| {
-        let count = loaded.assets.len();
-        let cards = rbrender::animation::Role::MENU_MOVIES.map(|role| loaded.assets.contains_key(&role));
-        let result_difficulty_light = loaded.assets.contains_key(&rbrender::animation::Role::ResultDifficultyLight);
-        if !shell::send(Command::Animations(Arc::new(loaded.assets))) {
+        let skin::LoadedAnimations {
+            source,
+            touch,
+            pitch,
+            result_layouts,
+        } = loaded;
+        let count = source.role_count();
+        let cards = rbrender::animation::Role::MENU_MOVIES.map(|role| source.contains(role));
+        let result_difficulty_light =
+            source.contains(rbrender::animation::Role::ResultDifficultyLight);
+        if !shell::send(Command::Animations(Arc::new(source))) {
             return Err("render thread unavailable".into());
         }
         Ok(serde_json::json!({"ok":true, "animation_scenes":count, "result_difficulty_light":result_difficulty_light, "card_select":cards[0], "card_movies":cards, "card_light":rbrender::animation::builtin_card_light().as_slice(),
-            "card_touch":loaded.touch, "card_pitch":loaded.pitch, "result_layouts":loaded.result_layouts}))
+            "card_touch":touch, "card_pitch":pitch, "result_layouts":result_layouts}))
     });
     let reply = match result {
         Ok(success) => success,

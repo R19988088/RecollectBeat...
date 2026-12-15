@@ -20,7 +20,12 @@ class RbApp : Application() {
         RbPlayer.nativeInit(this)
         Log.i(TAG, "native ${RbPlayer.nativeVersion()}")
         kotlin.concurrent.thread(name = "RecollectBeat-skin") {
-            Log.i(TAG, "skin: ${installSkin(this)}")
+            val result = runCatching { installSkin(this) }
+                .getOrElse { error ->
+                    Log.e(TAG, "skin install failed", error)
+                    "failed: ${error.message ?: error.javaClass.simpleName}"
+                }
+            Log.i(TAG, "skin: $result")
         }
     }
 
@@ -41,29 +46,48 @@ fun installSkin(context: android.content.Context): String {
     val atlas = installAtlas(context)
     val animation = RbPlayer.nativeLoadAnimations(directory.absolutePath)
     val report = org.json.JSONObject(animation)
+    var reportError: String? = null
     if (report.optBoolean("ok")) {
-        MenuMovies.resultDifficultyLight = report.getBoolean("result_difficulty_light")
-        val cards = report.getJSONArray("card_movies")
-        MenuMovies.cardMovies = List(cards.length()) { cards.getBoolean(it) }
-        val light = report.getJSONArray("card_light")
-        MenuMovies.cardLight = List(light.length()) { i ->
-            val pose = light.getJSONArray(i)
-            CardLight(pose.getDouble(0).toFloat(), pose.getDouble(1).toFloat(), pose.getDouble(2).toFloat())
+        try {
+            val resultDifficultyLight = report.getBoolean("result_difficulty_light")
+            val cards = report.getJSONArray("card_movies")
+            val cardMovies = List(cards.length()) { cards.getBoolean(it) }
+            val light = report.getJSONArray("card_light")
+            val cardLight = List(light.length()) { i ->
+                val pose = light.getJSONArray(i)
+                CardLight(pose.getDouble(0).toFloat(), pose.getDouble(1).toFloat(), pose.getDouble(2).toFloat())
+            }
+            val pitch = report.getJSONArray("card_pitch")
+            val cardPitch = pitch.getDouble(0).toFloat() to pitch.getDouble(1).toFloat()
+            val frames = report.getJSONArray("card_touch")
+            val cardTouch = List(frames.length()) { i ->
+                val pose = frames.getJSONArray(i)
+                CardPose(pose.getDouble(0).toFloat(), pose.getDouble(1).toFloat(), pose.getDouble(2).toFloat())
+            }
+            val layouts = report.getJSONObject("result_layouts")
+            val resultLayouts = layouts.keys().asSequence().associateWith { ScorePanelTrack(layouts.getJSONObject(it)) }
+            report.remove("card_light")
+            report.remove("result_layouts")
+            report.remove("card_touch")
+            val publish = {
+                MenuMovies.resultDifficultyLight = resultDifficultyLight
+                MenuMovies.cardMovies = cardMovies
+                MenuMovies.cardLight = cardLight
+                MenuMovies.cardPitch = cardPitch
+                MenuMovies.cardTouch = cardTouch
+                MenuMovies.resultLayouts = resultLayouts
+            }
+            if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+                publish()
+            } else {
+                android.os.Handler(android.os.Looper.getMainLooper()).post(publish)
+            }
+        } catch (error: org.json.JSONException) {
+            Log.w("RecollectBeat", "animation report parse failed: ${error.message}")
+            reportError = "animation report parse failed: ${error.message}"
         }
-        report.remove("card_light")
-        val pitch = report.getJSONArray("card_pitch")
-        MenuMovies.cardPitch = pitch.getDouble(0).toFloat() to pitch.getDouble(1).toFloat()
-        val frames = report.getJSONArray("card_touch")
-        MenuMovies.cardTouch = List(frames.length()) { i ->
-            val pose = frames.getJSONArray(i)
-            CardPose(pose.getDouble(0).toFloat(), pose.getDouble(1).toFloat(), pose.getDouble(2).toFloat())
-        }
-        val layouts = report.getJSONObject("result_layouts")
-        MenuMovies.resultLayouts = layouts.keys().asSequence().associateWith { ScorePanelTrack(layouts.getJSONObject(it)) }
-        report.remove("result_layouts")
-        report.remove("card_touch")
     }
-    return listOf(atlas, report.toString()).filter { it.isNotEmpty() }.joinToString(", ")
+    return listOfNotNull(atlas.ifEmpty { null }, report.toString(), reportError).joinToString(", ")
 }
 
 private fun installAtlas(context: android.content.Context): String {

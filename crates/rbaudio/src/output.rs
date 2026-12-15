@@ -114,6 +114,8 @@ impl Output {
         let anchor = Arc::new(AnchorStore::new());
         let callback_anchor = Arc::clone(&anchor);
         let callback_mixer = Arc::clone(&mixer);
+        let error_count = Arc::new(AtomicU64::new(0));
+        let error_count_for_callback = Arc::clone(&error_count);
 
         let stream = device
             .build_output_stream(
@@ -153,7 +155,12 @@ impl Output {
                         .latency_frames
                         .store(latency_frames, Ordering::Relaxed);
                 },
-                move |error| eprintln!("rbaudio output stream error: {error}"),
+                move |error| {
+                    let count = error_count_for_callback.fetch_add(1, Ordering::Relaxed) + 1;
+                    if count <= 8 || count.is_multiple_of(1024) {
+                        log::error!("rbaudio output stream error ({count}): {error}");
+                    }
+                },
                 None,
             )
             .map_err(|error| AudioError::Device(format!("build output stream: {error}")))?;

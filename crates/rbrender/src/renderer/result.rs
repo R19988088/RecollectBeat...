@@ -27,9 +27,10 @@ impl MovieSurface {
             return Err("overlay does not support the field surface format".into());
         }
         let alpha_mode = movie_alpha(&caps)?;
+        let limit = renderer.device.limits().max_texture_dimension_2d;
         let config = wgpu::SurfaceConfiguration {
-            width: width.max(1),
-            height: height.max(1),
+            width: width.max(1).min(limit),
+            height: height.max(1).min(limit),
             alpha_mode,
             ..renderer.config.clone()
         };
@@ -56,7 +57,8 @@ impl MovieSurface {
         height: u32,
         difficulty: rbviewer_core::Difficulty,
     ) -> Result<bool, String> {
-        let (w, h) = (width.max(1), height.max(1));
+        let limit = renderer.device.limits().max_texture_dimension_2d;
+        let (w, h) = (width.max(1).min(limit), height.max(1).min(limit));
         if (w, h) != (self.config.width, self.config.height) {
             self.config.width = w;
             self.config.height = h;

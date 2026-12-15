@@ -840,7 +840,7 @@ impl AnimationLayer {
     ) {
         if let Some(atlas) = &self.atlas {
             if let Some(range) = atlas.frame_ranges.get(&sampled) {
-                let draws = &atlas.draws[range.clone()];
+                let draws = atlas.draws.get(range.clone()).unwrap_or(&[]);
                 if !draws.is_empty() {
                     pass.set_vertex_buffer(0, atlas.vertices.slice(..));
                     pass.set_bind_group(0, atlas.bind_group.as_ref(), &[]);
@@ -861,14 +861,22 @@ impl AnimationLayer {
         let mut blend = Blend::Normal;
         let mut active = None;
         let mut pending = 0..0;
-        for draw in &self.draws[sampled.0..sampled.1] {
+        let Some(draws) = self.draws.get(sampled.0..sampled.1) else {
+            return;
+        };
+        for draw in draws {
             let texture = if let Some(slot) = draw.frame_slot {
                 let Some(i) = slot.variant(colors, difficulty) else {
                     continue;
                 };
-                self.frame_textures[&slot][i]
+                let Some(&texture) = self.frame_textures.get(&slot).and_then(|set| set.get(i))
+                else {
+                    continue;
+                };
+                texture
             } else {
-                draw.texture.unwrap_or(self.textures.len() - 1)
+                draw.texture
+                    .unwrap_or_else(|| self.textures.len().saturating_sub(1))
             };
             let Some(group) = self.textures.get(texture) else {
                 continue;

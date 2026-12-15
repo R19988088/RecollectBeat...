@@ -745,6 +745,7 @@ impl AnimationFrames {
     }
 }
 
+#[derive(Clone)]
 pub struct Animation {
     pub textures: Vec<String>,
     pub(crate) frame_textures: BTreeMap<FrameSlot, Vec<usize>>,

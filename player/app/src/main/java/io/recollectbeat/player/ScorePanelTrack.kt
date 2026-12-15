@@ -33,11 +33,16 @@ internal class ScorePanelTrack(json: JSONObject) {
     val names = frames.flatMap { it.slots.keys }.toSet()
     val animated get() = frames.size > 1
 
-    fun frameAt(elapsed: Long): ScorePanelFrame {
-        val tick = if (elapsed < period) elapsed.toInt()
-            else repeatFrom + ((elapsed - repeatFrom) % (period - repeatFrom)).toInt()
-        val index = frames.binarySearchBy(tick) { it.tick }
-        return frames[if (index >= 0) index else -index - 2]
+    fun frameAt(elapsed: Long): ScorePanelFrame? {
+        if (frames.isEmpty()) return null
+        val tick = if (period > repeatFrom && elapsed >= period) {
+            repeatFrom + ((elapsed - repeatFrom) % (period - repeatFrom)).toInt()
+        } else {
+            elapsed.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        }
+        val found = frames.binarySearchBy(tick) { it.tick }
+        val index = (if (found >= 0) found else -found - 2).coerceIn(0, frames.lastIndex)
+        return frames[index]
     }
 }
 

@@ -26,8 +26,8 @@ use rbviewer_core::Scene;
 
 use crate::audio;
 use crate::input::RawTouch;
-use crate::session::{self, Session};
-use crate::skin::DecodedSkin;
+use crate::session::{self, Phase, Session};
+use crate::skin::{AnimationSource, SkinSource};
 use crate::song::LoadedSong;
 
 /// Control message from the Java thread to the render thread.
@@ -77,9 +77,10 @@ pub enum Command {
         enabled: bool,
         color: [f32; 3],
     },
-    /// Decoded note/judgement skin; applies immediately and to every future presenter.
-    SetSkin(Box<crate::skin::DecodedSkin>),
-    Animations(Arc<rbrender::animation::AnimationAssets>),
+    /// Compressed note/judgement skin; decoded only while uploading to a presenter.
+    SetSkin(Box<SkinSource>),
+    /// Animation geometry plus compressed textures; decoded per archive while uploading.
+    Animations(Arc<AnimationSource>),
     /// Build the full debug snapshot on the render thread (it owns the session and the
     /// presenter) and send it back over the attached channel.
     DebugDump(Sender<String>),
@@ -125,10 +126,17 @@ struct Shell {
 
 static SHELL: OnceLock<Shell> = OnceLock::new();
 
-/// Latest decoded skin, applied to the presenter and to any presenter built later
-/// (surface rotation/recreation rebuilds the renderer). Written once at startup in practice.
-static SKIN: Mutex<Option<Arc<DecodedSkin>>> = Mutex::new(None);
-static ANIMATIONS: Mutex<Option<Arc<rbrender::animation::AnimationAssets>>> = Mutex::new(None);
+/// Latest compressed skin, applied to the presenter and to any presenter built later
+/// (surface rotation/recreation rebuilds the renderer). Decoded pixels are dropped after upload.
+static SKIN: Mutex<Option<Arc<SkinSource>>> = Mutex::new(None);
+/// Bumped whenever [`SKIN`] changes. Like animations, a deferred skin is uploaded at the next
+/// safe boundary instead of swapping tens of MiB of GPU textures during playback.
+static SKIN_GENERATION: AtomicU64 = AtomicU64::new(0);
+static ANIMATIONS: Mutex<Option<Arc<AnimationSource>>> = Mutex::new(None);
+/// Bumped whenever [`ANIMATIONS`] changes so a presenter can tell whether it uploaded the
+/// latest archive set. Playback never swaps large GPU atlases mid-song: a deferred set is
+/// installed at the next safe boundary (stop, load, or surface recreation).
+static ANIMATIONS_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Decoded judgement sounds. JNI writes entries; sinks read them when a judgement fires.
 /// One bank per process: sinks hold an `Arc` to it, so installs need no command round-trip.
@@ -230,19 +238,62 @@ fn install_visual_config(presenter: &mut Presenter) {
 }
 
 fn install_skin(presenter: &mut Presenter) {
-    let skin = SKIN.lock().ok().and_then(|guard| guard.clone());
-    if let Some(skin) = skin {
-        match presenter.renderer.set_skin(
-            &skin.manifest_json,
-            &skin.pixels,
-            skin.width,
-            skin.height,
-        ) {
-            Ok(summary) => info!("skin installed: {summary}"),
-            Err(message) => error!("skin rejected: {message}"),
+    let generation = SKIN_GENERATION.load(Ordering::Acquire);
+    let source = SKIN.lock().ok().and_then(|guard| guard.clone());
+    if let Some(source) = source {
+        match crate::skin::decode_skin(&source) {
+            Ok(decoded) => {
+                let result = presenter.renderer.set_skin(
+                    &source.manifest_json,
+                    &decoded.pixels,
+                    decoded.width,
+                    decoded.height,
+                );
+                drop(decoded);
+                match result {
+                    Ok(summary) => {
+                        presenter.skin_generation = generation;
+                        info!("skin installed: {summary}");
+                    }
+                    Err(message) => {
+                        presenter.skin_generation = generation;
+                        error!("skin rejected: {message}");
+                    }
+                }
+            }
+            Err(message) => {
+                presenter.skin_generation = generation;
+                error!("skin decode failed: {message}");
+            }
         }
+    } else {
+        presenter.skin_generation = generation;
     }
 }
+
+/// Decode and upload only the six menu-card roles. A broken archive leaves the card without
+/// animation rather than preventing the card surface from being created.
+fn install_card_animations(
+    renderer: &mut Renderer,
+    source: &AnimationSource,
+) -> Result<(), String> {
+    let Some(archive) = source.archive("music") else {
+        renderer.clear_animation_layers();
+        return Ok(());
+    };
+    let assets =
+        crate::skin::decode_archive_assets(archive, &|role| Role::MENU_MOVIES.contains(&role))?;
+    renderer.set_animation_layers(&assets, |_| true)
+}
+
+/// Large visual assets are safe to upload outside a play session. Changing them while a
+/// session is running would spike CPU/GPU memory and stall frames, so defer to the next
+/// `Stop` or `LoadSong` boundary and apply them through [`Presenter::sync_deferred_assets`].
+fn deferred_phase(session: Option<&Session>) -> Option<Phase> {
+    let phase = session.map(Session::phase)?;
+    matches!(phase, Phase::Playing).then_some(phase)
+}
+
 /// Set from the choreographer callback (same thread, inside the poll); the loop renders on it.
 static FRAME_TIME_NS: AtomicI64 = AtomicI64::new(-1);
 
@@ -335,6 +386,10 @@ struct Presenter {
     height: u32,
     /// A choreographer callback is outstanding; none is posted until it fires.
     posted: bool,
+    /// [`SKIN_GENERATION`] currently uploaded to this presenter.
+    skin_generation: u64,
+    /// [`ANIMATIONS_GENERATION`] currently uploaded to this presenter.
+    animations_generation: u64,
 }
 
 /// The caller must keep an acquired native window alive until the returned surface drops.
@@ -451,6 +506,8 @@ impl Presenter {
             width,
             height,
             posted: false,
+            skin_generation: 0,
+            animations_generation: 0,
         })
     }
 
@@ -523,6 +580,69 @@ impl Presenter {
     fn render(&mut self, scene: Option<&Scene>, show_opponent: bool) {
         self.renderer.render(scene, show_opponent);
     }
+
+    fn install_animation_assets(&mut self, source: &AnimationSource, generation: u64) {
+        let started = std::time::Instant::now();
+        self.renderer.clear_animation_layers();
+        let mut roles = 0usize;
+        for archive in source.archives() {
+            let assets = match crate::skin::decode_archive_assets(archive, &|role| {
+                !Role::MENU_MOVIES.contains(&role)
+            }) {
+                Ok(assets) => assets,
+                Err(message) => {
+                    error!("animation archive {} rejected: {message}", archive.archive);
+                    continue;
+                }
+            };
+            if assets.is_empty() {
+                continue;
+            }
+            roles += assets.len();
+            if let Err(message) = self.renderer.append_animation_layers(&assets, |_| true) {
+                error!(
+                    "animation archive {} upload failed: {message}",
+                    archive.archive
+                );
+            }
+        }
+        self.renderer.finish_animation_layers();
+        self.animations_generation = generation;
+        info!(
+            "animation layers synced: {roles} roles in {:.1} ms",
+            started.elapsed().as_secs_f64() * 1000.0
+        );
+    }
+
+    /// Install assets deferred during play once the session reaches a safe boundary.
+    fn sync_animation_assets(&mut self) {
+        let generation = ANIMATIONS_GENERATION.load(Ordering::Acquire);
+        if self.animations_generation == generation {
+            return;
+        }
+        let source = ANIMATIONS.lock().ok().and_then(|guard| guard.clone());
+        if let Some(source) = source {
+            self.install_animation_assets(&source, generation);
+        } else {
+            self.animations_generation = generation;
+        }
+    }
+
+    /// Apply any skin or animation sets deferred while a session was active.
+    fn sync_deferred_assets(&mut self) {
+        let generation = SKIN_GENERATION.load(Ordering::Acquire);
+        if self.skin_generation != generation {
+            let started = std::time::Instant::now();
+            install_skin(self);
+            if self.skin_generation == generation {
+                info!(
+                    "skin atlas synced in {:.1} ms",
+                    started.elapsed().as_secs_f64() * 1000.0
+                );
+            }
+        }
+        self.sync_animation_assets();
+    }
 }
 
 fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
@@ -579,16 +699,17 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     drop(presenter.take());
                     presenter = match Presenter::new(window) {
                         Ok(mut current) => {
-                            install_skin(&mut current);
-                            if let Some(asset) =
-                                ANIMATIONS.lock().ok().and_then(|guard| guard.clone())
-                            {
-                                if let Err(message) =
-                                    current.renderer.set_animation_layers(&asset, |role| {
-                                        !Role::MENU_MOVIES.contains(&role)
-                                    })
+                            if let Some(phase) = deferred_phase(session.as_ref()) {
+                                info!(
+                                    "field assets deferred during surface recreation while session is {phase:?}"
+                                );
+                            } else {
+                                install_skin(&mut current);
+                                if let Some(source) =
+                                    ANIMATIONS.lock().ok().and_then(|guard| guard.clone())
                                 {
-                                    error!("animation rejected: {message}");
+                                    let generation = ANIMATIONS_GENERATION.load(Ordering::Acquire);
+                                    current.install_animation_assets(&source, generation);
                                 }
                             }
                             install_visual_config(&mut current);
@@ -619,13 +740,13 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 }) => {
                     if let Some(window) = window {
                         drop(card.take());
-                        let assets = ANIMATIONS.lock().ok().and_then(|guard| guard.clone());
+                        let source = ANIMATIONS.lock().ok().and_then(|guard| guard.clone());
                         match Presenter::new(window).and_then(|mut p| {
                             p.renderer.enable_transparent_surface()?;
-                            if let Some(assets) = assets {
-                                p.renderer.set_animation_layers(&assets, |role| {
-                                    Role::MENU_MOVIES.contains(&role)
-                                })?;
+                            if let Some(source) = source {
+                                if let Err(e) = install_card_animations(&mut p.renderer, &source) {
+                                    error!("selection animation rejected: {e}");
+                                }
                             }
                             Ok(p)
                         }) {
@@ -703,17 +824,17 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                         active.stop();
                         drop(active);
                     }
+                    if let Some(current) = presenter.as_mut() {
+                        current.sync_deferred_assets();
+                    }
                     // From here on the snapshots describe this load, whether a session comes
                     // out of it or not: the previous session is already back in Ready.
                     session_serial = serial;
                     let ready_frames = ANIMATIONS
                         .lock()
                         .ok()
-                        .and_then(|assets| {
-                            assets
-                                .as_ref()?
-                                .get(&rbrender::animation::Role::Ready)
-                                .map(|ready| ready.animation.frame_count() as i32)
+                        .and_then(|source| {
+                            source.as_ref()?.ready_frames().map(|count| count as i32)
                         })
                         .unwrap_or(rbviewer_core::playback::BUILTIN_READY_FRAMES);
                     let audio_file = loaded
@@ -775,6 +896,9 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 Ok(Command::Stop) => {
                     if let Some(active) = session.as_mut() {
                         active.stop();
+                    }
+                    if let Some(current) = presenter.as_mut() {
+                        current.sync_deferred_assets();
                     }
                 }
                 Ok(Command::Touch(raw)) => {
@@ -881,44 +1005,48 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                     }
                 }
                 Ok(Command::Animations(asset)) => {
+                    let generation = ANIMATIONS_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+                    if let Ok(mut guard) = ANIMATIONS.lock() {
+                        *guard = Some(Arc::clone(&asset));
+                    }
                     if let Some(current) = presenter.as_mut() {
-                        if let Err(message) = current
-                            .renderer
-                            .set_animation_layers(&asset, |role| !Role::MENU_MOVIES.contains(&role))
-                        {
-                            error!("animation rejected: {message}");
-                            continue;
+                        if let Some(phase) = deferred_phase(session.as_ref()) {
+                            info!("animation layers deferred while session is {phase:?}");
+                        } else {
+                            current.install_animation_assets(&asset, generation);
                         }
                     }
                     if let Some((_, p)) = card.as_mut() {
-                        if let Err(e) = p
-                            .renderer
-                            .set_animation_layers(&asset, |role| Role::MENU_MOVIES.contains(&role))
-                        {
+                        if let Err(e) = install_card_animations(&mut p.renderer, &asset) {
                             error!("selection animation rejected: {e}");
                         }
                         for plate in plates.values_mut() {
                             plate.reset();
                         }
                     }
-                    if let Ok(mut guard) = ANIMATIONS.lock() {
-                        *guard = Some(asset);
-                    }
                 }
-                Ok(Command::SetSkin(decoded)) => {
+                Ok(Command::SetSkin(source)) => {
+                    SKIN_GENERATION.fetch_add(1, Ordering::AcqRel);
                     info!(
-                        "skin received: {}x{}, {} px",
-                        decoded.width,
-                        decoded.height,
-                        decoded.pixels.len()
+                        "skin source received: {}x{}, {} compressed bytes",
+                        source.width,
+                        source.height,
+                        source.png.len()
                     );
                     if let Ok(mut guard) = SKIN.lock() {
-                        *guard = Some(Arc::new(*decoded));
+                        *guard = Some(Arc::new(*source));
                     }
                     if let Some(current) = presenter.as_mut() {
-                        install_skin(current);
-                        // No continuous scene needed: the skin shows at the next frame.
-                        current.render(None, session.as_ref().is_some_and(Session::shows_opponent));
+                        if let Some(phase) = deferred_phase(session.as_ref()) {
+                            info!("skin atlas deferred while session is {phase:?}");
+                        } else {
+                            install_skin(current);
+                            // No continuous scene needed: the skin shows at the next frame.
+                            current.render(
+                                None,
+                                session.as_ref().is_some_and(Session::shows_opponent),
+                            );
+                        }
                     }
                 }
                 Ok(Command::DebugDump(reply)) => {
