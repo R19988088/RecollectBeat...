@@ -121,6 +121,28 @@ impl Chart {
                     p.push(at(field, format!("{value} is neither -1 nor a note index")));
                 }
             }
+            // The loader resolves entries and route templates in array order: a reflection
+            // source and a chain predecessor must already have their final slot, and a chain
+            // successor must still be ahead of the current note. Forward or cyclic links leave
+            // final_slot at -1 and panic inside the slot geometry.
+            if n.source_index().is_some_and(|source| source >= i) {
+                p.push(at(
+                    "source",
+                    format!("{} must refer to an earlier note", n.source),
+                ));
+            }
+            if n.chain_last_index().is_some_and(|last| last >= i) {
+                p.push(at(
+                    "chainlastid",
+                    format!("{} must refer to an earlier note", n.chainlastid),
+                ));
+            }
+            if n.chain_next_index().is_some_and(|next| next <= i) {
+                p.push(at(
+                    "chainnextid",
+                    format!("{} must refer to a later note", n.chainnextid),
+                ));
+            }
             if n.is_source() {
                 generated += 1;
             }
@@ -201,5 +223,84 @@ impl Chart {
         }
 
         p
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Chart, Note};
+
+    fn note(id: u16, magic: u8) -> Note {
+        Note {
+            starttime: 0,
+            flytime: 1000,
+            id,
+            source: -1,
+            numreflectnotes: 0,
+            reflectnotes: Vec::new(),
+            numalsoreflectednotes: 0,
+            side: 0,
+            istop: 0,
+            kind: 0,
+            lolength: 0,
+            position: 0,
+            isset: 0,
+            magicnumber: magic,
+            param36: 0,
+            chainlastid: -1,
+            chainnextid: -1,
+            chainid: 0,
+            chaindeltatime: 0,
+        }
+    }
+
+    fn chart(notes: Vec<Note>) -> Chart {
+        Chart {
+            header: 0,
+            format_type: crate::FORMAT_VERSION_CURRENT,
+            startbpm: 120.0,
+            length: 60_000,
+            numnotes: notes.len() as u32,
+            numbpmchanges: 0,
+            numgeneratednotes: notes.iter().filter(|note| note.is_source()).count() as u32,
+            numsopoints: 0,
+            notes,
+            bpmchanges: Vec::new(),
+            sopoints: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn rejects_forward_reflection_and_chain_links() {
+        let mut source = note(0, 0x10);
+        source.source = 1;
+        let mut chain = note(1, 0x08);
+        chain.chainlastid = 1;
+        chain.chainnextid = 0;
+        let problems = chart(vec![source, chain]).validate();
+        let text = problems.to_string();
+        assert!(
+            text.contains("source 1 must refer to an earlier note"),
+            "{text}"
+        );
+        assert!(
+            text.contains("chainlastid 1 must refer to an earlier note"),
+            "{text}"
+        );
+        assert!(
+            text.contains("chainnextid 0 must refer to a later note"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn accepts_backward_source_and_forward_chain_links() {
+        let mut root = note(0, 0x10 | 0x08);
+        root.chainnextid = 1;
+        let mut member = note(1, 0x08);
+        member.chainlastid = 0;
+        let mut reflected = note(2, 0);
+        reflected.source = 0;
+        assert!(chart(vec![root, member, reflected]).validate().is_empty());
     }
 }

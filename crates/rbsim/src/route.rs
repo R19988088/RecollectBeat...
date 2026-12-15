@@ -179,6 +179,10 @@ pub(crate) fn build_route_commands(
                 (f64::from(target.1) + dir.1 * len) as i32,
             ));
         }
+    } else {
+        // A zero-length leg still emits command 6; every command must name a point or the
+        // segment builder panics when the first object spawns.
+        pts[6] = Some(target);
     }
     cmds.push(6);
     (pts, cmds)
@@ -350,6 +354,24 @@ mod tests {
         let traj = trajectory((192, 276), &segs, 112);
         assert!((traj[112].0 - 192.0).abs() < 0.01);
         assert!((traj[112].1 - 1098.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn zero_length_leg_still_names_the_exit_point() {
+        let (pts, cmds) = build_route(
+            (192, 1098),
+            14,
+            None,
+            1,
+            Kind::Tap,
+            false,
+            -1,
+            &Geo::arcade(),
+        );
+        assert_eq!(pts[4], Some((192, 1098)));
+        assert_eq!(pts[6], Some((192, 1098)));
+        let segs = segments(&pts, &cmds, 112);
+        assert_eq!(segs.len(), cmds.len() - 1);
     }
 
     #[test]

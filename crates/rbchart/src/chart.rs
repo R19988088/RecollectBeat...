@@ -99,6 +99,11 @@ impl Note {
     pub fn chain_next_index(&self) -> Option<usize> {
         (self.is_chained() && self.chainnextid >= 0).then_some(self.chainnextid as usize)
     }
+
+    /// Preceding note index for a chained member, or `None` for chain roots and ordinary notes.
+    pub fn chain_last_index(&self) -> Option<usize> {
+        (self.is_chained() && self.chainlastid >= 0).then_some(self.chainlastid as usize)
+    }
 }
 
 fn minus_one() -> i32 {
