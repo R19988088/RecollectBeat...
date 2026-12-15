@@ -8,8 +8,10 @@ use rbviewer_core::{Scene, SceneJudgeOutline};
 use rustc_hash::FxHashMap;
 
 use super::note_animation::NoteClips;
-use super::notes::{note_position, push_chain_links, push_douji_rings, push_note};
-use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
+use super::notes::{push_chain_links, push_douji_rings, push_note};
+use super::primitives::{
+    push_rect, push_rotated_rect, push_rotated_rect_trig, push_sprite_rotated,
+};
 use super::skin::HotRole;
 use super::{Instance, Skin, VisualStyle};
 
@@ -71,11 +73,24 @@ impl SceneInstanceBuilder {
             push_lane_guides(out, scene, surface_srgb, skin, clips);
         }
         self.collection_note_indices.clear();
+        self.beam_group_indices.clear();
+        let group_beams = style.beam_color.is_some();
         let mut has_chain = false;
         for (index, note) in scene.notes.iter().enumerate() {
-            has_chain |= note.chain_next_index().is_some();
+            has_chain |= note.chain_next >= 0;
             if note.collection_head.is_some() || !note.collection_points.is_empty() {
                 self.collection_note_indices.push(index);
+            }
+            if group_beams {
+                // In dual play both halves are local. Group by screen half, TOP and
+                // remaining steps; adding the common scene frame does not change equality.
+                let key = (note.route_side, note.top, note.c0);
+                let next = self.beam_group_indices.len();
+                let group = *self.beam_group_indices.entry(key).or_insert(next);
+                if group == self.beam_groups.len() {
+                    self.beam_groups.push(Vec::new());
+                }
+                self.beam_groups[group].push((note.x, note.y));
             }
         }
         if has_chain {
@@ -85,18 +100,6 @@ impl SceneInstanceBuilder {
         clips.reflec_flights(out, scene, skin, surface_srgb);
 
         if let Some(beam_rgb) = style.beam_color {
-            self.beam_group_indices.clear();
-            for note in &scene.notes {
-                // In dual play both halves are local. Group by screen half, TOP and
-                // remaining steps; adding the common scene frame does not change equality.
-                let key = (note.route_side, note.top, note.c0);
-                let next = self.beam_group_indices.len();
-                let index = *self.beam_group_indices.entry(key).or_insert(next);
-                if index == self.beam_groups.len() {
-                    self.beam_groups.push(Vec::new());
-                }
-                self.beam_groups[index].push(note_position(note));
-            }
             for group in &mut self.beam_groups[..self.beam_group_indices.len()] {
                 group.sort_by(|a, b| a.0.total_cmp(&b.0));
                 for &[(x0, y0), (x1, y1)] in group.array_windows() {
@@ -115,14 +118,16 @@ impl SceneInstanceBuilder {
         }
         for note in &scene.notes {
             push_note(out, note, surface_srgb, skin, style.object_scale, clips);
-            push_douji_rings(
-                out,
-                note,
-                skin,
-                surface_srgb,
-                style.object_scale,
-                style.multi_fx,
-            );
+            if note.simultaneous_ring || !note.switch_rings.is_empty() {
+                push_douji_rings(
+                    out,
+                    note,
+                    skin,
+                    surface_srgb,
+                    style.object_scale,
+                    style.multi_fx,
+                );
+            }
         }
         for &index in &self.collection_note_indices {
             let note = &scene.notes[index];
@@ -392,7 +397,8 @@ fn push_beam(
         return;
     }
     let rot = (x1 - x0).atan2(y1 - y0);
-    push_rotated_rect(
+    let (sin, cos) = rot.sin_cos();
+    push_rotated_rect_trig(
         out,
         cx,
         cy,
@@ -401,9 +407,10 @@ fn push_beam(
         3.5,
         [rgb[0], rgb[1], rgb[2], 0.35],
         surface_srgb,
-        rot,
+        sin,
+        cos,
     );
-    push_rotated_rect(
+    push_rotated_rect_trig(
         out,
         cx,
         cy,
@@ -417,7 +424,8 @@ fn push_beam(
             0.85,
         ],
         surface_srgb,
-        rot,
+        sin,
+        cos,
     );
 }
 

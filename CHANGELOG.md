@@ -49,6 +49,9 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 ### 性能
 
+- 游玩场景改为原位复用 `SceneNote` 缓冲并预计算目标列坐标；实例构建合并链/收藏与光束
+  扫描，连接光束只计算一次三角函数。密集压力谱网页完整 tick p95 0.9→0.7 ms、
+  p99 1.6→1.0–1.3 ms，1920 Hz 单步超预算从 133/570 降到 52–81/570，240 Hz 仍 0/570
 - 网页渲染改用紧凑实例上传、合并相邻普通绘制、缓存管线全局量，并在 AutoPlay 下跳过多余的
   判定轮询；网页时间轴改用双静态密度层缓存与按播放头脏区重绘，复用 2D 上下文，主循环
   复用 clock/boundary/timeline 快照，消除每 tick 分配；密集 2000 音符压力谱的完整绘制循环

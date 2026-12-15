@@ -21,6 +21,8 @@ pub(super) struct NoteVisual {
     pub(super) collection_mask: u32,
     /// One-beat length in logic steps at the head arrival.
     pub(super) beat_steps: f32,
+    /// Target pixel x on the judgement line, fixed for the whole flight.
+    pub(super) target_x: i32,
 }
 
 impl NoteVisual {
@@ -38,6 +40,7 @@ impl NoteVisual {
             body_steps,
             collection_mask: 0,
             beat_steps,
+            target_x: note.target_point().0,
         }
     }
 }
@@ -316,26 +319,51 @@ impl MotionHistory {
     }
 }
 
-#[derive(Default)]
-pub(super) struct SceneNoteBuffers {
-    collection_points: Vec<((f32, f32), i32)>,
-    switch_chain: Vec<(f32, f32)>,
-    switch_marks: Vec<Option<(f32, f32)>>,
-    switch_points: Vec<i32>,
-    switch_rings: Vec<crate::scene::SwitchRing>,
-    switch_point_kept: Vec<Option<bool>>,
-}
-
-impl SceneNoteBuffers {
-    pub(super) fn take(note: &mut SceneNote) -> Self {
-        Self {
-            collection_points: std::mem::take(&mut note.collection_points),
-            switch_chain: std::mem::take(&mut note.switch_chain),
-            switch_marks: std::mem::take(&mut note.switch_marks),
-            switch_points: std::mem::take(&mut note.switch_points),
-            switch_rings: std::mem::take(&mut note.switch_rings),
-            switch_point_kept: std::mem::take(&mut note.switch_point_kept),
-        }
+fn empty_scene_note() -> SceneNote {
+    SceneNote {
+        index: 0,
+        kind: 0,
+        head_kind: Kind::Tap,
+        age: 0,
+        collection_head: None,
+        collection_points: Vec::new(),
+        slide_variant: -1,
+        simultaneous_ring: false,
+        diagonal_ring: false,
+        switch_rings: Vec::new(),
+        light_age: None,
+        switch_on_age: None,
+        switch_off_age: 0,
+        isset: 0,
+        top: false,
+        local: false,
+        route_side: 0,
+        red: false,
+        x: 0.0,
+        y: 0.0,
+        target_x: -1,
+        c0: 0,
+        counter: 0,
+        waiting: false,
+        head_done: false,
+        source: -1,
+        chain_next: -1,
+        gold: false,
+        switch_on: false,
+        body_steps: 0,
+        body_px: 0.0,
+        body_visible_px: 0.0,
+        tail_pos: None,
+        tail_angle: 0.0,
+        body_window_steps: 0.0,
+        switch_points: Vec::new(),
+        switch_chain: Vec::new(),
+        switch_marks: Vec::new(),
+        switch_point_kept: Vec::new(),
+        head_kept: None,
+        hold_beat_steps: 0.0,
+        body_failed: false,
+        body_angle: 0.0,
     }
 }
 
@@ -349,10 +377,13 @@ pub(super) struct SceneNoteInput<'a> {
     pub(super) step_fraction: f32,
 }
 
-pub(super) fn scene_note(
-    previous: Option<SceneNoteBuffers>,
-    input: SceneNoteInput<'_>,
-) -> SceneNote {
+pub(super) fn scene_note(input: SceneNoteInput<'_>) -> SceneNote {
+    let mut note = empty_scene_note();
+    scene_note_into(&mut note, input);
+    note
+}
+
+pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>) {
     let SceneNoteInput {
         actor,
         visual,
@@ -362,19 +393,18 @@ pub(super) fn scene_note(
         point_events,
         step_fraction,
     } = input;
-    let mut previous = previous.unwrap_or_default();
-    previous.collection_points.clear();
-    previous.switch_chain.clear();
-    previous.switch_marks.clear();
-    previous.switch_points.clear();
-    previous.switch_rings.clear();
-    previous.switch_point_kept.clear();
-    let mut collection_points = previous.collection_points;
-    let mut switch_chain = previous.switch_chain;
-    let mut switch_marks = previous.switch_marks;
-    let mut switch_points = previous.switch_points;
-    let mut switch_rings = previous.switch_rings;
-    let mut switch_point_kept = previous.switch_point_kept;
+    let mut collection_points = std::mem::take(&mut target.collection_points);
+    collection_points.clear();
+    let mut switch_chain = std::mem::take(&mut target.switch_chain);
+    switch_chain.clear();
+    let mut switch_marks = std::mem::take(&mut target.switch_marks);
+    switch_marks.clear();
+    let mut switch_points = std::mem::take(&mut target.switch_points);
+    switch_points.clear();
+    let mut switch_rings = std::mem::take(&mut target.switch_rings);
+    switch_rings.clear();
+    let mut switch_point_kept = std::mem::take(&mut target.switch_point_kept);
+    switch_point_kept.clear();
     // only allocates bodies for playable records. Preview exposes
     // both complete chart parts.
     let playable_art = visual.local || point_events.is_none();
@@ -586,7 +616,7 @@ pub(super) fn scene_note(
     } else {
         actor.long.switch_light_frame
     };
-    SceneNote {
+    *target = SceneNote {
         collection_head: head_since.map(|at| frame - at),
         collection_points,
         index: actor.note_index as u32,
@@ -616,7 +646,7 @@ pub(super) fn scene_note(
         red: is_red_chart_side(note.side),
         x: hx,
         y: hy,
-        target_x: note.target_point().0,
+        target_x: visual.target_x,
         c0: actor.c0,
         counter: actor.route_counter(),
         waiting: actor.waiting,
@@ -661,7 +691,7 @@ pub(super) fn scene_note(
         } else {
             std::f32::consts::PI
         },
-    }
+    };
 }
 
 pub(super) fn preview_finished(actor: &Actor, note: &rbsim::RuntimeNote) -> bool {

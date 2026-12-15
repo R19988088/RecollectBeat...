@@ -527,18 +527,15 @@ mod tests {
                 let mut actor = Actor::spawn(note, note.start_frames);
                 for frame in note.start_frames + 1..note.arrival() {
                     actor.advance(frame, bpm, false);
-                    let head = scene_render::scene_note(
-                        None,
-                        scene_render::SceneNoteInput {
-                            actor: &actor,
-                            visual: &visual,
-                            note,
-                            motion: &MotionHistory::default(),
-                            frame,
-                            point_events: Some(&[]),
-                            step_fraction: 0.0,
-                        },
-                    );
+                    let head = scene_render::scene_note(scene_render::SceneNoteInput {
+                        actor: &actor,
+                        visual: &visual,
+                        note,
+                        motion: &MotionHistory::default(),
+                        frame,
+                        point_events: Some(&[]),
+                        step_fraction: 0.0,
+                    });
                     let (vx, vy) = actor.velocity();
                     let expected = if note.top {
                         vx.atan2(vy)
@@ -617,18 +614,15 @@ mod tests {
             actor.advance(frame, runtime.bpm_at(note.arrival()), false);
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if let Some((c0, head, tail)) = samples.next_if(|row| row.0 == actor.c0) {
-                let actual = scene_render::scene_note(
-                    None,
-                    scene_render::SceneNoteInput {
-                        actor: &actor,
-                        visual: &visual,
-                        note,
-                        motion: &motion,
-                        frame,
-                        point_events: Some(&[]),
-                        step_fraction: 0.0,
-                    },
-                );
+                let actual = scene_render::scene_note(scene_render::SceneNoteInput {
+                    actor: &actor,
+                    visual: &visual,
+                    note,
+                    motion: &motion,
+                    frame,
+                    point_events: Some(&[]),
+                    step_fraction: 0.0,
+                });
                 assert_eq!(
                     ((actual.x, actual.y), actual.tail_pos),
                     (head, tail),
@@ -674,18 +668,15 @@ mod tests {
             }
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if let Some((_, y, tail_y)) = samples.next_if(|row| row.0 == frame) {
-                let head = scene_render::scene_note(
-                    None,
-                    scene_render::SceneNoteInput {
-                        actor: &actor,
-                        visual: &visual,
-                        note,
-                        motion: &motion,
-                        frame,
-                        point_events: Some(&[]),
-                        step_fraction: 0.0,
-                    },
-                );
+                let head = scene_render::scene_note(scene_render::SceneNoteInput {
+                    actor: &actor,
+                    visual: &visual,
+                    note,
+                    motion: &motion,
+                    frame,
+                    point_events: Some(&[]),
+                    step_fraction: 0.0,
+                });
                 assert_eq!(
                     (head.y, head.tail_pos),
                     (y as f32, Some((192.0, tail_y as f32))),
@@ -715,35 +706,29 @@ mod tests {
             actor.advance(frame, runtime.bpm_at(note.arrival()), false);
             motion.record(frame, std::slice::from_ref(&actor), &runtime);
             if actor.c0 == 0 {
-                let head = scene_render::scene_note(
-                    None,
-                    scene_render::SceneNoteInput {
-                        actor: &actor,
-                        visual: &visual,
-                        note,
-                        motion: &motion,
-                        frame,
-                        point_events: Some(&[]),
-                        step_fraction: 0.0,
-                    },
-                );
+                let head = scene_render::scene_note(scene_render::SceneNoteInput {
+                    actor: &actor,
+                    visual: &visual,
+                    note,
+                    motion: &motion,
+                    frame,
+                    point_events: Some(&[]),
+                    step_fraction: 0.0,
+                });
                 assert_eq!(head.tail_pos, Some((87.0, 735.0)));
             }
         }
         // The non-atomic snap has c0=-56 but shrinking-state age 55 and
         // remaining=45. Compare the pose at that state age.
-        let head = scene_render::scene_note(
-            None,
-            scene_render::SceneNoteInput {
-                actor: &actor,
-                visual: &visual,
-                note,
-                motion: &motion,
-                frame: 920,
-                point_events: Some(&[]),
-                step_fraction: 0.0,
-            },
-        );
+        let head = scene_render::scene_note(scene_render::SceneNoteInput {
+            actor: &actor,
+            visual: &visual,
+            note,
+            motion: &motion,
+            frame: 920,
+            point_events: Some(&[]),
+            step_fraction: 0.0,
+        });
         assert_eq!((head.c0, head.x, head.y), (-55, 192.0, 1098.0));
         assert_eq!(head.body_window_steps, 73.0);
         assert_eq!(head.tail_pos, Some((146.0, 937.0)));

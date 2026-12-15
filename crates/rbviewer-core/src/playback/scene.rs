@@ -53,7 +53,7 @@ impl ImpactPool {
     }
 }
 
-use super::scene_render::{preview_visible, scene_note, SceneNoteBuffers, SceneNoteInput};
+use super::scene_render::{preview_visible, scene_note, scene_note_into, SceneNoteInput};
 use super::Playback;
 
 /// visits file records backwards, keeping the first five slots
@@ -219,14 +219,21 @@ impl Playback {
             } else {
                 None
             };
-            let previous_note = if notes_written < notes.len() {
-                Some(SceneNoteBuffers::take(&mut notes[notes_written]))
+            if notes_written < notes.len() {
+                scene_note_into(
+                    &mut notes[notes_written],
+                    SceneNoteInput {
+                        actor,
+                        visual,
+                        note,
+                        motion: &self.motion,
+                        frame,
+                        point_events,
+                        step_fraction,
+                    },
+                );
             } else {
-                None
-            };
-            let note = scene_note(
-                previous_note,
-                SceneNoteInput {
+                notes.push(scene_note(SceneNoteInput {
                     actor,
                     visual,
                     note,
@@ -234,12 +241,7 @@ impl Playback {
                     frame,
                     point_events,
                     step_fraction,
-                },
-            );
-            if notes_written < notes.len() {
-                notes[notes_written] = note;
-            } else {
-                notes.push(note);
+                }));
             }
             notes_written += 1;
         }

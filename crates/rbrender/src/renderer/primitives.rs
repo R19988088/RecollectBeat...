@@ -100,6 +100,26 @@ pub(super) fn push_rotated_rect(
     if w <= 0.0 || h <= 0.0 {
         return;
     }
+    let (sin, cos) = rotation.sin_cos();
+    push_rotated_rect_trig(out, x, y, w, h, radius, color, surface_srgb, sin, cos);
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_rotated_rect_trig(
+    out: &mut Vec<Instance>,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    radius: f32,
+    color: [f32; 4],
+    surface_srgb: bool,
+    rotation_sin: f32,
+    rotation_cos: f32,
+) {
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
     out.push(Instance {
         center: [x, y],
         half: [w * 0.5, h * 0.5],
@@ -108,8 +128,8 @@ pub(super) fn push_rotated_rect(
         uv_min: [0.0; 2],
         uv_max: [0.0; 2],
         flags: 0,
-        rotation_sin: rotation.sin(),
-        rotation_cos: rotation.cos(),
+        rotation_sin,
+        rotation_cos,
         animation_id: 0,
         animation_tick: 0,
         perspective: [0.0; 2],

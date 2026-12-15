@@ -76,6 +76,7 @@ fn f16_bits(value: f32) -> u16 {
 }
 
 impl From<&Instance> for GpuInstance {
+    #[inline]
     fn from(instance: &Instance) -> Self {
         debug_assert_eq!(instance.flags & !0xffff, 0);
         let pair = |a: f32, b: f32| u32::from(f16_bits(a)) | (u32::from(f16_bits(b)) << 16);
