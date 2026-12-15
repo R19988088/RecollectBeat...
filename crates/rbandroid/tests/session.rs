@@ -341,6 +341,54 @@ fn recorder(
 
 const LOCAL_BANK: [&str; 4] = ["hit_just", "hit_great", "hit_good", "hit_correct"];
 
+fn top_note(id: u8, starttime: i32, flytime: i32, side: u8, position: i16) -> serde_json::Value {
+    let mut note = test_note(id, starttime, flytime, side, position);
+    note["istop"] = 1.into();
+    note
+}
+
+fn long_note(
+    id: u8,
+    starttime: i32,
+    flytime: i32,
+    side: u8,
+    position: i16,
+    lolength: u16,
+) -> serde_json::Value {
+    let mut note = test_note(id, starttime, flytime, side, position);
+    note["type"] = 1.into();
+    note["lolength"] = lolength.into();
+    note
+}
+
+fn manual_session(
+    tag: &str,
+    chart: &str,
+    bank: &[&'static str],
+) -> (PathBuf, SoundLog, ScheduleLog, Session) {
+    let dir = write_song_dir_with_chart(tag, chart);
+    let (sounds, scheduled, sink) = recorder(bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    (dir, sounds, scheduled, session)
+}
+
 #[test]
 fn rival_hits_sound_whether_or_not_the_opponent_half_is_drawn() {
     let dir = write_song_dir_with_chart(
@@ -1344,6 +1392,229 @@ fn manual_mirrored_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
 }
 
 #[test]
+fn manual_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
+    let dir = write_song_dir_with_chart(
+        "manual-late-good-rival-flam",
+        &chart_with_rival_offset(0, 250),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (sounds, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0);
+
+    let index = session.first_local_note().expect("a local object");
+    let (x, y) = session.target_point(index);
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+    let event_ns = arrival_ns + 216_666_667;
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns + 8_000_000,
+    });
+    session.advance(event_ns as u128 + 100_000_000);
+
+    let state = state(&session);
+    let hits = ["just", "great", "good"]
+        .iter()
+        .map(|grade| state[*grade].as_u64().unwrap())
+        .sum::<u64>();
+    assert_eq!(hits, 1, "the late touch judges the local object once");
+    assert_eq!(state["good"], 1, "the touch is a late GOOD");
+
+    let sounds = sounds.lock().unwrap().clone();
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "a rival hit inside the late-GOOD touch window must stay silent: {scheduled:?}"
+    );
+    let hit_sounds: Vec<_> = sounds
+        .iter()
+        .filter(|(key, _)| key.starts_with("hit_"))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        hit_sounds,
+        ["hit_good"],
+        "one late touch requests one local attack: {sounds:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_early_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
+    let dir = write_song_dir_with_chart(
+        "manual-early-good-rival-flam",
+        &chart_with_rival_offset(250, 0),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (sounds, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0);
+
+    let index = session.first_local_note().expect("a local object");
+    let (x, y) = session.target_point(index);
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+    let event_ns = arrival_ns - 233_000_000;
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns + 8_000_000,
+    });
+    session.advance(event_ns as u128 + 100_000_000);
+
+    let state = state(&session);
+    assert_eq!(state["good"], 1, "the early touch is a GOOD");
+    let sounds = sounds.lock().unwrap().clone();
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "a rival hit inside the early-GOOD touch window must stay silent: {scheduled:?}"
+    );
+    let hit_sounds: Vec<_> = sounds
+        .iter()
+        .filter(|(key, _)| key.starts_with("hit_"))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        hit_sounds,
+        ["hit_good"],
+        "one early touch requests one local attack: {sounds:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_play_silences_a_rival_hit_just_inside_the_local_touch_window() {
+    let dir = write_song_dir_with_chart(
+        "manual-rival-inside-flam-guard-window",
+        &chart_with_rival_offset(0, 300),
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "an 18-frame rival is still inside the local touch plus audio-pad window: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_play_keeps_a_rival_between_distinct_local_touch_windows() {
+    let chart = chart_with_test_notes(
+        vec![
+            test_note(0, 0, 2300, 0, 3),
+            test_note(1, 500, 2300, 1, 3),
+            test_note(2, 1000, 2300, 0, 3),
+        ],
+        vec![],
+    );
+    let dir = write_song_dir_with_chart("manual-rival-between-local-windows", &chart);
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (_, scheduled, sink) = recorder(&bank);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        true,
+        false,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        sink,
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.play(0);
+
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().any(|(key, _, _)| key == "rival"),
+        "a rival between two distant local touch windows is independent: {scheduled:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn manual_chord_dedupes_one_shot_voices_within_a_judgement_frame() {
     let dir = write_song_dir_with_chart("manual-chord-dedup", &chart_with_local_pair());
     let (sounds, _, sink) = recorder(&LOCAL_BANK);
@@ -1586,7 +1857,7 @@ fn manual_play_silences_a_same_frame_random_lane_rival_hit() {
 fn manual_play_keeps_a_rival_hit_outside_the_flam_guard_window() {
     let dir = write_song_dir_with_chart(
         "manual-rival-outside-flam-guard-window",
-        &chart_with_rival_offset(0, 250),
+        &chart_with_rival_offset(0, 350),
     );
     let mut bank = LOCAL_BANK.to_vec();
     bank.push("rival");
@@ -1613,9 +1884,195 @@ fn manual_play_keeps_a_rival_hit_outside_the_flam_guard_window() {
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
         scheduled.iter().any(|(key, _, _)| key == "rival"),
-        "a rival hit outside the flam guard window is independent: {scheduled:?}"
+        "a rival hit 21 frames away is outside the local touch plus audio-pad window: {scheduled:?}"
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_top_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
+    let chart = chart_with_test_notes(
+        vec![top_note(0, 0, 2300, 0, 0), test_note(1, 233, 2300, 1, 3)],
+        vec![],
+    );
+    let mut bank = LOCAL_BANK.to_vec();
+    bank.push("rival");
+    let (dir, sounds, scheduled, mut session) =
+        manual_session("manual-top-late-good-rival-flam", &chart, &bank);
+    session.play(0);
+
+    let index = session.first_local_note().expect("a local top object");
+    let (x, y) = session.target_point(index);
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+    let event_ns = arrival_ns + 216_666_667;
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: event_ns + 8_000_000,
+    });
+    session.advance(event_ns as u128 + 100_000_000);
+
+    let state = state(&session);
+    assert_eq!(
+        state["good"], 1,
+        "the late ring touch judges the top object"
+    );
+    let scheduled = scheduled.lock().unwrap().clone();
+    assert!(
+        scheduled.iter().all(|(key, _, _)| key != "rival"),
+        "a rival hit inside the top touch window must stay silent: {scheduled:?}"
+    );
+    let sounds = sounds.lock().unwrap().clone();
+    let hit_sounds: Vec<_> = sounds
+        .iter()
+        .filter(|(key, _)| key.starts_with("hit_"))
+        .map(|(key, _)| key.as_str())
+        .collect();
+    assert_eq!(
+        hit_sounds,
+        ["hit_good"],
+        "one late touch requests one local attack: {sounds:?}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn manual_top_tap_guard_window_uses_the_half_height_reach() {
+    for (rival_ms, expect_rival) in [(384, false), (400, true)] {
+        let chart = chart_with_test_notes(
+            vec![
+                top_note(0, 0, 2300, 0, 0),
+                test_note(1, rival_ms, 2300, 1, 3),
+            ],
+            vec![],
+        );
+        let mut bank = LOCAL_BANK.to_vec();
+        bank.push("rival");
+        let tag = format!("manual-top-guard-{rival_ms}");
+        let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
+        session.play(0);
+
+        let scheduled = scheduled.lock().unwrap().clone();
+        let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
+        assert_eq!(
+            sounded, expect_rival,
+            "rival at {rival_ms}ms must match the half-height plus audio-pad window: {scheduled:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn manual_top_high_bpm_short_flight_does_not_clamp_the_guard_window() {
+    for (rival_ms, expect_rival) in [(133, false), (250, true)] {
+        let notes = vec![top_note(0, 0, 500, 0, 0), test_note(1, rival_ms, 500, 1, 3)];
+        let mut chart: serde_json::Value =
+            serde_json::from_str(&chart_with_test_notes(notes, vec![])).unwrap();
+        chart["startbpm"] = 600.0.into();
+        let chart = chart.to_string();
+        let mut bank = LOCAL_BANK.to_vec();
+        bank.push("rival");
+        let tag = format!("manual-top-high-bpm-{rival_ms}");
+        let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
+        session.play(0);
+
+        let scheduled = scheduled.lock().unwrap().clone();
+        let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
+        assert_eq!(
+            sounded, expect_rival,
+            "a short high-BPM top flight must not widen the guard to the 60-frame cap: {scheduled:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn manual_long_head_late_window_ends_at_the_last_hittable_frame() {
+    for (rival_ms, expect_rival) in [(250, false), (267, true)] {
+        let chart = chart_with_test_notes(
+            vec![
+                long_note(0, 0, 2300, 0, 3, 1000),
+                test_note(1, rival_ms, 2300, 1, 3),
+            ],
+            vec![],
+        );
+        let mut bank = LOCAL_BANK.to_vec();
+        bank.push("rival");
+        let tag = format!("manual-long-head-window-{rival_ms}");
+        let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
+        session.play(0);
+
+        let scheduled = scheduled.lock().unwrap().clone();
+        let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
+        assert_eq!(
+            sounded, expect_rival,
+            "a long head can only be hit 10 frames late, plus the audio pad: {scheduled:?}"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[test]
+fn manual_long_head_is_hittable_ten_frames_late_and_missed_eleven() {
+    for (offset_ns, expect_hit) in [(158_333_333_i64, true), (175_000_000_i64, false)] {
+        let chart = chart_with_test_notes(vec![long_note(0, 0, 2300, 0, 3, 1000)], vec![]);
+        let tag = format!("manual-long-head-boundary-{offset_ns}");
+        let (dir, sounds, _, mut session) = manual_session(&tag, &chart, &LOCAL_BANK);
+        session.play(0);
+
+        let index = session.first_local_note().expect("a local long object");
+        let (x, y) = session.target_point(index);
+        let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
+        let event_ns = arrival_ns + offset_ns;
+        session.push_touch(input::RawTouch {
+            pointer: 1,
+            action: input::TouchAction::Down,
+            x: x as f32,
+            y: y as f32,
+            event_time_ns: event_ns,
+        });
+        session.push_touch(input::RawTouch {
+            pointer: 1,
+            action: input::TouchAction::Up,
+            x: x as f32,
+            y: y as f32,
+            event_time_ns: event_ns + 8_000_000,
+        });
+        session.advance(event_ns as u128 + 50_000_000);
+
+        let state = state(&session);
+        let sounds = sounds.lock().unwrap().clone();
+        let hit_sounds: Vec<_> = sounds
+            .iter()
+            .filter(|(key, _)| key.starts_with("hit_"))
+            .map(|(key, _)| key.as_str())
+            .collect();
+        if expect_hit {
+            assert_eq!(state["good"], 1, "a 10-frame late touch is a GOOD");
+            assert_eq!(state["miss"], 0, "the long head is still hittable");
+            assert_eq!(hit_sounds, ["hit_good"]);
+        } else {
+            assert_eq!(state["good"], 0, "an 11-frame late touch cannot hit");
+            assert_eq!(
+                state["miss"], 1,
+                "the long head is missed on the eleventh frame"
+            );
+            assert!(
+                hit_sounds.is_empty(),
+                "a missed head stays silent: {sounds:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 #[test]

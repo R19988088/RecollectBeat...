@@ -333,50 +333,172 @@ fn local_hit_bit(grade: Grade) -> Option<u16> {
     }
 }
 
-/// Audible flam guard for the manual rival voice.
+/// Audio-path skew between the local SoundPool one-shot and the mixer rival voice.
 ///
-/// Mirror pairs can round to adjacent logic frames (`+-2`), but a local touch can also be an
-/// arbitrary GOOD hit and land far from the chart arrival, while the local one-shot plays through
-/// SoundPool and the rival voice through the mixer's output buffer (measured ~74 ms on Waydroid,
-/// about four logic frames). A rival tap up to this many logic frames (`+-13`, ~217 ms) from a
-/// local chart attack can therefore still arrive next to the player's touch and read as a flam.
-/// A 60-chart audit of real charts shows this window mutes 404 more rival events than `+-2`
-/// (0.86% of all 46,700 rival events) and keeps 3,271 clearly independent rival voices.
-const RIVAL_PAIR_WINDOW_STEPS: i32 = 13;
+/// On the Android output path the local one-shot is queued through SoundPool while rival voices
+/// are mixed on the audio callback; the measured skew is ~74 ms (about 4.4 logic frames at
+/// 60 Hz). Round up to five frames so a local hit that lands after its chart arrival still
+/// overlaps the rival voice in the player's ear.
+const RIVAL_PAIR_AUDIO_PAD_STEPS: i32 = 5;
 
-/// Nominal frames of the local heads and switch points that produce a hit sound.
+/// Largest reach accepted for one local attack, in logic frames (one second). A degenerate route
+/// direction must not turn the flam guard into a chart-wide mute.
+const RIVAL_PAIR_MAX_REACH_STEPS: i32 = 60;
+
+/// Frames before and after a local note's nominal arrival during which a touch can judge it.
+///
+/// A tap's GOOD judgement has no timing window of its own. Bottom objects can be touched as soon
+/// as they enter their judge rectangle (`MIN_BOTTOM_HIT_Y`, 122 px before the 1P line and
+/// mirrored on the upper half) and stay hittable until they cross the pass line (`pass_line`,
+/// 106 px past the line). TOP objects instead use `judge_rect`'s direct `|tap_y - y| <=
+/// half_height` test, scaled by the same judge area. Both spans are converted to frames with
+/// the note's actual route speed: the folded template length from `note_route_points` over the
+/// note's actual flight steps (a chart source waits `source_entry_steps` at the entry before
+/// its route table is rebuilt), matching `rbsim::route::segments`. Long heads pin at the
+/// target and are missed once `c0 <= LONG_HEAD_MISS_C0`; because the arrival step judges at
+/// `c0 == 1`, the last hittable late frame is `-LONG_HEAD_MISS_C0` (10 frames after arrival).
+/// Switch points use the fixed `SWITCH_POINT_WINDOW` (`-9..=9`).
+fn local_touch_reach(
+    note: &rbsim::RuntimeNote,
+    arrival_bpm: f64,
+    judge_area: rbsim::JudgeArea,
+) -> (i32, i32) {
+    use rbsim::geometry::{LINE_1P, LINE_2P};
+    use rbsim::judge::{judge_rect, LONG_HEAD_MISS_C0, MIN_BOTTOM_HIT_Y};
+
+    let (early_px, late_px) = if note.top {
+        let reach = judge_rect(note.kind, true, note.t190, note.isset, 0, 0, 0, judge_area)
+            .map_or(0, |rect| rect.y1);
+        (reach, reach)
+    } else {
+        let line = note.geo.judge_line(note.route_side);
+        let gate = if note.route_side == 1 {
+            MIN_BOTTOM_HIT_Y
+        } else {
+            LINE_1P + LINE_2P - MIN_BOTTOM_HIT_Y
+        };
+        let pass = note.geo.pass_line(note.route_side);
+        ((line - gate).abs(), (pass - line).abs())
+    };
+
+    let (points, cmds) = rbsim::actor::note_route_points(note);
+    let mut total = 0.0_f64;
+    let mut prev = points[0];
+    let mut dir_y = 0.0_f64;
+    for &cmd in cmds.iter() {
+        if matches!(cmd, 0 | 4 | 5 | 6) {
+            continue;
+        }
+        let Some(next) = points.get(usize::from(cmd)).copied().flatten() else {
+            continue;
+        };
+        let Some(a) = prev else {
+            continue;
+        };
+        let (dx, dy) = (f64::from(next.0 - a.0), f64::from(next.1 - a.1));
+        let len = (dx * dx + dy * dy).sqrt();
+        total += len;
+        if len > 0.0 {
+            dir_y = dy / len;
+        }
+        prev = Some(next);
+    }
+    if let (Some(a), Some(b)) = (prev, points[4]) {
+        let (dx, dy) = (f64::from(b.0 - a.0), f64::from(b.1 - a.1));
+        let len = (dx * dx + dy * dy).sqrt();
+        total += len;
+        if len > 0.0 {
+            dir_y = dy / len;
+        }
+    }
+    let flight_frames = if note.is_source {
+        let wait = f64::from(rbsim::runtime::source_entry_steps(
+            note.start_frames,
+            arrival_bpm,
+        ));
+        (f64::from(note.fly_frames) - wait).max(1.0)
+    } else {
+        f64::from(note.fly_frames)
+    };
+    if total <= 0.0 || note.fly_frames <= 0 {
+        return (0, 0);
+    }
+    let speed = total / flight_frames;
+    let vy = (dir_y.abs() * speed).max(f64::EPSILON);
+    let frames =
+        |px: i32| ((f64::from(px) / vy).ceil() as i32).clamp(0, RIVAL_PAIR_MAX_REACH_STEPS);
+    let early = frames(early_px);
+    let late = if note.kind.is_long() {
+        frames(late_px).min(-LONG_HEAD_MISS_C0)
+    } else {
+        frames(late_px)
+    };
+    (early, late)
+}
+
+/// Frame spans in which a local attack can sound and still interleave with the rival voice.
 ///
 /// The chart loader resolves random-lane objects independently for each side, so a local and a
 /// rival object authored at the same arrival can end in different slots. The sound policy only
-/// needs "is a local attack due here", not which lane it occupies.
+/// needs "can a local attack sound here", not which lane it occupies.
 #[derive(Default)]
 struct LocalSoundFrames {
-    frames: std::collections::BTreeSet<i32>,
+    windows: Vec<(i32, i32)>,
 }
 
 impl LocalSoundFrames {
     fn collect(source: &Playback) -> Self {
-        let mut frames = Self::default();
+        use rbsim::judge::SWITCH_POINT_WINDOW;
+
+        let judge_area = source.options().judge_area();
+        let mut windows = Vec::new();
         for note in source.runtime().notes() {
             if !note.is_local() {
                 continue;
             }
-            frames.frames.insert(note.arrival());
+            let arrival = note.arrival();
+            let bpm = source.runtime().bpm_at(arrival);
+            let (early, late) = local_touch_reach(note, bpm, judge_area);
+            windows.push((
+                arrival.saturating_sub(early + RIVAL_PAIR_AUDIO_PAD_STEPS),
+                arrival.saturating_add(late + RIVAL_PAIR_AUDIO_PAD_STEPS),
+            ));
             for point in &note.switch_points {
-                frames.frames.insert(note.arrival() + *point);
+                let frame = arrival.saturating_add(*point);
+                windows.push((
+                    frame.saturating_add(SWITCH_POINT_WINDOW.min - RIVAL_PAIR_AUDIO_PAD_STEPS),
+                    frame.saturating_add(SWITCH_POINT_WINDOW.max + RIVAL_PAIR_AUDIO_PAD_STEPS),
+                ));
             }
         }
-        frames
+        Self {
+            windows: merge_windows(windows),
+        }
     }
 
-    /// True when a local attack is due near this nominal frame. Simultaneous chart objects sound
-    /// as one local attack in manual play; lane identity is deliberately ignored because random
-    /// lanes are resolved per side.
+    /// True when a rival voice at `frame` can interleave with a local attack. Simultaneous chart
+    /// objects sound as one local attack in manual play; lane identity is deliberately ignored
+    /// because random lanes are resolved per side.
     fn has_pair(&self, frame: i32) -> bool {
-        (frame.saturating_sub(RIVAL_PAIR_WINDOW_STEPS)
-            ..=frame.saturating_add(RIVAL_PAIR_WINDOW_STEPS))
-            .any(|candidate| self.frames.contains(&candidate))
+        let index = self.windows.partition_point(|&(_, hi)| hi < frame);
+        self.windows.get(index).is_some_and(|&(lo, _)| lo <= frame)
     }
+}
+
+fn merge_windows(mut windows: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+    windows.sort_unstable_by_key(|&(lo, _)| lo);
+    let mut merged: Vec<(i32, i32)> = Vec::with_capacity(windows.len());
+    for (lo, hi) in windows {
+        debug_assert!(lo <= hi);
+        if let Some(last) = merged.last_mut() {
+            if lo <= last.1.saturating_add(1) {
+                last.1 = last.1.max(hi);
+                continue;
+            }
+        }
+        merged.push((lo, hi));
+    }
+    merged
 }
 
 /// Build deterministic AutoPlay and CPU-opponent sound events ahead of the display clock.
@@ -912,7 +1034,7 @@ impl Session {
     /// - the rival half sounds whether it is drawn or not: its hits take the family's `rival`
     ///   voice when the bank has one, else the graded tap, at `RIVAL_GAIN`, and never the
     ///   accent or the long-note voices (the viewer's rule). In manual play a rival hit whose
-    ///   nominal arrival is within the local pairing window is silent regardless of lane: the
+    ///   nominal arrival is within the local touch window is silent regardless of lane: the
     ///   local tap is the player's feedback, and layering the perfectly timed rival tap turns an
     ///   early/late touch into a flam. AutoPlay keeps both halves because there is no local
     ///   touch to conflict with;
@@ -1440,5 +1562,94 @@ impl Session {
         state["session"] = session.into();
         state["judge_area_percent"] = self.judge_area_percent.into();
         state.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chart_with(bpm: f64, note: serde_json::Value) -> rbchart::Chart {
+        let chart = serde_json::json!({
+            "header": 1179009618u32,
+            "type": 20,
+            "startbpm": bpm,
+            "length": 6000,
+            "numnotes": 1,
+            "numbpmchanges": 0,
+            "numgeneratednotes": 1,
+            "numsopoints": 0,
+            "notes": [note],
+            "bpmchanges": [],
+            "sopoints": []
+        });
+        rbchart::Chart::from_json(&chart.to_string()).unwrap()
+    }
+
+    fn note_json(istop: u8, position: i16) -> serde_json::Value {
+        serde_json::json!({
+            "starttime": 0,
+            "flytime": 2300,
+            "id": 0,
+            "source": -1,
+            "numreflectnotes": 0,
+            "reflectnotes": [],
+            "numalsoreflectednotes": 0,
+            "side": 0,
+            "istop": istop,
+            "type": 0,
+            "lolength": 0,
+            "position": position,
+            "isset": 0,
+            "magicnumber": 16,
+            "chainlastid": -1,
+            "chainnextid": -1,
+            "chainid": 0,
+            "chaindeltatime": 0
+        })
+    }
+
+    fn dual_frames(chart: rbchart::Chart, judge_area_percent: u16) -> (LocalSoundFrames, i32) {
+        let options = Options {
+            player_side: 2,
+            show_opponent: true,
+            mode: Mode::Game,
+            judge_area_percent,
+            ..Options::default()
+        };
+        let playback = Playback::new(chart, options).unwrap();
+        assert_eq!(playback.runtime().note(0).route_side, 0);
+        let arrival = playback.runtime().note(0).arrival();
+        (LocalSoundFrames::collect(&playback), arrival)
+    }
+
+    #[test]
+    fn dual_upper_half_lanes_mirror_the_bottom_touch_window() {
+        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(0, 3)), 100);
+        assert_eq!(arrival, 138);
+        assert!(frames.has_pair(arrival - 22));
+        assert!(frames.has_pair(arrival + 19));
+        assert!(!frames.has_pair(arrival - 23));
+        assert!(!frames.has_pair(arrival + 20));
+    }
+
+    #[test]
+    fn dual_upper_half_top_objects_use_the_half_height_window() {
+        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(1, 0)), 100);
+        assert_eq!(arrival, 138);
+        assert!(frames.has_pair(arrival - 23));
+        assert!(frames.has_pair(arrival + 23));
+        assert!(!frames.has_pair(arrival - 24));
+        assert!(!frames.has_pair(arrival + 24));
+    }
+
+    #[test]
+    fn top_guard_window_scales_with_the_judge_area() {
+        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(1, 0)), 150);
+        assert_eq!(arrival, 138);
+        assert!(frames.has_pair(arrival - 32));
+        assert!(frames.has_pair(arrival + 32));
+        assert!(!frames.has_pair(arrival - 33));
+        assert!(!frames.has_pair(arrival + 33));
     }
 }
