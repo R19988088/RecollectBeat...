@@ -9,6 +9,8 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 ### 修复
 
+- 真机崩溃日志补充上一次进程退出原因与首个 SoundPool 命中记录，并在请求开始游玩时记录
+  session 编号，便于缺少 root 时区分原生信号、Java 异常、OOM 与 ANR
 - 真机游玩中触摸滑动导致 `SIGABRT` 崩溃：NDK `AMotionEvent_getHistoricalX/Y` 的
   `pointer_index` 与 `history_index` 参数顺序写反，单指历史采样越界；已恢复正确顺序
 - 每次触摸由 `AMotionEvent_fromJava` 创建的 native `MotionEvent` 副本从未释放，长时间游玩

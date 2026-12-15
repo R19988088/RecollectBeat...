@@ -1,5 +1,6 @@
 package io.recollectbeat.player
 
+import android.app.ActivityManager
 import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ class RbApp : Application() {
         Log.i(TAG, "native ${RbPlayer.nativeVersion() ?: "unavailable"}")
         kotlin.concurrent.thread(name = "RecollectBeat-skin") {
             try {
+                logPreviousExit(this)
                 val result = runCatching { installSkin(this) }
                     .getOrElse { error ->
                         Log.e(TAG, "skin install failed", error)
@@ -50,6 +52,27 @@ class RbApp : Application() {
     private companion object {
         const val TAG = "RecollectBeat"
     }
+}
+
+/**
+ * Android retains the last process exit reason even for native crashes. Republishing it on the
+ * next launch gives a phone tombstone a Rust/Java/OOM/ANR category without requiring root.
+ */
+private fun logPreviousExit(context: Application) {
+    val manager = context.getSystemService(ActivityManager::class.java) ?: return
+    val info = manager.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull()
+        ?: return
+    val trace = info.traceInputStream?.bufferedReader()?.use { reader ->
+        val chars = CharArray(16 * 1024)
+        val count = reader.read(chars)
+        if (count > 0) String(chars, 0, count) else ""
+    }.orEmpty()
+    Log.w(
+        TAG,
+        "previous process exit: reason=${info.reason} status=${info.status} " +
+            "timestamp=${info.timestamp} description=${info.description.orEmpty()}",
+    )
+    if (trace.isNotBlank()) Log.w(TAG, "previous exit trace:\n$trace")
 }
 
 /**

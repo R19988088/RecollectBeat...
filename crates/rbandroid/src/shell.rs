@@ -881,6 +881,7 @@ fn run(rx: Receiver<Command>, wake_read: OwnedFd, state: StateCell) {
                 Ok(Command::Play) => {
                     if let Some(active) = session.as_mut() {
                         active.play(monotonic.now_ns());
+                        info!("play requested: session {session_serial}");
                     }
                 }
                 Ok(Command::Pause) => {

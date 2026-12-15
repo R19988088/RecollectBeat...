@@ -601,6 +601,7 @@ object HitSfxPlayer {
     @Volatile
     private var ids: Map<String, Int> = emptyMap()
     private val installLock = Any()
+    private val firstHitLogged = java.util.concurrent.atomic.AtomicBoolean(false)
     private const val INSTALL_TIMEOUT_MS = SharedSoundPool.LOAD_TIMEOUT_MS + 800L
 
     /**
@@ -651,6 +652,9 @@ object HitSfxPlayer {
         val g = gain.coerceIn(0f, 1f)
         if (g <= 0f) return false
         val id = ids[key] ?: return false
+        if (firstHitLogged.compareAndSet(false, true)) {
+            Log.i(TAG, "first SoundPool hit: key=$key gain=$g id=$id")
+        }
         val priority = if (key == "rival") 0 else 1
         return SharedSoundPool.play(id, g, priority) != 0
     }
