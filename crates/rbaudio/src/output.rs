@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -116,6 +116,8 @@ impl Output {
         let callback_mixer = Arc::clone(&mixer);
         let error_count = Arc::new(AtomicU64::new(0));
         let error_count_for_callback = Arc::clone(&error_count);
+        let realtime_denied_logged = Arc::new(AtomicBool::new(false));
+        let realtime_denied_for_callback = Arc::clone(&realtime_denied_logged);
 
         let stream = device
             .build_output_stream(
@@ -156,6 +158,15 @@ impl Output {
                         .store(latency_frames, Ordering::Relaxed);
                 },
                 move |error| {
+                    if error.kind() == cpal::ErrorKind::RealtimeDenied {
+                        if !realtime_denied_for_callback.swap(true, Ordering::Relaxed) {
+                            log::warn!(
+                                "audio output did not get low-latency performance mode; the \
+                                 stream may stay on a deep-buffer route: {error}"
+                            );
+                        }
+                        return;
+                    }
                     let count = error_count_for_callback.fetch_add(1, Ordering::Relaxed) + 1;
                     if count <= 8 || count.is_multiple_of(1024) {
                         log::error!("rbaudio output stream error ({count}): {error}");

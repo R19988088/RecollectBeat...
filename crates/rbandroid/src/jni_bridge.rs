@@ -11,7 +11,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 use jni::errors::LogContextErrorAndDefault;
-use jni::objects::{JObject, JObjectArray, JString};
+use jni::objects::{JMethodID, JObject, JObjectArray, JString};
 use jni::refs::Global;
 use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
 use jni::JValue;
@@ -27,9 +27,14 @@ static JAVA_VM: std::sync::OnceLock<jni::vm::JavaVM> = std::sync::OnceLock::new(
 static ANDROID_CONTEXT_REF: std::sync::OnceLock<Global<JObject<'static>>> =
     std::sync::OnceLock::new();
 
-/// The registered `HitSfxPlayer` object (Kotlin singleton), or none before install.
-static HIT_SFX_PLAYER: std::sync::Mutex<Option<Global<JObject<'static>>>> =
-    std::sync::Mutex::new(None);
+/// The registered `HitSfxPlayer` object (Kotlin singleton) and its resolved method id, or none
+/// before install. Keeping the method id avoids a class and method lookup on every hit.
+struct RegisteredHitPlayer {
+    player: Global<JObject<'static>>,
+    play_hit: JMethodID,
+}
+
+static HIT_SFX_PLAYER: std::sync::Mutex<Option<RegisteredHitPlayer>> = std::sync::Mutex::new(None);
 
 /// Upcall failures are expected to be impossible after registration; log the first
 /// one only so a broken player cannot spam the log on every hit.
@@ -477,12 +482,21 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'
     player: JObject<'local>,
 ) {
     let outcome = env
-        .with_env(|env| env.new_global_ref(player))
+        .with_env(|env| -> Result<RegisteredHitPlayer, jni::errors::Error> {
+            let class = env.get_object_class(&player)?;
+            let play_hit = env.get_method_id(
+                class,
+                jni::jni_str!("playHit"),
+                jni::jni_sig!("(Ljava/lang/String;F)Z"),
+            )?;
+            let player = env.new_global_ref(player)?;
+            Ok(RegisteredHitPlayer { player, play_hit })
+        })
         .into_outcome();
     match outcome {
-        Outcome::Ok(global) => {
+        Outcome::Ok(player) => {
             if let Ok(mut slot) = HIT_SFX_PLAYER.lock() {
-                *slot = Some(global);
+                *slot = Some(player);
             }
             hit_queue();
         }
@@ -527,11 +541,41 @@ fn hit_sfx_thread(rx: std::sync::mpsc::Receiver<HitPlayJob>) {
     // One permanent attachment for the thread's life; the callback ends only
     // when every sender is gone (processshutdown), which never happens here.
     let _ = vm.attach_current_thread(|env| -> Result<(), jni::errors::Error> {
+        raise_hit_thread_priority(env);
         while let Ok(job) = rx.recv() {
             play_hit_job(env, &job);
         }
         Ok(())
     });
+}
+
+/// Ask Android for the urgent-audio scheduling class on the hit-sound thread.
+///
+/// The thread only wakes to make one JNI call and one `SoundPool.play`; running it at the
+/// default priority lets a busy render thread delay that wakeup by several milliseconds.
+fn raise_hit_thread_priority(env: &mut jni::Env) {
+    // android.os.Process.THREAD_PRIORITY_URGENT_AUDIO, falling back to
+    // THREAD_PRIORITY_AUDIO on devices that refuse the top class for app-owned threads.
+    for priority in [-19, -16] {
+        let result = env.with_local_frame(8, |env| -> Result<(), jni::errors::Error> {
+            if let Err(error) = env.call_static_method(
+                jni::jni_str!("android/os/Process"),
+                jni::jni_str!("setThreadPriority"),
+                jni::jni_sig!("(I)V"),
+                &[JValue::Int(priority)],
+            ) {
+                if env.exception_check() {
+                    env.exception_clear();
+                }
+                return Err(error);
+            }
+            Ok(())
+        });
+        match result {
+            Ok(()) => return,
+            Err(error) => log::debug!("hit sfx thread priority {priority} refused: {error}"),
+        }
+    }
 }
 
 fn play_hit_job(env: &mut jni::Env, job: &HitPlayJob) {
@@ -553,12 +597,21 @@ fn hit_sfx_player_sounded(env: &mut jni::Env, job: &HitPlayJob) -> bool {
     env.with_local_frame(16, |env| -> Result<bool, jni::errors::Error> {
         let result = (|| -> Result<bool, jni::errors::Error> {
             let key_string = env.new_string(&job.key)?;
-            let value = env.call_method(
-                player,
-                jni::jni_str!("playHit"),
-                jni::jni_sig!("(Ljava/lang/String;F)Z"),
-                &[JValue::Object(&key_string), JValue::Float(job.gain)],
-            )?;
+            let args = [
+                JValue::Object(&key_string).as_jni(),
+                JValue::Float(job.gain).as_jni(),
+            ];
+            // SAFETY: `play_hit` was resolved from the registered player's class at install
+            // time, and `args` matches the `(Ljava/lang/String;F)Z` signature it was fetched
+            // with.
+            let value = unsafe {
+                env.call_method_unchecked(
+                    &player.player,
+                    player.play_hit,
+                    jni::signature::JavaType::Primitive(jni::signature::Primitive::Boolean),
+                    &args,
+                )?
+            };
             value.z()
         })();
         match result {

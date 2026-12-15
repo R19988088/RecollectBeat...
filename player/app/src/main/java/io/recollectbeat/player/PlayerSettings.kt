@@ -598,7 +598,8 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
  * loop tail's start latency is inaudible.
  */
 object HitSfxPlayer {
-    private val ids = HashMap<String, Int>()
+    @Volatile
+    private var ids: Map<String, Int> = emptyMap()
     private val installLock = Any()
     private const val INSTALL_TIMEOUT_MS = SharedSoundPool.LOAD_TIMEOUT_MS + 800L
 
@@ -625,10 +626,10 @@ object HitSfxPlayer {
                 if (loaded != null) nextIds[key] = loaded
             }
 
-            synchronized(this) {
-                ids.clear()
-                ids.putAll(nextIds)
-            }
+            ids = nextIds
+            // SoundPool starts its output track on the first play; a silent warm-up shot keeps
+            // that setup cost away from the first judged hit.
+            nextIds.values.forEach { SharedSoundPool.play(it, 0f, 1) }
             return SoundPoolLoadResult(
                 ready = nextIds.keys.toSet(),
                 failed = keys.filter { it !in nextIds }.toSet(),
@@ -646,7 +647,6 @@ object HitSfxPlayer {
     }
 
     /** JNI entry from the Rust hit-sound thread. Returns true when the tap sounded. */
-    @Synchronized
     fun playHit(key: String, gain: Float): Boolean {
         val g = gain.coerceIn(0f, 1f)
         if (g <= 0f) return false
