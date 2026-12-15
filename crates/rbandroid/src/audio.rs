@@ -31,6 +31,7 @@ impl Sink {
     /// Decoded song plus lead-in; opens the default output device matching the song's format.
     pub fn new(pcm: Arc<Pcm>, lead_s: f64, sfx_bank: Arc<SfxBank>) -> Result<Sink, AudioError> {
         let mixer = Arc::new(Mixer::new(pcm.rate, pcm.channels));
+        preload_bank(&mixer, &sfx_bank);
         let output = Output::open(Arc::clone(&mixer))?;
         info!(
             "audio output open: {} Hz / {} ch, latency {} frames",
@@ -172,6 +173,7 @@ impl AudioSink for Sink {
     }
 
     fn prepare(&mut self) {
+        preload_bank(&self.mixer, &self.sfx_bank);
         self.mixer.set_song(Arc::clone(&self.pcm), self.lead_s);
     }
 
@@ -209,6 +211,20 @@ impl AudioSink for Sink {
 
     fn stop(&mut self) {
         self.mixer.stop();
+    }
+}
+
+fn preload_bank(mixer: &Mixer, sfx_bank: &SfxBank) {
+    let preload = {
+        let bank = sfx_bank
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        bank.values().cloned().collect::<Vec<_>>()
+    };
+    for sfx in preload {
+        if !mixer.preload_sfx(sfx) {
+            warn!("hit sfx preload skipped an empty or invalid sample");
+        }
     }
 }
 

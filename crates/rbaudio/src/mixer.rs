@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -154,38 +154,54 @@ struct SfxVoice {
     release_end_frame: Option<u64>,
 }
 
+struct ScheduledVoice {
+    voice: SfxVoice,
+    sequence: u64,
+}
+
+impl PartialEq for ScheduledVoice {
+    fn eq(&self, other: &Self) -> bool {
+        self.sequence == other.sequence && self.voice.start_frame == other.voice.start_frame
+    }
+}
+
+impl Eq for ScheduledVoice {}
+
+impl PartialOrd for ScheduledVoice {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for ScheduledVoice {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        other
+            .voice
+            .start_frame
+            .cmp(&self.voice.start_frame)
+            .then_with(|| other.sequence.cmp(&self.sequence))
+    }
+}
+
 struct SfxQueue {
     active: Vec<SfxVoice>,
-    pending: Vec<Option<SfxVoice>>,
-    next: usize,
+    pending: BinaryHeap<ScheduledVoice>,
+    next_sequence: u64,
 }
 
 impl SfxQueue {
     fn new() -> Self {
         Self {
             active: Vec::with_capacity(MAX_SFX_VOICES),
-            pending: Vec::new(),
-            next: 0,
+            pending: BinaryHeap::new(),
+            next_sequence: 0,
         }
     }
 
     fn enqueue(&mut self, voice: SfxVoice) {
-        let start_frame = voice.start_frame;
-        let remaining = &self.pending[self.next..];
-        if remaining
-            .last()
-            .and_then(Option::as_ref)
-            .is_none_or(|last| last.start_frame <= start_frame)
-        {
-            self.pending.push(Some(voice));
-            return;
-        }
-        let offset = remaining.partition_point(|entry| {
-            entry
-                .as_ref()
-                .is_some_and(|scheduled| scheduled.start_frame <= start_frame)
-        });
-        self.pending.insert(self.next + offset, Some(voice));
+        let sequence = self.next_sequence;
+        self.next_sequence = self.next_sequence.wrapping_add(1);
+        self.pending.push(ScheduledVoice { voice, sequence });
     }
 
     fn activate(&mut self, voice: SfxVoice) {
@@ -302,6 +318,14 @@ impl Mixer {
         }
     }
 
+    /// Convert an effect to the mixer format before it is first triggered.
+    ///
+    /// Call during song loading or sound-bank installation so the first hit does not pay for
+    /// resampling on the render thread. Returns false for an empty or invalid PCM buffer.
+    pub fn preload_sfx(&self, sfx: Arc<Pcm>) -> bool {
+        self.prepare_sfx(sfx).is_some()
+    }
+
     /// Queue a one-shot effect with a linear gain applied at mix time.
     ///
     /// Negative, NaN or infinite gains are treated as silence. The gain is applied per-sample
@@ -385,9 +409,10 @@ impl Mixer {
                 .active
                 .iter()
                 .any(|voice| voice.loop_key == key && !voice.release_after_loop)
-                || queue.pending[queue.next..]
+                || queue
+                    .pending
                     .iter()
-                    .any(|voice| voice.as_ref().is_some_and(|voice| voice.loop_key == key))
+                    .any(|scheduled| scheduled.voice.loop_key == key)
             {
                 return;
             }
@@ -422,8 +447,10 @@ impl Mixer {
                     }
                 }
             }
-            let next = queue.next;
-            for voice in queue.pending[next..].iter_mut().flatten() {
+            let pending = std::mem::take(&mut queue.pending);
+            let mut entries = pending.into_vec();
+            for scheduled in &mut entries {
+                let voice = &mut scheduled.voice;
                 if voice.loop_key == key {
                     voice.release_frame = Some(frame);
                     if frame <= position {
@@ -431,6 +458,7 @@ impl Mixer {
                     }
                 }
             }
+            queue.pending = BinaryHeap::from(entries);
         }
     }
 
@@ -438,12 +466,9 @@ impl Mixer {
     pub fn release_all_loops(&self) {
         if let Ok(mut queue) = self.sfx.lock() {
             queue.active.retain(|voice| voice.loop_key.is_empty());
-            queue.pending.retain(|voice| {
-                voice
-                    .as_ref()
-                    .is_some_and(|voice| voice.loop_key.is_empty())
-            });
-            queue.next = 0;
+            queue
+                .pending
+                .retain(|scheduled| scheduled.voice.loop_key.is_empty());
         }
     }
 
@@ -499,45 +524,45 @@ impl Mixer {
             .lock()
             .ok()
             .and_then(|slot| slot.as_ref().cloned());
-        // Scheduled events move into a fixed-capacity active list at their output sample.
+        let end_frame = start_frame.saturating_add(frames as u64);
+        for frame in 0..frames {
+            let position = start_frame.saturating_add(frame as u64);
+            let output_start = frame * channels;
+            for channel in 0..channels {
+                out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
+                    if position < song.lead_frames {
+                        return 0.0;
+                    }
+                    let song_frame = position - song.lead_frames;
+                    if song_frame < song.frames as u64 {
+                        song.sample(song_frame as usize, channel)
+                    } else {
+                        0.0
+                    }
+                });
+            }
+        }
+
+        // Keep the queue critical section limited to effect mixing. Song rendering and the
+        // per-sample soft clip do not touch it, so a producer waiting on the lock cannot delay
+        // the callback's song output.
         {
             let mut queue = match self.sfx.lock() {
                 Ok(queue) => queue,
                 Err(poisoned) => poisoned.into_inner(),
             };
 
-            let end_frame = start_frame.saturating_add(frames as u64);
-            for frame in 0..frames {
-                let position = start_frame.saturating_add(frame as u64);
-                let output_start = frame * channels;
-                for channel in 0..channels {
-                    out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
-                        if position < song.lead_frames {
-                            return 0.0;
-                        }
-                        let song_frame = position - song.lead_frames;
-                        if song_frame < song.frames as u64 {
-                            song.sample(song_frame as usize, channel)
-                        } else {
-                            0.0
-                        }
-                    });
-                }
-            }
-
             let mut segment_start = start_frame;
             while segment_start < end_frame {
-                while queue.next < queue.pending.len() {
-                    let Some(voice) = queue.pending[queue.next].as_ref() else {
-                        queue.next += 1;
-                        continue;
-                    };
-                    if voice.start_frame > segment_start {
+                while queue
+                    .pending
+                    .peek()
+                    .is_some_and(|scheduled| scheduled.voice.start_frame <= segment_start)
+                {
+                    let Some(scheduled) = queue.pending.pop() else {
                         break;
-                    }
-                    let next = queue.next;
-                    let voice = queue.pending[next].take().unwrap();
-                    queue.next = next + 1;
+                    };
+                    let voice = scheduled.voice;
                     if voice.loop_key.is_empty()
                         && segment_start.saturating_sub(voice.start_frame) >= voice.frames as u64
                     {
@@ -546,11 +571,9 @@ impl Mixer {
                     queue.activate(voice);
                 }
 
-                let segment_end = queue.pending[queue.next..]
-                    .iter()
-                    .flatten()
-                    .next()
-                    .map_or(end_frame, |voice| voice.start_frame.min(end_frame));
+                let segment_end = queue.pending.peek().map_or(end_frame, |scheduled| {
+                    scheduled.voice.start_frame.min(end_frame)
+                });
                 for voice in &mut queue.active {
                     if voice.frames == 0 {
                         continue;
@@ -596,10 +619,6 @@ impl Mixer {
                 segment_start = segment_end;
             }
 
-            for sample in out[..frames * channels].iter_mut() {
-                *sample = soft_clip(*sample);
-            }
-
             let end_position = end_frame;
             queue.active.retain(|voice| {
                 if voice.loop_key.is_empty() {
@@ -609,10 +628,9 @@ impl Mixer {
                         || voice.release_end_frame.is_none_or(|end| end_position < end)
                 }
             });
-            if queue.next == queue.pending.len() {
-                queue.pending.clear();
-                queue.next = 0;
-            }
+        }
+        for sample in out[..frames * channels].iter_mut() {
+            *sample = soft_clip(*sample);
         }
         out[frames * channels..].fill(0.0);
         self.commit_render(transport, start_frame.saturating_add(frames as u64));
@@ -653,7 +671,6 @@ impl Mixer {
         if let Ok(mut queue) = self.sfx.lock() {
             queue.active.clear();
             queue.pending.clear();
-            queue.next = 0;
         }
     }
 }
@@ -694,6 +711,9 @@ fn convert_pcm(pcm: &Pcm, out_rate: u32, out_channels: u16) -> Vec<f32> {
     } else {
         ((in_frames as f64) * f64::from(out_rate) / f64::from(pcm.rate)).round() as usize
     };
+    if pcm.rate == out_rate && in_channels == out_channels {
+        return pcm.samples[..in_frames * in_channels].to_vec();
+    }
     let mut out = Vec::with_capacity(out_frames.saturating_mul(out_channels));
 
     for frame in 0..out_frames {
@@ -752,7 +772,7 @@ mod tests {
     use std::sync::atomic::Ordering;
     use std::sync::Arc;
 
-    use super::{Mixer, MAX_CONVERTED_SFX};
+    use super::{convert_pcm, Mixer, SfxQueue, SfxVoice, MAX_CONVERTED_SFX};
     use crate::Pcm;
 
     fn pcm(rate: u32, channels: u16, samples: Vec<f32>) -> Arc<Pcm> {
@@ -883,6 +903,28 @@ mod tests {
     }
 
     #[test]
+    fn pending_voices_pop_in_start_then_insertion_order() {
+        let mut queue = SfxQueue::new();
+        for (start_frame, key) in [(5, "first"), (4, "early"), (5, "second"), (5, "third")] {
+            queue.enqueue(SfxVoice {
+                samples: Arc::new(vec![0.0]),
+                frames: 1,
+                start_frame,
+                gain: 1.0,
+                loop_key: key.to_owned(),
+                release_after_loop: false,
+                release_frame: None,
+                release_end_frame: None,
+            });
+        }
+        let mut order = Vec::new();
+        while let Some(scheduled) = queue.pending.pop() {
+            order.push(scheduled.voice.loop_key);
+        }
+        assert_eq!(order, ["early", "first", "second", "third"]);
+    }
+
+    #[test]
     fn one_shot_due_on_the_last_callback_frame_is_not_dropped() {
         let mixer = Mixer::new(1000, 1);
         mixer.set_song(pcm(1000, 1, vec![0.0; 16]), 0.0);
@@ -1003,6 +1045,25 @@ mod tests {
         assert!(out[3..7].iter().all(|sample| *sample > 0.5));
         assert!(out[7..].iter().all(|sample| *sample == 0.0));
     }
+
+    #[test]
+    fn releasing_a_future_loop_preserves_other_scheduled_hits() {
+        let mixer = Mixer::new(1000, 1);
+        mixer.set_song(pcm(1000, 1, vec![0.0; 64]), 0.0);
+        mixer.play();
+        mixer.schedule_loop_at("keep", pcm(1000, 1, vec![0.5]), 1.0, 10);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.25]), 1.0, 20);
+        mixer.schedule_gain_at(pcm(1000, 1, vec![0.75]), 1.0, 30);
+        mixer.release_loop_at("keep", 12);
+
+        let mut out = vec![0.0f32; 40];
+        mixer.render(&mut out);
+        assert!(out[10..13].iter().all(|sample| *sample > 0.0));
+        assert!(out[13..20].iter().all(|sample| *sample == 0.0));
+        assert!((out[20] - 0.25f32.tanh()).abs() < 1.0e-6);
+        assert!((out[30] - 0.75f32.tanh()).abs() < 1.0e-6);
+    }
+
     #[test]
     fn loop_voice_wraps_and_releases_after_current_iteration() {
         let mixer = Mixer::new(1000, 1);
@@ -1120,6 +1181,34 @@ mod tests {
 
         mixer.clear_sfx_cache();
         assert!(mixer.converted_sfx.lock().unwrap().entries.is_empty());
+    }
+
+    #[test]
+    fn preload_converts_once_without_triggering_a_voice() {
+        let mixer = Mixer::new(48_000, 1);
+        let sfx = pcm(44_100, 1, vec![0.25; 441]);
+
+        assert!(mixer.preload_sfx(Arc::clone(&sfx)));
+        let first = mixer.prepare_sfx(Arc::clone(&sfx)).unwrap();
+        let second = mixer.prepare_sfx(Arc::clone(&sfx)).unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
+        assert_eq!(mixer.sfx.lock().unwrap().pending.len(), 0);
+
+        mixer.set_song(pcm(48_000, 1, vec![0.0; 8]), 0.0);
+        mixer.play();
+        let mut out = [0.0f32; 8];
+        mixer.render(&mut out);
+        assert!(out.iter().all(|sample| *sample == 0.0));
+    }
+
+    #[test]
+    fn same_format_conversion_copies_only_complete_frames() {
+        let input = Pcm {
+            rate: 48_000,
+            channels: 2,
+            samples: vec![0.1, 0.2, 0.3, 0.4, 0.5],
+        };
+        assert_eq!(convert_pcm(&input, 48_000, 2), vec![0.1, 0.2, 0.3, 0.4]);
     }
 
     #[test]
