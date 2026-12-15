@@ -22,7 +22,7 @@ use rbviewer_core::Scene;
 
 use crate::RenderInitError;
 
-use wgpu::util::DeviceExt;
+use wgpu::util::{DeviceExt, StagingBelt};
 
 mod animation;
 mod background;
@@ -90,6 +90,7 @@ const INSTANCE_ATTRS: [wgpu::VertexAttribute; 3] = wgpu::vertex_attr_array![
 ];
 
 const INITIAL_INSTANCE_CAPACITY: usize = 2048;
+const STAGING_CHUNK_SIZE: u64 = 128 * 1024;
 const BATCH_BUFFER_SLOTS: usize = 8;
 const INITIAL_BATCH_VERTEX_CAPACITY: usize = 16 * 1024;
 
@@ -278,6 +279,7 @@ pub struct Renderer {
     uploaded_globals: Cell<Option<Globals>>,
     sampler: wgpu::Sampler,
     instance_buffer: InstanceBuffer,
+    staging_belt: StagingBelt,
     batch_buckets: HashMap<(u32, u16, crate::animation::Blend), BatchBucket>,
     batch_vertices: Vec<crate::animation::Vertex>,
     batch_vertex_buffers: [wgpu::Buffer; BATCH_BUFFER_SLOTS],
@@ -562,6 +564,7 @@ impl Renderer {
             &lettering,
         );
         let instance_buffer = InstanceBuffer::new(&device, INITIAL_INSTANCE_CAPACITY);
+        let staging_belt = StagingBelt::new(device.clone(), STAGING_CHUNK_SIZE);
         let batch_vertex_buffers = std::array::from_fn(|_| {
             create_batch_vertex_buffer(&device, INITIAL_BATCH_VERTEX_CAPACITY)
         });
@@ -626,6 +629,7 @@ impl Renderer {
             uploaded_globals: Cell::new(None),
             sampler,
             instance_buffer,
+            staging_belt,
             batch_buckets: HashMap::new(),
             batch_vertices: Vec::with_capacity(INITIAL_BATCH_VERTEX_CAPACITY),
             batch_vertex_buffers,
@@ -1521,8 +1525,6 @@ impl Renderer {
             self.instance_buffer.buffer(),
             self.instance_buffer.slot(),
         );
-        self.instance_buffer
-            .upload_dynamic(&self.queue, self.background_cache.len());
 
         let globals = Globals { scale, offset };
         if self.uploaded_globals.get() != Some(globals) {
@@ -1569,6 +1571,9 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("rbviewer frame"),
             });
+        let background_len = self.background_cache.len();
+        self.instance_buffer
+            .upload_dynamic(&mut self.staging_belt, &mut encoder, background_len);
         {
             let attachment = Some(wgpu::RenderPassColorAttachment {
                 view: &view,
@@ -1729,7 +1734,9 @@ impl Renderer {
             }
         }
         self.frame_diagnostics = frame_diagnostics;
+        self.staging_belt.finish();
         self.queue.submit(Some(encoder.finish()));
+        self.staging_belt.recall();
         self.queue.present(texture);
         true
     }

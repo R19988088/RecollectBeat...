@@ -2,8 +2,9 @@
 
 use std::mem::size_of;
 
-use bytemuck::{cast_slice, Pod, Zeroable};
+use bytemuck::{Pod, Zeroable};
 use half::f16;
+use wgpu::util::StagingBelt;
 
 use super::Instance;
 
@@ -204,16 +205,24 @@ impl InstanceBuffer {
         true
     }
 
-    pub(super) fn upload_dynamic(&mut self, queue: &wgpu::Queue, background_len: usize) {
+    pub(super) fn upload_dynamic(
+        &mut self,
+        staging: &mut StagingBelt,
+        encoder: &mut wgpu::CommandEncoder,
+        background_len: usize,
+    ) {
         if self.data.len() <= background_len {
             return;
         }
+        let offset = (background_len * size_of::<GpuInstance>()) as u64;
+        let count = self.data.len() - background_len;
+        let byte_len = count * size_of::<GpuInstance>();
+        let Some(size) = wgpu::BufferSize::new(byte_len as u64) else {
+            return;
+        };
+        let mut view = staging.write_buffer(encoder, &self.buffers[self.slot], offset, size);
         pack_instances(&self.data[background_len..], &mut self.gpu_data);
-        queue.write_buffer(
-            &self.buffers[self.slot],
-            (background_len * size_of::<GpuInstance>()) as u64,
-            cast_slice(&self.gpu_data),
-        );
+        view.copy_from_slice(bytemuck::cast_slice(&self.gpu_data));
     }
 
     pub(super) fn buffer(&self) -> &wgpu::Buffer {
