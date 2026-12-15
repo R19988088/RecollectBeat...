@@ -36,6 +36,10 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   解码改为先后执行，避免手机内存峰值叠加；`SoundPool` 单样本加载超时后不再并发启动下一个
   解码器，仍保持严格串行；渲染批处理里的动画帧区间、反射飞行状态与 `nativeState` 轮询均改为
   容错路径，不再因异常帧数据或瞬时状态触发崩溃
+- 选曲预览与打击音并发使用 NDK MediaCodec 导致开始游玩后 `SIGSEGV`/`SIGABRT`：进入游玩前
+  等待预览 `MediaPlayer` 真正释放，再开始歌曲与 `SoundPool` 加载；启动皮肤/动画安装不再以
+  5 秒超时放行，`SoundPool` 加载失败不再缓存不可用样本，中断时也不会跳过当前解码器继续并发
+  加载下一个样本
 - 游玩期间 GPU 纹理占用约 203 MiB 降至约 77 MiB：同 archive 角色共享图集（实测约 66 MiB），
   图集角色不再重复上传逐图纹理，重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，
   降低真机显存峰值

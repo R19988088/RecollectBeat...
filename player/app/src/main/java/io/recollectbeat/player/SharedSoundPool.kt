@@ -73,22 +73,30 @@ internal object SharedSoundPool {
                 }
                 val latch = tracker.register(sampleId)
                 var waitedMs = 0L
-                try {
-                    while (!latch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
-                        waitedMs += LOAD_TIMEOUT_MS
-                        Log.w(
-                            TAG,
-                            "SoundPool load still pending after ${waitedMs}ms; keeping loads serialized",
-                        )
-                        if (Thread.currentThread().isInterrupted) break
+                while (true) {
+                    try {
+                        if (latch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)) break
+                    } catch (_: InterruptedException) {
+                        // A decoder may still own resources. Never start the next load after
+                        // interruption; keep this worker serialized until the callback arrives.
+                        Log.w(TAG, "SoundPool load interrupted; keeping loads serialized")
+                        continue
                     }
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
+                    waitedMs += LOAD_TIMEOUT_MS
+                    Log.w(
+                        TAG,
+                        "SoundPool load still pending after ${waitedMs}ms; keeping loads serialized",
+                    )
                 }
                 // Never unload: a timed-out load may still own a decoder, and unloading it
                 // races with NDK MediaCodec teardown on some devices. Keep waiting while a
                 // decoder is live so parallel loads cannot race either.
-                result.complete(sampleId)
+                if (tracker.isReady(sampleId)) {
+                    result.complete(sampleId)
+                } else {
+                    removeEntry(path, result)
+                    result.complete(0)
+                }
             }
             return result
         }

@@ -79,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
@@ -159,7 +160,8 @@ private object ImportCenter {
  * Owns one audition MediaPlayer at a time. It never releases a player while prepareAsync is
  * still in flight: NDK MediaCodec teardown can race a pending prepare on some devices. A
  * superseded selection waits for that prepare to finish before reusing the player, and
- * disposal defers release until then.
+ * disposal defers release until then. `stopAndRelease` completes its returned future only
+ * after the native player is released so play-screen SoundPool decoding cannot overlap it.
  */
 private class PreviewPlayback(private val handler: android.os.Handler) {
     private data class Request(val path: String, val startMs: Int)
@@ -168,6 +170,7 @@ private class PreviewPlayback(private val handler: android.os.Handler) {
     private var preparing = false
     private var pending: Request? = null
     private var releaseWhenPrepared = false
+    private val releaseWaiters = mutableListOf<CompletableFuture<Unit>>()
 
     private val stopRunnable = Runnable {
         val current = player ?: return@Runnable
@@ -201,7 +204,7 @@ private class PreviewPlayback(private val handler: android.os.Handler) {
             if (releaseWhenPrepared) {
                 releaseWhenPrepared = false
                 pending = null
-                stopAndRelease()
+                releaseNow()
                 return@setOnPreparedListener
             }
             val next = pending
@@ -223,7 +226,7 @@ private class PreviewPlayback(private val handler: android.os.Handler) {
                 preparing = false
                 releaseWhenPrepared = false
                 pending = null
-                stopAndRelease()
+                releaseNow()
             }
             true
         }
@@ -233,28 +236,25 @@ private class PreviewPlayback(private val handler: android.os.Handler) {
         }
         if (started.isFailure && player === current) {
             preparing = false
-            stopAndRelease()
+            releaseNow()
         }
     }
 
-    fun stop() {
+    fun stopAndRelease(): CompletableFuture<Unit> {
         handler.removeCallbacks(stopRunnable)
         pending = null
+        val released = CompletableFuture<Unit>()
         if (preparing) {
             releaseWhenPrepared = true
-            return
+            releaseWaiters += released
+            return released
         }
-        val current = player ?: return
-        runCatching { if (current.isPlaying) current.pause() }
+        releaseWaiters += released
+        releaseNow()
+        return released
     }
 
-    fun stopAndRelease() {
-        handler.removeCallbacks(stopRunnable)
-        pending = null
-        if (preparing) {
-            releaseWhenPrepared = true
-            return
-        }
+    private fun releaseNow() {
         val current = player
         player = null
         if (current != null) {
@@ -262,6 +262,8 @@ private class PreviewPlayback(private val handler: android.os.Handler) {
             current.setOnErrorListener(null)
             runCatching { current.release() }
         }
+        releaseWaiters.forEach { it.complete(Unit) }
+        releaseWaiters.clear()
     }
 }
 
@@ -537,7 +539,7 @@ fun SelectScreen(
     settings: PlayerSettings,
     onSettings: (PlayerSettings) -> Unit,
     sfx: SfxPlayer?,
-    onDecide: (SongEntry, String) -> Unit,
+    onDecide: (SongEntry, String, CompletableFuture<Unit>) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -584,9 +586,6 @@ fun SelectScreen(
     androidx.compose.runtime.LaunchedEffect(browseSong?.dir?.absolutePath) {
         val song = browseSong
         previewPlayback.play(song?.audioFile?.absolutePath, song?.previewStart ?: 0.0)
-    }
-    fun stopPreview() {
-        previewPlayback.stop()
     }
     // One browse difficulty for the whole grid, persisted in settings: every card shows it.
     val activeDiff = settings.currentDifficulty
@@ -842,8 +841,11 @@ fun SelectScreen(
                         val song = browseSong
                         if (song != null && activeDiff in song.charts) {
                             sfx?.play("decide")
-                            stopPreview()
-                            onDecide(song, activeDiff)
+                            onDecide(
+                                song,
+                                activeDiff,
+                                previewPlayback.stopAndRelease(),
+                            )
                         }
                     },
                 )

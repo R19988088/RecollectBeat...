@@ -23,8 +23,8 @@ internal object StartupAssets {
     }
 
     /** Blocks a background loader until the first skin/animation install has finished queueing. */
-    fun awaitReady(timeoutMs: Long = 5_000L) {
-        runCatching { ready.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    fun awaitReady() {
+        ready.get()
     }
 }
 

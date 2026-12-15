@@ -60,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.util.concurrent.CompletableFuture
 import kotlin.math.roundToLong
 
 private const val TAG = "RecollectBeat"
@@ -345,6 +346,7 @@ fun PlayScreen(
     onSettings: (PlayerSettings) -> Unit,
     entry: SongEntry,
     difficulty: String,
+    previewReleased: CompletableFuture<Unit>,
     sfx: SfxPlayer?,
     onExit: () -> Unit,
 ) {
@@ -371,7 +373,7 @@ fun PlayScreen(
     var reloadId by remember { mutableIntStateOf(0) }
     // Read the same settings that Compose displays. A READY button can change
     // them and request another load in the same UI event.
-    LaunchedEffect(songDir, difficulty, settings.playColor, settings.hiSpeed, settings.gaugeRule, settings.dualPlay, settings.justCollection, settings.showOpponent, settings.autoplay, settings.judgeAreaPercent, reloadId) {
+    LaunchedEffect(songDir, difficulty, previewReleased, settings.playColor, settings.hiSpeed, settings.gaugeRule, settings.dualPlay, settings.justCollection, settings.showOpponent, settings.autoplay, settings.judgeAreaPercent, reloadId) {
         load = LoadState.Loading
         hud = null
         hudFrame.intValue = 0
@@ -380,6 +382,7 @@ fun PlayScreen(
         keepCaptions.value = emptyList()
         val reply = withContext(songLoadDispatcher) {
             StartupAssets.awaitReady()
+            previewReleased.join()
             runCatching {
                 RbPlayer.nativeLoadSong(
                     songDir,
@@ -400,11 +403,12 @@ fun PlayScreen(
     }
 
     // Native hit-sound decoding is not free; unpack/install on IO before the chart can start.
-    LaunchedEffect(settings.hitSound, hitSfxReloadId) {
+    LaunchedEffect(settings.hitSound, hitSfxReloadId, previewReleased) {
         installedHitSound = null
         hitSfxFailure = null
         val result = withContext(songLoadDispatcher) {
             StartupAssets.awaitReady()
+            previewReleased.join()
             runCatching { installHitSfx(context, settings.hitSound) }
         }
         result.onSuccess { installed ->

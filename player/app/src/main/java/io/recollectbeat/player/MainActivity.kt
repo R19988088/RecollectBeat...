@@ -13,12 +13,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.recollectbeat.player.ui.RecollectBeatTheme
+import java.util.concurrent.CompletableFuture
 
 /** Two screens for now: song select owns the library, play is entered via DECIDE. */
 private sealed interface Screen {
     data object Select : Screen
 
-    data class Play(val song: SongEntry, val difficulty: String) : Screen
+    data class Play(
+        val song: SongEntry,
+        val difficulty: String,
+        val previewReleased: CompletableFuture<Unit>,
+    ) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -58,8 +63,8 @@ fun RecollectBeatApp() {
                 next.save(context)
             },
             sfx = sfx,
-            onDecide = { song, diff ->
-                screen = Screen.Play(song, diff)
+            onDecide = { song, diff, previewReleased ->
+                screen = Screen.Play(song, diff, previewReleased)
             },
         )
 
@@ -74,6 +79,7 @@ fun RecollectBeatApp() {
                 },
                 entry = current.song,
                 difficulty = current.difficulty,
+                previewReleased = current.previewReleased,
                 sfx = sfx,
                 onExit = { screen = Screen.Select },
             )
