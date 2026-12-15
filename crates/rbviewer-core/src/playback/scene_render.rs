@@ -248,12 +248,12 @@ pub(super) struct MotionHistory {
 
 impl MotionHistory {
     pub(super) fn record(&mut self, frame: i32, actors: &[Actor], runtime: &rbsim::Runtime) {
-        self.reflec.record(frame, actors, runtime);
         if self.holds.len() != runtime.len() {
             self.holds.resize_with(runtime.len(), || None);
             self.switches.resize_with(runtime.len(), || None);
         }
         for actor in actors {
+            self.reflec.claim(frame, actor);
             let note = runtime.note(actor.note_index);
             if actor.alive && note.top && note.is_local() && actor.c0 >= 0 {
                 let column = (note.target_point().0 / (rbsim::SCREEN_W / 3)) as usize;
@@ -304,6 +304,7 @@ impl MotionHistory {
                 self.switches[note.index] = None;
             }
         }
+        self.reflec.finish(frame, actors, runtime);
     }
 
     pub(super) fn clear(&mut self) {

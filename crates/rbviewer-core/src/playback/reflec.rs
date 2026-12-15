@@ -18,29 +18,46 @@ pub(super) struct ReflecPool {
 }
 
 impl ReflecPool {
-    pub fn record(&mut self, frame: i32, actors: &[Actor], runtime: &Runtime) {
-        for actor in actors {
-            if actor.reflec_frame == Some(frame) {
-                if let Some(slot) = self
-                    .slots
-                    .iter_mut()
-                    .find(|s| s.note.is_none() && s.particles.is_empty())
-                {
-                    slot.note = Some(actor.note_index);
-                }
-            }
+    pub fn claim(&mut self, frame: i32, actor: &Actor) {
+        if actor.reflec_frame != Some(frame) {
+            return;
         }
+        if let Some(slot) = self
+            .slots
+            .iter_mut()
+            .find(|s| s.note.is_none() && s.particles.is_empty())
+        {
+            slot.note = Some(actor.note_index);
+        }
+    }
+
+    pub fn finish(&mut self, frame: i32, actors: &[Actor], runtime: &Runtime) {
         for slot in &mut self.slots {
             // Particle updates precede the flight update. Alpha starts at 80% and
             // falls by three percentage points per step (/).
             slot.particles.retain(|p| frame - p.start < 27);
+        }
+        if self.slots.iter().all(|slot| slot.note.is_none()) {
+            return;
+        }
+
+        let mut actor_indices = [None; 6];
+        for (actor_index, actor) in actors.iter().enumerate() {
+            if !actor.alive || actor.head_done {
+                continue;
+            }
+            for (slot_index, slot) in self.slots.iter().enumerate() {
+                if slot.note == Some(actor.note_index) && actor_indices[slot_index].is_none() {
+                    actor_indices[slot_index] = Some(actor_index);
+                }
+            }
+        }
+
+        for (slot_index, slot) in self.slots.iter_mut().enumerate() {
             let Some(note_index) = slot.note else {
                 continue;
             };
-            let Some(actor) = actors
-                .iter()
-                .find(|a| a.note_index == note_index && a.alive && !a.head_done)
-            else {
+            let Some(actor) = actor_indices[slot_index].map(|index| &actors[index]) else {
                 slot.note = None;
                 slot.flight = None;
                 continue;
