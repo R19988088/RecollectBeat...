@@ -3,7 +3,8 @@
 use super::note_animation::NoteClips;
 use super::notes::fallback_head;
 use super::primitives::{
-    note_color, push_rect, push_rotated_rect, push_sprite_rotated, push_sprite_rotated_uv,
+    note_color, push_rect, push_rotated_rect, push_sprite_rotated, push_sprite_rotated_uv_trig,
+    rotation_sin_cos,
 };
 use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
@@ -80,42 +81,58 @@ pub(super) fn draw(
     let tail = note.tail_pos.unwrap_or(head);
     let tint = [1.0, 1.0, 1.0, alpha];
     let color = note_color(Kind::Long, note.top, note.red);
-    let draw_sprite =
-        |out: &mut Vec<_>, role: Part, pos: (f32, f32), angle, chord: Option<f32>, additive| {
-            let Some(sk) = skin else { return false };
-            let Some((s, uv)) = sk.hot_uv(role).filter(|(s, _)| s.w > 0 && s.h > 0) else {
-                return false;
-            };
-            // anchors the body at its top centre (the tail).
-            // scales its native height by the chord / 312.
-            let ((x, y), height) = if let Some(length) = chord {
-                let ratio = s.h as f32 / 312.0;
-                let center = (
-                    tail.0 + (head.0 - tail.0) * (ratio * 0.5),
-                    tail.1 + (head.1 - tail.1) * (ratio * 0.5),
-                );
-                (center, length * ratio)
-            } else {
-                (pos, s.h as f32 * scale)
-            };
-            push_sprite_rotated_uv(
-                out,
-                x,
-                y,
-                s.w as f32 * scale,
-                height,
-                uv,
-                tint,
-                srgb,
-                angle,
-                additive,
-            );
-            true
+    let (tail_sin, tail_cos) = rotation_sin_cos(note.tail_angle);
+    let (body_sin, body_cos) = rotation_sin_cos(note.body_angle);
+    let draw_sprite = |out: &mut Vec<_>,
+                       role: Part,
+                       pos: (f32, f32),
+                       sin: f32,
+                       cos: f32,
+                       chord: Option<f32>,
+                       additive| {
+        let Some(sk) = skin else { return false };
+        let Some((s, uv)) = sk.hot_uv(role).filter(|(s, _)| s.w > 0 && s.h > 0) else {
+            return false;
         };
+        // anchors the body at its top centre (the tail).
+        // scales its native height by the chord / 312.
+        let ((x, y), height) = if let Some(length) = chord {
+            let ratio = s.h as f32 / 312.0;
+            let center = (
+                tail.0 + (head.0 - tail.0) * (ratio * 0.5),
+                tail.1 + (head.1 - tail.1) * (ratio * 0.5),
+            );
+            (center, length * ratio)
+        } else {
+            (pos, s.h as f32 * scale)
+        };
+        push_sprite_rotated_uv_trig(
+            out,
+            x,
+            y,
+            s.w as f32 * scale,
+            height,
+            uv,
+            tint,
+            srgb,
+            sin,
+            cos,
+            additive,
+        );
+        true
+    };
     let length = note.body_visible_px;
     if length > 0.0 {
         let center = ((head.0 + tail.0) * 0.5, (head.1 + tail.1) * 0.5);
-        if !draw_sprite(out, parts.body, tail, note.tail_angle, Some(length), true) {
+        if !draw_sprite(
+            out,
+            parts.body,
+            tail,
+            tail_sin,
+            tail_cos,
+            Some(length),
+            true,
+        ) {
             push_rotated_rect(
                 out,
                 center.0,
@@ -156,20 +173,22 @@ pub(super) fn draw(
 
     // enables both cap sprites at initialization. They remain at
     // the tail even when the head is still waiting or the strip is fully retracted.
-    let fill = draw_sprite(out, parts.tail_fill, tail, note.tail_angle, None, true);
+    let fill = draw_sprite(out, parts.tail_fill, tail, tail_sin, tail_cos, None, true);
     // Both fills have priority 0x3d. The opaque cap rim (0x28) covers them.
     // also sets additive blending on the head background.
-    if !draw_sprite(out, parts.fill, head, note.body_angle, None, true) {
+    if !draw_sprite(out, parts.fill, head, body_sin, body_cos, None, true) {
+        let (flipped_sin, flipped_cos) = rotation_sin_cos(note.body_angle + std::f32::consts::PI);
         draw_sprite(
             out,
             parts.tail_fill,
             head,
-            note.body_angle + std::f32::consts::PI,
+            flipped_sin,
+            flipped_cos,
             None,
             true,
         );
     }
-    let rim = draw_sprite(out, parts.tail, tail, note.tail_angle, None, false);
+    let rim = draw_sprite(out, parts.tail, tail, tail_sin, tail_cos, None, false);
     if !fill && !rim {
         push_rotated_rect(
             out,
@@ -183,7 +202,7 @@ pub(super) fn draw(
             note.tail_angle,
         );
     }
-    if !draw_sprite(out, parts.head, head, note.body_angle, None, false) {
+    if !draw_sprite(out, parts.head, head, body_sin, body_cos, None, false) {
         fallback_head(out, note, scale, srgb);
     }
     // Tail particles occupy AFP priority 63, above the rim and head.
@@ -201,7 +220,7 @@ pub(super) fn draw(
             } else {
                 HotRole::HoldTailLightBlue
             };
-            draw_sprite(out, key, tail, note.tail_angle, None, true);
+            draw_sprite(out, key, tail, tail_sin, tail_cos, None, true);
         }
     }
 }

@@ -44,11 +44,12 @@ function frames() {
 }
 
 function redrawBounds() {
-  const clips = [];
+  const fills = [];
   const ctx = {
-    save() {}, restore() {}, beginPath() {}, clip() {}, fillRect() {}, fillText() {},
+    save() {}, restore() {}, beginPath() {}, clip() {}, fillText() {},
     moveTo() {}, lineTo() {}, closePath() {}, fill() {},
-    rect(left, top, width) { clips.push([left, left + width]); },
+    rect() {},
+    fillRect(left, top, width) { fills.push([left, left + width]); },
   };
   const snapshot = { first: 0, end: 10, time: 5, ab: {}, density: { counts: Array(500).fill(1) } };
   const view = new TimelineView({
@@ -56,27 +57,31 @@ function redrawBounds() {
     getSnapshot: () => snapshot, windowRef: { devicePixelRatio: 2 },
   });
   view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(fills[0], [0, 1000]);
   for (const time of [5.01, 5]) {
+    fills.length = 0;
     snapshot.time = time;
     view.draw();
-    const [left, right] = clips.at(-1);
+    const [left, right] = fills[0];
     assert.ok(left <= 492 && right >= 509 && right - left < 30);
   }
+  fills.length = 0;
   snapshot.ab.a = 4;
   view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(fills[0], [0, 1000]);
+  fills.length = 0;
   snapshot.hoverTime = 2;
   view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(fills[0], [0, 1000]);
 }
 
 function redrawThreshold() {
-  const clips = [];
+  const fills = [];
   const ctx = {
-    save() {}, restore() {}, beginPath() {}, clip() {}, fillRect() {}, fillText() {},
+    save() {}, restore() {}, beginPath() {}, clip() {}, fillText() {},
     moveTo() {}, lineTo() {}, closePath() {}, fill() {},
-    rect(left, top, width) { clips.push([left, left + width]); },
+    rect() {},
+    fillRect(left, top, width) { fills.push([left, left + width]); },
   };
   const snapshot = {
     first: 0,
@@ -91,45 +96,47 @@ function redrawThreshold() {
     windowRef: { devicePixelRatio: 2 },
   });
 
-  view.draw();
-  assert.equal(clips.length, 1);
+  const redraw = () => {
+    fills.length = 0;
+    view.draw();
+    return fills.length ? fills[0] : null;
+  };
+
+  assert.deepEqual(redraw(), [0, 1000]);
 
   for (const time of [5.001, 5.003, 5.004]) {
     snapshot.time = time;
-    view.draw();
+    assert.equal(redraw(), null, 'sub-pixel playhead movement must not repaint');
   }
-  assert.equal(clips.length, 1, 'sub-pixel playhead movement must not repaint');
 
   snapshot.time = 5.006;
-  view.draw();
-  assert.equal(clips.length, 2, 'accumulated playhead movement must repaint');
-  assert.ok(clips.at(-1)[1] - clips.at(-1)[0] < 30, 'threshold repaint should stay partial');
+  let range = redraw();
+  assert.ok(range, 'accumulated playhead movement must repaint');
+  assert.ok(range[1] - range[0] < 30, 'threshold repaint should stay partial');
 
   snapshot.time = 5.0065;
   view.invalidate();
-  view.draw();
-  assert.equal(clips.length, 3, 'invalidate must repaint without playhead movement');
-  assert.ok(clips.at(-1)[1] - clips.at(-1)[0] < 30, 'forced repaint should keep dirty-region clipping');
+  range = redraw();
+  assert.ok(range, 'invalidate must repaint without playhead movement');
+  assert.ok(range[1] - range[0] < 30, 'forced repaint should keep dirty-region clipping');
 
   snapshot.ab.a = 4;
-  view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(redraw(), [0, 1000]);
 
   snapshot.hoverTime = 2;
-  view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(redraw(), [0, 1000]);
 
   snapshot.density = { counts: Array(100).fill(2), max: 2 };
-  view.draw();
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(redraw(), [0, 1000]);
 }
 
 function pixelRatioChangeInvalidates() {
-  const clips = [];
+  const fills = [];
   const ctx = {
-    save() {}, restore() {}, beginPath() {}, clip() {}, fillRect() {}, fillText() {},
+    save() {}, restore() {}, beginPath() {}, clip() {}, fillText() {},
     moveTo() {}, lineTo() {}, closePath() {}, fill() {},
-    rect(left, top, width) { clips.push([left, left + width]); },
+    rect() {},
+    fillRect(left, top, width) { fills.push([left, left + width]); },
   };
   const canvas = { width: 900, height: 30, getContext: () => ctx };
   const wrap = { clientWidth: 600, clientHeight: 20 };
@@ -150,8 +157,9 @@ function pixelRatioChangeInvalidates() {
     windowRef,
   });
   view.resize();
+  fills.length = 0;
   view.draw();
-  assert.equal(clips.length, 1);
+  assert.equal(fills.length > 0, true);
 
   wrap.clientWidth = 450;
   wrap.clientHeight = 15;
@@ -159,8 +167,9 @@ function pixelRatioChangeInvalidates() {
   view.resize();
   assert.deepEqual([canvas.width, canvas.height], [900, 30]);
   assert.equal(resizeCalls, 2);
+  fills.length = 0;
   view.draw();
-  assert.equal(clips.length, 2, 'pixel-ratio change must repaint even at the same backing size');
+  assert.equal(fills.length > 0, true, 'pixel-ratio change must repaint even at the same backing size');
 }
 
 function cachedLayers() {
@@ -192,6 +201,7 @@ function cachedLayers() {
 
   const clips = [];
   const blits = [];
+  const fills = [];
   let layerClip = null;
   const ctx = {
     fillStyle: '',
@@ -200,7 +210,9 @@ function cachedLayers() {
     restore() {},
     beginPath() {},
     clip() {},
-    fillRect() {},
+    fillRect(left, top, width, height) {
+      fills.push({ style: this.fillStyle, left, top, width, height });
+    },
     fillText() {},
     moveTo() {},
     lineTo() {},
@@ -270,22 +282,47 @@ function cachedLayers() {
     [[0, 1000], [0, 500]],
     'first paint blits the whole dark layer and only the played gold prefix',
   );
+  assert.equal(clips.length, 0, 'a full repaint skips clip state');
 
   snapshot.time = 5.2;
   view.draw();
   assert.equal(created, 2, 'playhead movement reuses cached layers');
-  assert.ok(clips.at(-1)[1] - clips.at(-1)[0] < 80, 'cached repaint stays clipped to the playhead');
+  assert.ok(blits.at(-1).destinationWidth < 80, 'cached repaint stays bounded to the playhead');
+  assert.ok(blits.at(-2).destinationWidth < 80, 'dark layer blit stays bounded to the playhead');
   assert.equal(blits.length, 4);
+  assert.equal(clips.length, 0, 'a partial repaint without in-region markers skips clip state');
 
   snapshot.hoverTime = 2;
   view.draw();
   assert.equal(created, 2, 'hover repaint reuses cached layers');
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.deepEqual(
+    blits.slice(-2).map(entry => [entry.destinationX, entry.destinationWidth]),
+    [[0, 1000], [0, 520]],
+    'a hover change repaints the whole timeline',
+  );
+  assert.equal(blits.length, 6);
+  assert.equal(clips.length, 0);
 
   snapshot.ab.a = 2;
   view.draw();
-  assert.equal(created, 4, 'A-B marker changes rebuild layers with the shaded loop region');
-  assert.deepEqual(clips.at(-1), [0, 1000]);
+  assert.equal(created, 4, 'A-B marker changes rebuild the layers with the shaded loop region');
+  assert.equal(blits.length, 8);
+
+  snapshot.hoverTime = 5.2;
+  view.draw();
+  snapshot.time = 5.21;
+  view.draw();
+  assert.equal(created, 4, 'a moving hover marker still reuses cached layers');
+  assert.equal(clips.length, 0, 'an in-region hover line stays inside the dirty region');
+  assert.equal(blits.length, 12);
+
+  snapshot.ab = { a: 5.1, b: 5.3 };
+  view.draw();
+  snapshot.time = 5.22;
+  view.draw();
+  assert.equal(created, 6, 'moving A-B markers still reuse cached layers');
+  assert.equal(blits.length, 16);
+  assert.equal(clips.length, 1, 'labels that extend into the dirty region redraw clipped');
 }
 
 redrawBounds();

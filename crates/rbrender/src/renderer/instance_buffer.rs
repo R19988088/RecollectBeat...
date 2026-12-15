@@ -54,7 +54,7 @@ fn f16_bits_fast(value: f32) -> u16 {
         return sign as u16;
     }
     let exp = abs >> 23;
-    if (113..=142).contains(&exp) {
+    if exp.wrapping_sub(113) <= 29 {
         let rem = abs & 0x1fff;
         let lsb = (abs >> 13) & 1;
         let round = u32::from(rem > 0x1000 || (rem == 0x1000 && lsb == 1));
@@ -77,7 +77,7 @@ fn f16_bits(value: f32) -> u16 {
 }
 
 impl From<&Instance> for GpuInstance {
-    #[inline]
+    #[inline(always)]
     fn from(instance: &Instance) -> Self {
         debug_assert_eq!(instance.flags & !0xffff, 0);
         #[inline(always)]

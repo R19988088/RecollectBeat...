@@ -84,7 +84,9 @@ const state = {
   diagnosticsAt: -Infinity,
 };
 
-const HUD_INTERVAL_MS = 100;
+// The HUD is a diagnostic readout; 4 Hz keeps its DOM writes out of the render budget while the
+// in-game score and combo stay on the canvas at full frame rate.
+const HUD_INTERVAL_MS = 250;
 const DIAGNOSTICS_INTERVAL_MS = 1000;
 
 // Reused by the render loop so per-frame clock, boundary and timeline reads do not allocate.
@@ -1071,7 +1073,7 @@ function updateHud() {
   }
   let hud;
   try {
-    hud = state.viewer.state();
+    hud = state.viewer.hud();
   } catch {
     return;
   }

@@ -139,6 +139,19 @@ pub struct SwitchRing {
     pub diagonal: bool,
 }
 
+/// Rounded terminal alpha after each ordinary-hold retraction step. The bit patterns are the
+/// exact result of repeatedly subtracting `0.15` in `f32` and clamping at zero.
+const TERMINAL_HOLD_ALPHA: [f32; 8] = [
+    1.0,
+    f32::from_bits(0x3f59_999a),
+    f32::from_bits(0x3f33_3334),
+    f32::from_bits(0x3f0c_ccce),
+    f32::from_bits(0x3ecc_cccf),
+    f32::from_bits(0x3e80_0002),
+    f32::from_bits(0x3dcc_ccd4),
+    0.0,
+];
+
 impl SceneNote {
     /// Entry opacity over the source object's waiting beat.
     pub fn entry_alpha(&self) -> f32 {
@@ -152,12 +165,11 @@ impl SceneNote {
     /// The ordinary hold stays bright while its tail approaches the pinned head.
     /// The terminal state reduces actor alpha by 0.15 per step (/).
     pub fn opacity(&self) -> f32 {
-        if self.semantic_kind() == Some(Kind::Long) && self.body_steps > 0 {
+        if self.kind == Kind::Long.code() && self.body_steps > 0 {
             // The cabinet subtracts 0.15f at each update. Its rounded alpha
             // also applies to the cap throughout all seven terminal steps.
-            let steps = (1 - self.body_steps - self.c0).clamp(0, 7);
-            let alpha = (0..steps).fold(1.0_f32, |v, _| (v - 0.15).max(0.0));
-            return self.entry_alpha() * alpha;
+            let steps = (1 - self.body_steps - self.c0).clamp(0, 7) as usize;
+            return self.entry_alpha() * TERMINAL_HOLD_ALPHA[steps];
         }
         self.entry_alpha()
     }
@@ -504,7 +516,7 @@ pub struct Scene {
 
 #[cfg(test)]
 mod tests {
-    use super::{SceneCaption, SceneGeo, SceneNote};
+    use super::{SceneCaption, SceneGeo, SceneNote, TERMINAL_HOLD_ALPHA};
     use rbchart::Kind;
     use rbsim::Grade;
 
@@ -572,6 +584,25 @@ mod tests {
         assert_eq!(chained.chain_next_index(), Some(3));
         chained.chain_next = -1;
         assert_eq!(chained.chain_next_index(), None);
+    }
+
+    #[test]
+    fn terminal_hold_alpha_table_matches_repeated_subtraction() {
+        let mut expected = 1.0_f32;
+        for &actual in &TERMINAL_HOLD_ALPHA {
+            assert_eq!(actual.to_bits(), expected.to_bits());
+            expected = (expected - 0.15).max(0.0);
+        }
+        let mut hold = note(Kind::Long.code());
+        hold.body_steps = 20;
+        hold.c0 = 1 - hold.body_steps;
+        assert_eq!(hold.opacity(), 1.0);
+        hold.c0 = 1 - hold.body_steps - 3;
+        assert_eq!(hold.opacity(), TERMINAL_HOLD_ALPHA[3]);
+        hold.c0 = 1 - hold.body_steps - 7;
+        assert_eq!(hold.opacity(), 0.0);
+        hold.c0 = 1 - hold.body_steps - 20;
+        assert_eq!(hold.opacity(), 0.0);
     }
 
     #[test]

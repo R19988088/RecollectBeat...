@@ -38,6 +38,11 @@ export class ViewerBridge {
     return parseJson(this.raw.state_json());
   }
 
+  hud() {
+    if (typeof this.raw.hud_json !== 'function') return this.state();
+    return parseJson(this.raw.hud_json());
+  }
+
   loaded() {
     return parseJson(this.raw.loaded_json());
   }

@@ -1,7 +1,9 @@
 //! Switch body, boundary artwork and head (/ ).
 
 use super::note_animation::{switch_body, switch_head, tag, NoteClips};
-use super::primitives::{note_color, push_rotated_rect, push_sprite_rotated_uv};
+use super::primitives::{
+    note_color, push_rotated_rect, push_sprite_rotated_uv_trig, rotation_sin_cos,
+};
 use super::skin::HotRole;
 use super::{Instance, Skin};
 use crate::animation::Role;
@@ -15,12 +17,15 @@ pub(super) fn draw(
     scale: f32,
     srgb: bool,
 ) {
+    let (art_sin, art_cos) = rotation_sin_cos(note.body_angle);
     let art = SwitchArt {
         skin,
         clips,
         scale,
         srgb,
         angle: note.body_angle,
+        sin: art_sin,
+        cos: art_cos,
     };
     let head = (note.x, note.y);
     let opacity = note.opacity();
@@ -168,6 +173,8 @@ struct SwitchArt<'a> {
     scale: f32,
     srgb: bool,
     angle: f32,
+    sin: f32,
+    cos: f32,
 }
 
 impl SwitchArt<'_> {
@@ -183,7 +190,7 @@ impl SwitchArt<'_> {
         let Some((sprite, uv)) = skin.hot_uv(role) else {
             return false;
         };
-        push_sprite_rotated_uv(
+        push_sprite_rotated_uv_trig(
             out,
             x,
             y,
@@ -192,7 +199,8 @@ impl SwitchArt<'_> {
             uv,
             [1.0, 1.0, 1.0, alpha],
             self.srgb,
-            self.angle,
+            self.sin,
+            self.cos,
             false,
         );
         true
@@ -272,8 +280,12 @@ impl SwitchArt<'_> {
             if self.atlas(out, highlight, pos, None, opacity * alpha) {
                 out.last_mut().unwrap().flags |= 8;
             }
+            let angle = self.angle - rotation;
+            let (sin, cos) = rotation_sin_cos(angle);
             let rotating = Self {
-                angle: self.angle - rotation,
+                angle,
+                sin,
+                cos,
                 ..*self
             };
             if rotating.atlas(out, HotRole::SwitchHeadGlint, pos, None, opacity) {

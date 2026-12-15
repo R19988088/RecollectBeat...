@@ -26,6 +26,7 @@ function rawBinding() {
     apply_collection() {},
     backend: () => 'fake',
     state_json: () => json({ frame: 12 }),
+    hud_json: () => json({ loaded: true, frame: 12 }),
     loaded_json: () => json({ loaded: true }),
     debug_json: () => json({ scene: null }),
     diagnostics_json: () => json({ device_lost: false }),
@@ -65,6 +66,8 @@ function adapterContract() {
   const viewer = new ViewerBridge(raw);
   assert.equal(viewer.backend(), 'fake');
   assert.deepEqual(viewer.state(), { frame: 12 });
+  assert.deepEqual(viewer.hud(), { loaded: true, frame: 12 });
+  assert.deepEqual(new ViewerBridge({ ...raw, hud_json: undefined }).hud(), { frame: 12 });
   assert.deepEqual(viewer.loaded(), { loaded: true });
   assert.deepEqual(viewer.debug(), { scene: null });
   assert.deepEqual(viewer.diagnostics(), { device_lost: false });

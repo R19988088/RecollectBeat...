@@ -214,17 +214,50 @@ pub(super) fn push_sprite_rotated_uv(
     rotation: f32,
     additive: bool,
 ) {
+    let (rotation_sin, rotation_cos) = rotation_sin_cos(rotation);
+    push_sprite_rotated_uv_trig(
+        out,
+        x,
+        y,
+        w,
+        h,
+        uv,
+        color,
+        surface_srgb,
+        rotation_sin,
+        rotation_cos,
+        additive,
+    );
+}
+
+/// The two fixed orb orientations dominate dense scenes.
+pub(super) fn rotation_sin_cos(angle: f32) -> (f32, f32) {
+    if angle == 0.0 {
+        (0.0, 1.0)
+    } else if angle == std::f32::consts::PI {
+        (0.0, -1.0)
+    } else {
+        angle.sin_cos()
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_sprite_rotated_uv_trig(
+    out: &mut Vec<Instance>,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    uv: [f32; 4],
+    color: [f32; 4],
+    surface_srgb: bool,
+    rotation_sin: f32,
+    rotation_cos: f32,
+    additive: bool,
+) {
     if w <= 0.0 || h <= 0.0 {
         return;
     }
-    // The two fixed orb orientations dominate dense scenes.
-    let (rotation_sin, rotation_cos) = if rotation == 0.0 {
-        (0.0, 1.0)
-    } else if rotation == std::f32::consts::PI {
-        (0.0, -1.0)
-    } else {
-        rotation.sin_cos()
-    };
     out.push(Instance {
         center: [x, y],
         half: [w * 0.5, h * 0.5],

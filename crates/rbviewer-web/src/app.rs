@@ -681,6 +681,44 @@ impl Viewer {
         self.state_value().to_string()
     }
 
+    /// Lightweight HUD snapshot: only the values the status readout uses, without the full
+    /// option set or `game_state` arrays.
+    pub fn hud_json(&self) -> String {
+        let loaded = self.playback.is_some();
+        let mode = self.options.mode.as_str();
+        let Some(playback) = &self.playback else {
+            return json!({ "loaded": false, "options": { "mode": mode } }).to_string();
+        };
+        let local = self
+            .last_scene
+            .as_ref()
+            .map(|s| s.notes.iter().filter(|n| n.local).count())
+            .unwrap_or(0);
+        let total = self.last_scene.as_ref().map(|s| s.notes.len()).unwrap_or(0);
+        let bpm = self
+            .last_scene
+            .as_ref()
+            .map(|s| s.bpm)
+            .unwrap_or_else(|| playback.runtime().field_bpm_at(playback.frame()));
+        let hash = match playback.hash() {
+            Some(hash) => json!(format!("0x{hash:016x}")),
+            None => Value::Null,
+        };
+        let game = playback
+            .game_state()
+            .map(|state| json!({ "events": state.events }));
+        json!({
+            "loaded": loaded,
+            "frame": playback.frame(),
+            "bpm": bpm,
+            "hash": hash,
+            "visible": { "local": local, "opponent": total - local },
+            "game": game,
+            "options": { "mode": mode },
+        })
+        .to_string()
+    }
+
     /// Compare the current chart with an arcade capture supplied as a JSON array of
     /// `[frame, note, x, y, c0m, counter, judged]` rows. Runs the same model/frame checks as the native
     /// `arcade` test; used by the browser verification.
