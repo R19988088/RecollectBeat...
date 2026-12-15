@@ -98,8 +98,7 @@ impl Output {
             }
         };
 
-        #[allow(unused_mut)]
-        let mut stream_config = chosen.config();
+        let stream_config = chosen.config();
         // Android: a fixed ~5 ms callback (cpal caps the AAudio buffer at twice it)
         // keeps both the wait for the next callback and the queued output small.
         // Combined with the low-latency performance mode from cpal's `realtime`
@@ -107,10 +106,10 @@ impl Output {
         // the judgement step. The callback anchors carry the real playback
         // timestamp, so the smaller buffer does not shift chart sync.
         #[cfg(target_os = "android")]
-        {
-            let frames = (rate / 200).clamp(64, 480);
-            stream_config.buffer_size = cpal::BufferSize::Fixed(frames);
-        }
+        let stream_config = cpal::StreamConfig {
+            buffer_size: cpal::BufferSize::Fixed((rate / 200).clamp(64, 480)),
+            ..stream_config
+        };
         let anchor = Arc::new(AnchorStore::new());
         let callback_anchor = Arc::clone(&anchor);
         let callback_mixer = Arc::clone(&mixer);
