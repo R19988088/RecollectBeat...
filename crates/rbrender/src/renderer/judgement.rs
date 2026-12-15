@@ -1,19 +1,20 @@
 //!. The six-slot caption actor plays for thirty steps (,
 //! ). Each grade has its own entrance and then holds the last pose.
 use super::lettering::{glyph, Glyph};
+use super::skin::HotRole;
 use super::{Instance, Skin};
 use rbviewer_core::scene::Grade;
 
 const JUST: [Glyph; 4] = [
-    glyph("judge_just_00", 531, 166, 92, 40),
-    glyph("judge_just_01", 626, 166, 92, 40),
-    glyph("judge_just_02", 721, 166, 92, 40),
-    glyph("judge_just_03", 816, 166, 92, 40),
+    glyph(HotRole::GlyphJudgeJust0, 531, 166, 92, 40),
+    glyph(HotRole::GlyphJudgeJust1, 626, 166, 92, 40),
+    glyph(HotRole::GlyphJudgeJust2, 721, 166, 92, 40),
+    glyph(HotRole::GlyphJudgeJust3, 816, 166, 92, 40),
 ];
-const GREAT: Glyph = glyph("judge_great", 531, 213, 124, 32);
-const GOOD: Glyph = glyph("judge_good", 658, 213, 116, 32);
-const KEEP: Glyph = glyph("judge_keep", 777, 213, 96, 32);
-const MISS: Glyph = glyph("judge_miss", 876, 213, 92, 32);
+const GREAT: Glyph = glyph(HotRole::GlyphJudgeGreat, 531, 213, 124, 32);
+const GOOD: Glyph = glyph(HotRole::GlyphJudgeGood, 658, 213, 116, 32);
+const KEEP: Glyph = glyph(HotRole::GlyphJudgeKeep, 777, 213, 96, 32);
+const MISS: Glyph = glyph(HotRole::GlyphJudgeMiss, 876, 213, 92, 32);
 
 pub(super) fn draw(
     out: &mut Vec<Instance>,

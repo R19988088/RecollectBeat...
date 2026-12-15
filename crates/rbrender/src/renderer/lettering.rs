@@ -1,17 +1,18 @@
 //! Built-in lettering shares one atlas. Each cutout is independently replaceable.
 use super::primitives::push_sprite_rotated;
+use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 
 pub(super) const SHEET_SIZE: [u32; 2] = [1024, 432];
 
 pub(super) struct Glyph {
-    name: &'static str,
+    role: HotRole,
     cell: Sprite,
 }
 
-pub(super) const fn glyph(name: &'static str, x: u32, y: u32, w: u32, h: u32) -> Glyph {
+pub(super) const fn glyph(role: HotRole, x: u32, y: u32, w: u32, h: u32) -> Glyph {
     Glyph {
-        name,
+        role,
         cell: Sprite { x, y, w, h },
     }
 }
@@ -31,8 +32,7 @@ impl Glyph {
         if alpha == 0 || scale.contains(&0.0) {
             return;
         }
-        let external =
-            skin.and_then(|sk| Some((sk.role_or(self.name, self.name)?, sk.atlas_w, sk.atlas_h)));
+        let external = skin.and_then(|sk| Some((sk.hot(self.role)?, sk.atlas_w, sk.atlas_h)));
         let [w, h] = SHEET_SIZE;
         let (sprite, w, h) = external.unwrap_or((&self.cell, w, h));
         push_sprite_rotated(

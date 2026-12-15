@@ -1,10 +1,20 @@
 //! Built-in ordinary-stage READY lettering.
 use super::primitives::{push_rect, push_sprite_rotated};
+use super::skin::resolve_role_or;
 use super::{Instance, Skin, Sprite};
 use rbviewer_core::layout::{PLAY_H, PLAY_W};
+use rustc_hash::FxHashMap;
 
 const SHEET_W: u32 = 448;
 const SHEET_H: u32 = 512;
+const NAMES: [&str; 6] = [
+    "ready_text_00",
+    "ready_text_01",
+    "ready_text_02",
+    "ready_text_03",
+    "ready_text_all_00",
+    "ready_text_all_01",
+];
 
 const fn cell(x: u32, y: u32, w: u32, h: u32) -> Sprite {
     Sprite { x, y, w, h }
@@ -30,16 +40,9 @@ impl Letters {
     };
 
     fn from_skin(sk: &Skin) -> Option<Self> {
-        let find = |name| sk.role_or(name, name).copied();
+        let cells = sk.ready_letters()?;
         Some(Self {
-            cells: [
-                find("ready_text_00")?,
-                find("ready_text_01")?,
-                find("ready_text_02")?,
-                find("ready_text_03")?,
-                find("ready_text_all_00")?,
-                find("ready_text_all_01")?,
-            ],
+            cells: *cells,
             atlas: [sk.atlas_w, sk.atlas_h],
         })
     }
@@ -77,6 +80,22 @@ impl Letters {
         let quad = out.last_mut().unwrap();
         quad.uv_max[0] = quad.uv_min[0] + (quad.uv_max[0] - quad.uv_min[0]) * reveal;
     }
+}
+
+pub(super) fn build_hot(
+    roles: &FxHashMap<String, Sprite>,
+    sprites: &FxHashMap<String, Sprite>,
+) -> Option<[Sprite; 6]> {
+    let mut cells = [Sprite {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    }; 6];
+    for (slot, name) in cells.iter_mut().zip(NAMES) {
+        *slot = resolve_role_or(roles, sprites, name)?;
+    }
+    Some(cells)
 }
 
 struct Row {

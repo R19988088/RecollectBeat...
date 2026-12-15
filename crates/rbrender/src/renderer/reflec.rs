@@ -1,8 +1,10 @@
 //! Just Reflec flight and particle art (/,,,
 //! ). The original ordinary and TOP movies use different palettes.
 use super::primitives::{push_rotated_rect, push_sprite_rotated};
-use super::{Instance, Skin};
+use super::skin::resolve_role_or;
+use super::{Instance, Skin, Sprite};
 use rbviewer_core::scene::{ReflecFlight, ReflecParticle};
+use rustc_hash::FxHashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 macro_rules! tail_names {
@@ -15,6 +17,39 @@ const TAILS: [[&str; 31]; 2] = tail_names!(
     "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15",
     "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30"
 );
+const ORBITS: [&str; 2] = ["eff_loop_31", "eff_loop_32"];
+const CRESTS: [&str; 2] = ["eff_just_head_red", "eff_just_head_blue"];
+const PARTICLES: [[&str; 3]; 2] = [
+    ["eff_just_red_00", "eff_just_red_01", "eff_just_red_02"],
+    ["eff_just_blue_00", "eff_just_blue_01", "eff_just_blue_02"],
+];
+
+pub(super) struct HotReflec {
+    pub(super) tails: [[Option<Sprite>; 31]; 2],
+    pub(super) orbits: [Option<Sprite>; 2],
+    pub(super) crests: [Option<Sprite>; 2],
+    pub(super) particles: [[Option<Sprite>; 3]; 2],
+}
+
+pub(super) fn build_hot(
+    roles: &FxHashMap<String, Sprite>,
+    sprites: &FxHashMap<String, Sprite>,
+) -> HotReflec {
+    let tails = std::array::from_fn(|top| {
+        std::array::from_fn(|pose| resolve_role_or(roles, sprites, TAILS[top][pose]))
+    });
+    let orbits = std::array::from_fn(|top| resolve_role_or(roles, sprites, ORBITS[top]));
+    let crests = std::array::from_fn(|top| resolve_role_or(roles, sprites, CRESTS[top]));
+    let particles = std::array::from_fn(|side| {
+        std::array::from_fn(|variant| resolve_role_or(roles, sprites, PARTICLES[side][variant]))
+    });
+    HotReflec {
+        tails,
+        orbits,
+        crests,
+        particles,
+    }
+}
 
 #[derive(Clone, Copy)]
 enum Part {
@@ -35,14 +70,14 @@ impl Painting<'_> {
     fn layer(
         &mut self,
         part: Part,
-        name: &str,
+        sprite: Option<&Sprite>,
         [x, y]: [f32; 2],
         [w, h]: [f32; 2],
         rotation: f32,
         phase: f32,
         tint: [f32; 4],
     ) {
-        if let Some((sk, sprite)) = self.skin.and_then(|sk| Some((sk, sk.role_or(name, name)?))) {
+        if let Some((sk, sprite)) = self.skin.zip(sprite) {
             let (w, h) = if matches!(part, Part::Spark) {
                 (sprite.w as f32, sprite.h as f32)
             } else {
@@ -83,6 +118,7 @@ pub(super) fn flight(
     skin: Option<&Skin>,
     srgb: bool,
 ) {
+    let hot = skin.map(Skin::reflec);
     let mut paint = Painting { out, skin, srgb };
     let center = [flight.x as f32, flight.y as f32];
     let (sin, cos) = flight.angle.sin_cos();
@@ -90,9 +126,10 @@ pub(super) fn flight(
     let frame = flight.age.rem_euclid(124);
     let pose = frame as usize / 4;
     let top = flight.top;
+    let tail = hot.and_then(|hot| hot.tails[usize::from(top)][pose].as_ref());
     paint.layer(
         Part::Tail,
-        TAILS[usize::from(top)][pose],
+        tail,
         offset(87.0),
         [207.0, 414.0],
         flight.angle,
@@ -104,7 +141,7 @@ pub(super) fn flight(
         },
     );
 
-    let orbit = if top { "eff_loop_32" } else { "eff_loop_31" };
+    let orbit = hot.and_then(|hot| hot.orbits[usize::from(top)].as_ref());
     let orbit_tint = if top {
         [0.66, 1.0, 0.35, 1.0]
     } else {
@@ -132,11 +169,7 @@ pub(super) fn flight(
             orbit_tint,
         );
     }
-    let crest = if top {
-        "eff_just_head_blue"
-    } else {
-        "eff_just_head_red"
-    };
+    let crest = hot.and_then(|hot| hot.crests[usize::from(top)].as_ref());
     let crest_tint = if top {
         [0.68, 1.0, 0.32, 1.0]
     } else {
@@ -169,10 +202,7 @@ pub(super) fn particles(
     skin: Option<&Skin>,
     srgb: bool,
 ) {
-    const NAMES: [[&str; 3]; 2] = [
-        ["eff_just_red_00", "eff_just_red_01", "eff_just_red_02"],
-        ["eff_just_blue_00", "eff_just_blue_01", "eff_just_blue_02"],
-    ];
+    let hot = skin.map(Skin::reflec);
     let mut paint = Painting { out, skin, srgb };
     for p in particles {
         let alpha = (80 - 3 * (frame - p.start)) as f32 / 100.0;
@@ -181,10 +211,10 @@ pub(super) fn particles(
         } else {
             [0.16, 0.69, 1.0, alpha]
         };
-        let name = NAMES[usize::from(!p.red)][p.variant];
+        let sprite = hot.and_then(|hot| hot.particles[usize::from(!p.red)][p.variant].as_ref());
         paint.layer(
             Part::Spark,
-            name,
+            sprite,
             [p.x as f32, p.y as f32],
             [40.0; 2],
             0.0,

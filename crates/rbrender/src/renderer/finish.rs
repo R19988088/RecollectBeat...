@@ -1,6 +1,7 @@
 //! Ordinary no-miss backdrop and final-slot beams (/,,
 //! ). Each imported clip overrides its own fallback.
 use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
+use super::skin::HotRole;
 use super::{Instance, Skin};
 use crate::animation::Role;
 use rbviewer_core::layout::{PLAY_H, PLAY_W};
@@ -37,34 +38,34 @@ pub(super) fn backdrop(out: &mut Vec<Instance>, age: i32) {
 
 pub(super) struct Beam {
     pub role: Role,
-    texture: &'static str,
+    hot: HotRole,
     rgb: [u8; 3],
 }
 
 pub(super) const BEAMS: [Beam; 5] = [
     Beam {
         role: Role::FinishBeamRed,
-        texture: "fullcombo_line_red",
+        hot: HotRole::FinishBeamRed,
         rgb: [255, 0, 172],
     },
     Beam {
         role: Role::FinishBeamBlue,
-        texture: "fullcombo_line_blue",
+        hot: HotRole::FinishBeamBlue,
         rgb: [0, 194, 255],
     },
     Beam {
         role: Role::FinishBeamYellow,
-        texture: "fullcombo_line_yellow",
+        hot: HotRole::FinishBeamYellow,
         rgb: [255, 239, 0],
     },
     Beam {
         role: Role::FinishBeamGreen,
-        texture: "fullcombo_line_green",
+        hot: HotRole::FinishBeamGreen,
         rgb: [27, 194, 25],
     },
     Beam {
         role: Role::FinishBeamPurple,
-        texture: "fullcombo_line_purple",
+        hot: HotRole::FinishBeamPurple,
         rgb: [162, 0, 255],
     },
 ];
@@ -89,9 +90,7 @@ impl Beam {
         let h = 720.0 * sy as f32 / 1024.0;
         let cy = y as f32 + if upper { h / 2.0 } else { -h / 2.0 };
         let rotation = if upper { std::f32::consts::PI } else { 0.0 };
-        if let Some((sk, sprite)) =
-            skin.and_then(|sk| Some((sk, sk.role_or(self.texture, self.texture)?)))
-        {
+        if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(self.hot)?))) {
             push_sprite_rotated(
                 out, x as f32, cy, w, h, sprite, sk.atlas_w, sk.atlas_h, [1.0; 4], srgb, rotation,
                 true,

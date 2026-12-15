@@ -909,6 +909,7 @@ impl Renderer {
         };
         skin.score_panel = score::ScorePanel::load(&skin);
         skin.has_counter_row = gauges::has_counter_row(&skin);
+        skin.warm_hot();
         self.skin = Some(skin);
         self.skin_enabled = true;
         self.prewarm();

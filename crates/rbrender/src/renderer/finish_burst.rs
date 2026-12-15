@@ -1,7 +1,9 @@
 //!, /. The four 120-step finish bursts share
 //! one choreography. EXCELLENT enlarges it and adds a horizontally mirrored copy.
 use super::primitives::{push_rotated_rect, push_sprite_rotated};
+use super::skin::resolve_role_or;
 use super::{Instance, Skin, Sprite};
+use rustc_hash::FxHashMap;
 
 const fn cell(x: u32, y: u32, w: u32, h: u32) -> Sprite {
     Sprite { x, y, w, h }
@@ -13,6 +15,59 @@ const STAR: Sprite = cell(692, 252, 46, 44);
 const COLUMN: Sprite = cell(742, 250, 64, 106);
 const STREAKS: Sprite = cell(812, 250, 26, 117);
 const GOLD: [f32; 3] = [0.70, 0.51, 0.012];
+const TONES: [&str; 28] = [
+    "ef_tone_00",
+    "ef_tone_01",
+    "ef_tone_02",
+    "ef_tone_03",
+    "ef_tone_04",
+    "ef_tone_05",
+    "ef_tone_06",
+    "ef_tone_07",
+    "ef_tone_08",
+    "ef_tone_09",
+    "ef_tone_10",
+    "ef_tone_11",
+    "ef_tone_12",
+    "ef_tone_13",
+    "ef_tone_14",
+    "ef_tone_15",
+    "ef_tone_16",
+    "ef_tone_17",
+    "ef_tone_18",
+    "ef_tone_19",
+    "ef_tone_20",
+    "ef_tone_21",
+    "ef_tone_22",
+    "ef_tone_23",
+    "ef_tone_24",
+    "ef_tone_25",
+    "ef_tone_26",
+    "ef_tone_27",
+];
+const NOTES: [&str; 4] = ["onpu_04", "onpu_05", "onpu_06", "onpu_02"];
+const STARS: [&str; 3] = ["full_ef_02", "full_ef_b02", "full_ef_b03"];
+
+pub(super) struct HotFinishBurst {
+    pub(super) eff_red: Option<Sprite>,
+    pub(super) line: Option<Sprite>,
+    pub(super) tones: [Option<Sprite>; 28],
+    pub(super) notes: [Option<Sprite>; 4],
+    pub(super) stars: [Option<Sprite>; 3],
+}
+
+pub(super) fn build_hot(
+    roles: &FxHashMap<String, Sprite>,
+    sprites: &FxHashMap<String, Sprite>,
+) -> HotFinishBurst {
+    HotFinishBurst {
+        eff_red: resolve_role_or(roles, sprites, "fullcombo_eff_red"),
+        line: resolve_role_or(roles, sprites, "eff_line_00"),
+        tones: std::array::from_fn(|pose| resolve_role_or(roles, sprites, TONES[pose])),
+        notes: std::array::from_fn(|pose| resolve_role_or(roles, sprites, NOTES[pose])),
+        stars: std::array::from_fn(|color| resolve_role_or(roles, sprites, STARS[color])),
+    }
+}
 
 // AFP interpolates the 0..256 channel before storing its 8-bit colour.
 fn opacity(start: i32, end: i32, age: i32, length: i32) -> f32 {
@@ -24,6 +79,7 @@ fn opacity(start: i32, end: i32, age: i32, length: i32) -> f32 {
 struct Burst<'a> {
     out: &'a mut Vec<Instance>,
     skin: Option<&'a Skin>,
+    hot: Option<&'a HotFinishBurst>,
     frame: i32,
     excellent: bool,
     rival: bool,
@@ -58,7 +114,7 @@ impl Burst<'_> {
     #[allow(clippy::too_many_arguments)]
     fn sprite(
         &mut self,
-        name: &str,
+        external: Option<&Sprite>,
         fallback: Sprite,
         [x, y]: [f32; 2],
         [w, h]: [f32; 2],
@@ -71,7 +127,8 @@ impl Burst<'_> {
         }
         let external = self
             .skin
-            .and_then(|sk| Some((sk.role_or(name, name)?, sk.atlas_w, sk.atlas_h)));
+            .zip(external)
+            .map(|(skin, sprite)| (sprite, skin.atlas_w, skin.atlas_h));
         let [w_sheet, h_sheet] = super::lettering::SHEET_SIZE;
         let (sprite, aw, ah) = external.unwrap_or((&fallback, w_sheet, h_sheet));
         let [r, g, b] = if external.is_some() { [1.0; 3] } else { tint };
@@ -124,9 +181,12 @@ impl Burst<'_> {
         let t = self.frame as f32;
         let fade = opacity(256, 0, self.frame - 8, 51);
         let wide = if t <= 8.0 { 10.0 } else { 14.0 - sy * 0.5 };
+        let hot = self.hot;
+        let eff_red = hot.and_then(|hot| hot.eff_red.as_ref());
+        let line_sprite = hot.and_then(|hot| hot.line.as_ref());
         for width in [5.0, wide] {
             self.sprite(
-                "fullcombo_eff_red",
+                eff_red,
                 COLUMN,
                 [385.0, 1112.0 - sy * 53.0],
                 [64.0 * width, 106.0 * sy],
@@ -153,7 +213,7 @@ impl Burst<'_> {
             let angle = dir * 90.0;
             for _ in 0..2 {
                 self.sprite(
-                    "fullcombo_eff_red",
+                    eff_red,
                     COLUMN,
                     [root + dir * 53.0 * cross_h, 1099.0],
                     [64.0 * cross_w, 106.0 * cross_h],
@@ -163,7 +223,7 @@ impl Burst<'_> {
                 );
             }
             self.sprite(
-                "eff_line_00",
+                line_sprite,
                 STREAKS,
                 [line + dir * 225.0 * streak_h, 1098.0],
                 [100.0 * streak_w, 450.0 * streak_h],
@@ -198,42 +258,12 @@ impl Burst<'_> {
             (330, 320, 54, 0),
             (300, 320, 84, 0),
         ];
-        const NAMES: [&str; 28] = [
-            "ef_tone_00",
-            "ef_tone_01",
-            "ef_tone_02",
-            "ef_tone_03",
-            "ef_tone_04",
-            "ef_tone_05",
-            "ef_tone_06",
-            "ef_tone_07",
-            "ef_tone_08",
-            "ef_tone_09",
-            "ef_tone_10",
-            "ef_tone_11",
-            "ef_tone_12",
-            "ef_tone_13",
-            "ef_tone_14",
-            "ef_tone_15",
-            "ef_tone_16",
-            "ef_tone_17",
-            "ef_tone_18",
-            "ef_tone_19",
-            "ef_tone_20",
-            "ef_tone_21",
-            "ef_tone_22",
-            "ef_tone_23",
-            "ef_tone_24",
-            "ef_tone_25",
-            "ef_tone_26",
-            "ef_tone_27",
-        ];
         let pose = age as usize / 2;
-        let name = NAMES[pose];
-        if self.skin.is_some_and(|sk| sk.role_or(name, name).is_some()) {
+        let tone = self.hot.and_then(|hot| hot.tones[pose].as_ref());
+        if tone.is_some() {
             let (w, h, dx, dy) = TRIM.get(pose).copied().unwrap_or((384, 320, 0, 0));
             self.sprite(
-                name,
+                tone,
                 CLEF,
                 [x + f32::from(dx), 1031.0 + f32::from(dy)],
                 [2.0 * f32::from(w), 2.0 * f32::from(h)],
@@ -283,25 +313,18 @@ impl Burst<'_> {
             opacity(128, 0, age - 10, 44)
         };
         let gold = opacity(256, 0, age, 54);
-        for (name, x, scale, a, tint) in [
-            ("onpu_04", 384.0, 1.0, flash, [1.0, 0.93, 0.68]),
-            ("onpu_05", right, 2.0, alpha, [1.0, 0.73, 0.64]),
-            ("onpu_06", left, 2.0, alpha, [0.65, 0.82, 1.0]),
-            (
-                "onpu_02",
-                384.0,
-                2.0 + 0.1 * t / 54.0,
-                gold,
-                [0.85, 0.64, 0.0],
-            ),
+        let hot = self.hot;
+        let notes = hot.map(|hot| &hot.notes);
+        for (index, x, scale, a, tint) in [
+            (0, 384.0, 1.0, flash, [1.0, 0.93, 0.68]),
+            (1, right, 2.0, alpha, [1.0, 0.73, 0.64]),
+            (2, left, 2.0, alpha, [0.65, 0.82, 1.0]),
+            (3, 384.0, 2.0 + 0.1 * t / 54.0, gold, [0.85, 0.64, 0.0]),
         ] {
+            let external = notes.and_then(|notes| notes[index].as_ref());
             self.sprite(
-                name,
-                if name == "onpu_02" {
-                    CLEF_OUTLINE
-                } else {
-                    CLEF
-                },
+                external,
+                if index == 3 { CLEF_OUTLINE } else { CLEF },
                 [x, 1031.0],
                 [392.0 * scale, 318.0 * scale],
                 0.0,
@@ -334,11 +357,8 @@ impl Burst<'_> {
             (40, 325, 1033, 1),
             (45, 365, 1088, 0),
         ];
-        const COLORS: [(&str, [f32; 3]); 3] = [
-            ("full_ef_02", [1.0, 0.55, 0.78]),
-            ("full_ef_b02", [0.58, 0.83, 1.0]),
-            ("full_ef_b03", [0.69, 1.0, 0.46]),
-        ];
+        const COLORS: [[f32; 3]; 3] = [[1.0, 0.55, 0.78], [0.58, 0.83, 1.0], [0.69, 1.0, 0.46]];
+        let stars = self.hot.map(|hot| &hot.stars);
         for (start, x, y, color) in STARS {
             let t = self.frame - start;
             if !(1..45).contains(&t) || t % 5 >= 3 {
@@ -349,15 +369,15 @@ impl Burst<'_> {
             } else {
                 (45 - t) as f32 / 30.0
             };
-            let (name, tint) = COLORS[color];
+            let external = stars.and_then(|stars| stars[color].as_ref());
             self.sprite(
-                name,
+                external,
                 STAR,
                 [f32::from(x), f32::from(y)],
                 [46.0 * scale, 44.0 * scale],
                 3.0 * t as f32,
                 1.0,
-                tint,
+                COLORS[color],
             );
         }
     }
@@ -379,9 +399,11 @@ pub(super) fn draw(
     } else {
         &[false][..]
     } {
+        let hot = skin.map(Skin::finish_burst);
         let mut burst = Burst {
             out,
             skin,
+            hot,
             frame: age,
             excellent,
             rival,

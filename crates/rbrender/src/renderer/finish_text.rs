@@ -1,22 +1,23 @@
 //!. The cabinet starts these four 180-step movies in.
 //! The initials, word, and additive copies each have their own transforms.
 use super::lettering::{glyph, Glyph};
+use super::skin::HotRole;
 use super::{Instance, Skin};
 
 const FULL: [Glyph; 7] = [
-    glyph("fullcombo_text_00", 1, 1, 284, 190),
-    glyph("fullcombo_text_01", 132, 198, 58, 54),
-    glyph("fullcombo_text_02", 193, 198, 44, 54),
-    glyph("fullcombo_text_03", 1, 198, 128, 100),
-    glyph("fullcombo_text_04", 241, 198, 56, 54),
-    glyph("fullcombo_text_05", 301, 198, 70, 54),
-    glyph("fullcombo_text_06", 375, 198, 40, 52),
+    glyph(HotRole::GlyphFullCombo0, 1, 1, 284, 190),
+    glyph(HotRole::GlyphFullCombo1, 132, 198, 58, 54),
+    glyph(HotRole::GlyphFullCombo2, 193, 198, 44, 54),
+    glyph(HotRole::GlyphFullCombo3, 1, 198, 128, 100),
+    glyph(HotRole::GlyphFullCombo4, 241, 198, 56, 54),
+    glyph(HotRole::GlyphFullCombo5, 301, 198, 70, 54),
+    glyph(HotRole::GlyphFullCombo6, 375, 198, 40, 52),
 ];
 const EXCELLENT: [Glyph; 4] = [
-    glyph("exc_text_00", 288, 1, 216, 142),
-    glyph("exc_text_01", 508, 1, 268, 142),
-    glyph("exc_text_02", 780, 1, 182, 144),
-    glyph("exc_text_03", 1, 310, 522, 70),
+    glyph(HotRole::GlyphExcellent0, 288, 1, 216, 142),
+    glyph(HotRole::GlyphExcellent1, 508, 1, 268, 142),
+    glyph(HotRole::GlyphExcellent2, 780, 1, 182, 144),
+    glyph(HotRole::GlyphExcellent3, 1, 310, 522, 70),
 ];
 
 struct Caption<'a> {

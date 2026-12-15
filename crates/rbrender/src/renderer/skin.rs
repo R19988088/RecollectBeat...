@@ -91,6 +91,26 @@ impl Skin {
             .and_then(Option::as_ref)
     }
 
+    pub(super) fn hud(&self) -> &super::gauges::HotHud {
+        &self.hot_table().hud
+    }
+
+    pub(super) fn reflec(&self) -> &super::reflec::HotReflec {
+        &self.hot_table().reflec
+    }
+
+    pub(super) fn finish_burst(&self) -> &super::finish_burst::HotFinishBurst {
+        &self.hot_table().finish_burst
+    }
+
+    pub(super) fn ready_letters(&self) -> Option<&[Sprite; 6]> {
+        self.hot_table().ready.as_ref()
+    }
+
+    pub(super) fn warm_hot(&self) {
+        let _ = self.hot_table();
+    }
+
     fn hot_table(&self) -> &HotSprites {
         self.hot
             .get_or_init(|| HotSprites::build(&self.roles, &self.sprites))
@@ -105,23 +125,28 @@ impl Skin {
 macro_rules! define_hot_roles {
     (
         fallback: { $($fv:ident => ($frole:literal, $fallback:literal),)* }
+        same: { $($sv:ident => $srole:literal,)* }
         role_only: { $($ov:ident => $orole:literal,)* }
     ) => {
         #[derive(Clone, Copy, Debug)]
         #[repr(u8)]
         pub(super) enum HotRole {
             $($fv,)*
+            $($sv,)*
             $($ov,)*
         }
 
         impl HotRole {
-            pub(super) const ALL: &'static [Self] = &[$(Self::$fv,)* $(Self::$ov,)*];
-            pub(super) const COUNT: usize = [$(stringify!($fv),)* $(stringify!($ov),)*].len();
+            pub(super) const ALL: &'static [Self] =
+                &[$(Self::$fv,)* $(Self::$sv,)* $(Self::$ov,)*];
+            pub(super) const COUNT: usize =
+                [$(stringify!($fv),)* $(stringify!($sv),)* $(stringify!($ov),)*].len();
 
             #[cfg(test)]
             pub(super) fn names(self) -> (&'static str, Option<&'static str>) {
                 match self {
                     $(Self::$fv => ($frole, Some($fallback)),)*
+                    $(Self::$sv => ($srole, Some($srole)),)*
                     $(Self::$ov => ($orole, None),)*
                 }
             }
@@ -135,6 +160,10 @@ macro_rules! define_hot_roles {
                     $(Self::$fv => roles
                         .get($frole)
                         .or_else(|| sprites.get($fallback))
+                        .copied(),)*
+                    $(Self::$sv => roles
+                        .get($srole)
+                        .or_else(|| sprites.get($srole))
                         .copied(),)*
                     $(Self::$ov => roles.get($orole).copied(),)*
                 }
@@ -218,6 +247,36 @@ define_hot_roles! {
         JudgeBgOpponent => ("judge_bg_opponent", "line_normal_blue_bg"),
         JudgeLineOpponent => ("judge_line_opponent", "line_normal_blue"),
     }
+    same: {
+        GlyphClGauge => "cl_gauge",
+        GlyphClGaugeLine => "cl_gauge_line",
+        GlyphJrRed => "jr_gauge_tubu_red",
+        GlyphJrBlue => "jr_gauge_tubu_blue",
+        GlyphFullCombo0 => "fullcombo_text_00",
+        GlyphFullCombo1 => "fullcombo_text_01",
+        GlyphFullCombo2 => "fullcombo_text_02",
+        GlyphFullCombo3 => "fullcombo_text_03",
+        GlyphFullCombo4 => "fullcombo_text_04",
+        GlyphFullCombo5 => "fullcombo_text_05",
+        GlyphFullCombo6 => "fullcombo_text_06",
+        GlyphExcellent0 => "exc_text_00",
+        GlyphExcellent1 => "exc_text_01",
+        GlyphExcellent2 => "exc_text_02",
+        GlyphExcellent3 => "exc_text_03",
+        GlyphJudgeJust0 => "judge_just_00",
+        GlyphJudgeJust1 => "judge_just_01",
+        GlyphJudgeJust2 => "judge_just_02",
+        GlyphJudgeJust3 => "judge_just_03",
+        GlyphJudgeGreat => "judge_great",
+        GlyphJudgeGood => "judge_good",
+        GlyphJudgeKeep => "judge_keep",
+        GlyphJudgeMiss => "judge_miss",
+        FinishBeamRed => "fullcombo_line_red",
+        FinishBeamBlue => "fullcombo_line_blue",
+        FinishBeamYellow => "fullcombo_line_yellow",
+        FinishBeamGreen => "fullcombo_line_green",
+        FinishBeamPurple => "fullcombo_line_purple",
+    }
     role_only: {
         HoldLoopSparks => "hold_loop_sparks",
         HoldLoopRing => "hold_loop_ring",
@@ -240,6 +299,10 @@ define_hot_roles! {
 pub(super) struct HotSprites {
     items: [Option<Sprite>; HotRole::COUNT],
     slide_sparks: [Option<Sprite>; 60],
+    hud: super::gauges::HotHud,
+    reflec: super::reflec::HotReflec,
+    finish_burst: super::finish_burst::HotFinishBurst,
+    ready: Option<[Sprite; 6]>,
 }
 
 impl HotSprites {
@@ -263,6 +326,10 @@ impl HotSprites {
         Self {
             items,
             slide_sparks,
+            hud: super::gauges::build_hot(roles, sprites),
+            reflec: super::reflec::build_hot(roles, sprites),
+            finish_burst: super::finish_burst::build_hot(roles, sprites),
+            ready: super::ready::build_hot(roles, sprites),
         }
     }
 
@@ -279,6 +346,18 @@ pub(super) fn resolve_roles(
         .into_iter()
         .filter_map(|(role, name)| sprites.get(&name).copied().map(|sprite| (role, sprite)))
         .collect()
+}
+
+pub(super) fn resolve_role_or(
+    roles: &FxHashMap<String, Sprite>,
+    sprites: &FxHashMap<String, Sprite>,
+    name: &str,
+) -> Option<Sprite> {
+    roles.get(name).or_else(|| sprites.get(name)).copied()
+}
+
+pub(super) fn resolve_role(roles: &FxHashMap<String, Sprite>, name: &str) -> Option<Sprite> {
+    roles.get(name).copied()
 }
 
 #[cfg(test)]

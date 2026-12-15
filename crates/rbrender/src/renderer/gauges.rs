@@ -2,10 +2,12 @@
 use super::lettering::{glyph, Glyph};
 use super::note_animation::NoteClips;
 use super::primitives::{push_rect, push_sprite};
-use super::{Instance, Skin};
+use super::skin::{resolve_role, resolve_role_or, HotRole};
+use super::{Instance, Skin, Sprite};
 use crate::animation::Role;
 use rbviewer_core::scene::Life;
 use rbviewer_core::Scene;
+use rustc_hash::FxHashMap;
 
 macro_rules! digits {
     ($prefix:literal) => {
@@ -32,10 +34,86 @@ const COUNT_LABELS: [&str; 5] = [
     "cl_gauge_judge_miss",
 ];
 const COUNT_DIGITS: [&str; 10] = digits!("cl_gauge_judge_as_");
-const CLEAR_FILL: Glyph = glyph("cl_gauge", 1, 386, 420, 20);
-const CLEAR_OUTLINE: Glyph = glyph("cl_gauge_line", 426, 386, 502, 20);
-const JR_RED: Glyph = glyph("jr_gauge_tubu_red", 1, 411, 98, 16);
-const JR_BLUE: Glyph = glyph("jr_gauge_tubu_blue", 102, 411, 98, 16);
+const ARS_DIGITS: [&str; 10] = digits!("cl_gauge_ars_as_white_");
+const AR_DIGITS: [&str; 10] = digits!("cl_gauge_ar_as_white_");
+const LIFE_RED: [&str; 10] = digits!("life_as_red_");
+const LIFE_YELLOW: [&str; 10] = digits!("life_as_yellow_");
+const COMBO_WHITE: [&str; 10] = digits!("combo_small_as_white_");
+const COMBO_YELLOW: [&str; 10] = digits!("combo_small_as_yellow_");
+const LIFE_SIDE_LABELS: [&str; 4] = [
+    "life_you_red",
+    "life_you_blue",
+    "life_rival_red",
+    "life_rival_blue",
+];
+const COMBO_LABELS: [&str; 2] = ["combo_small_white", "combo_small_yellow"];
+const CLEAR_FILL: Glyph = glyph(HotRole::GlyphClGauge, 1, 386, 420, 20);
+const CLEAR_OUTLINE: Glyph = glyph(HotRole::GlyphClGaugeLine, 426, 386, 502, 20);
+const JR_RED: Glyph = glyph(HotRole::GlyphJrRed, 1, 411, 98, 16);
+const JR_BLUE: Glyph = glyph(HotRole::GlyphJrBlue, 102, 411, 98, 16);
+
+pub(super) struct HotHud {
+    pub(super) base_you: Option<Sprite>,
+    pub(super) base_rival: Option<Sprite>,
+    pub(super) hard_base_you: Option<Sprite>,
+    pub(super) life_line: Option<Sprite>,
+    pub(super) life_you: Option<Sprite>,
+    pub(super) life_rival: Option<Sprite>,
+    pub(super) life_side_labels: [Option<Sprite>; 4],
+    pub(super) life_labels: Option<Sprite>,
+    pub(super) life_digits: [[Option<Sprite>; 10]; 2],
+    pub(super) combo_digits: [[Option<Sprite>; 10]; 2],
+    pub(super) combo_labels: [Option<Sprite>; 2],
+    pub(super) count_labels: [Option<Sprite>; 5],
+    pub(super) count_digits: [Option<Sprite>; 10],
+    pub(super) ars_digits: [Option<Sprite>; 10],
+    pub(super) ar_digits: [Option<Sprite>; 10],
+    pub(super) ar_per_white: Option<Sprite>,
+    pub(super) judge_ar: Option<Sprite>,
+    pub(super) danger_font: Option<Sprite>,
+    pub(super) hud_digits: Option<Sprite>,
+    pub(super) counter_row: bool,
+}
+
+pub(super) fn build_hot(
+    roles: &FxHashMap<String, Sprite>,
+    sprites: &FxHashMap<String, Sprite>,
+) -> HotHud {
+    let count_labels = std::array::from_fn(|i| resolve_role_or(roles, sprites, COUNT_LABELS[i]));
+    let count_digits = std::array::from_fn(|i| resolve_role_or(roles, sprites, COUNT_DIGITS[i]));
+    let counter_row =
+        count_labels.iter().all(Option::is_some) && count_digits.iter().all(Option::is_some);
+    HotHud {
+        base_you: resolve_role_or(roles, sprites, "cl_gauge_base_you"),
+        base_rival: resolve_role_or(roles, sprites, "cl_gauge_base_rival"),
+        hard_base_you: resolve_role_or(roles, sprites, "reflesia_gauge_base_you"),
+        life_line: resolve_role_or(roles, sprites, "reflesia_life_gauge_line"),
+        life_you: resolve_role_or(roles, sprites, "reflesia_life_gauge_you"),
+        life_rival: resolve_role_or(roles, sprites, "reflesia_life_gauge_rival"),
+        life_side_labels: std::array::from_fn(|i| {
+            resolve_role_or(roles, sprites, LIFE_SIDE_LABELS[i])
+        }),
+        life_labels: resolve_role(roles, "life_labels"),
+        life_digits: [
+            std::array::from_fn(|i| resolve_role_or(roles, sprites, LIFE_RED[i])),
+            std::array::from_fn(|i| resolve_role_or(roles, sprites, LIFE_YELLOW[i])),
+        ],
+        combo_digits: [
+            std::array::from_fn(|i| resolve_role_or(roles, sprites, COMBO_WHITE[i])),
+            std::array::from_fn(|i| resolve_role_or(roles, sprites, COMBO_YELLOW[i])),
+        ],
+        combo_labels: std::array::from_fn(|i| resolve_role_or(roles, sprites, COMBO_LABELS[i])),
+        count_labels,
+        count_digits,
+        ars_digits: std::array::from_fn(|i| resolve_role_or(roles, sprites, ARS_DIGITS[i])),
+        ar_digits: std::array::from_fn(|i| resolve_role_or(roles, sprites, AR_DIGITS[i])),
+        ar_per_white: resolve_role_or(roles, sprites, "cl_gauge_ar_per_white"),
+        judge_ar: resolve_role_or(roles, sprites, "cl_gauge_judge_ar"),
+        danger_font: resolve_role_or(roles, sprites, "danger_font"),
+        hud_digits: resolve_role(roles, "hud_digits"),
+        counter_row,
+    }
+}
 
 /// Reveal the left portion of the image at its native scale.
 fn draw_fill(
@@ -64,11 +142,36 @@ fn draw_fill(
     fill.half[0] = width * 0.5;
 }
 
+#[allow(clippy::too_many_arguments)]
+fn draw_sprite(
+    out: &mut Vec<Instance>,
+    skin: Option<&Skin>,
+    sprite: Option<&Sprite>,
+    x: f32,
+    y: f32,
+    alpha: f32,
+    srgb: bool,
+) -> bool {
+    let (Some(skin), Some(sprite)) = (skin, sprite) else {
+        return false;
+    };
+    push_sprite(
+        out,
+        x,
+        y,
+        sprite.w as f32,
+        sprite.h as f32,
+        sprite,
+        skin.atlas_w,
+        skin.atlas_h,
+        [1.0, 1.0, 1.0, alpha],
+        srgb,
+    );
+    true
+}
+
 pub(super) fn has_counter_row(skin: &Skin) -> bool {
-    COUNT_LABELS
-        .iter()
-        .chain(&COUNT_DIGITS)
-        .all(|name| skin.role_or(name, name).is_some())
+    skin.hud().counter_row
 }
 
 impl NoteClips<'_> {
@@ -86,31 +189,20 @@ impl NoteClips<'_> {
         let Some(charge) = scene.display_gauges else {
             return;
         };
-        let draw = |out: &mut Vec<_>, name, x, y, alpha| {
-            if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(name, name)?))) {
-                push_sprite(
-                    out,
-                    x,
-                    y,
-                    sprite.w as f32,
-                    sprite.h as f32,
-                    sprite,
-                    sk.atlas_w,
-                    sk.atlas_h,
-                    [1.0, 1.0, 1.0, alpha],
-                    srgb,
-                );
-            }
-        };
-        draw(out, "cl_gauge_base_you", hud_x, 968.0, 1.0);
+        let hud = skin.map(Skin::hud);
+        if let Some(hud) = hud {
+            draw_sprite(out, skin, hud.base_you.as_ref(), hud_x, 968.0, 1.0, srgb);
+        }
         self.jr_gauge(out, skin, charge[0], hud_x, 947.0, colors.1, srgb);
         self.clear_gauge(out, skin, hud_x, scene.clear_display);
         if show_rival {
             let y = scene.geo.line_opponent as f32 + 156.0;
-            draw(out, "cl_gauge_base_rival", hud_x, y, 1.0);
+            if let Some(hud) = hud {
+                draw_sprite(out, skin, hud.base_rival.as_ref(), hud_x, y, 1.0, srgb);
+            }
             self.jr_gauge(out, skin, charge[1], hud_x, y - 6.0, colors.0, srgb);
         }
-        if skin.is_some_and(|sk| sk.has_counter_row) {
+        if let Some(hud) = hud.filter(|hud| hud.counter_row) {
             let anchors = [
                 (439, 74, 491),
                 (337, 73, 391),
@@ -118,54 +210,66 @@ impl NoteClips<'_> {
                 (136, 73, 190),
                 (37, 73, 89),
             ];
-            for ((label, (x, y, right)), mut value) in COUNT_LABELS
-                .into_iter()
-                .zip(anchors)
-                .zip(scene.judge_counts)
+            for ((label, (x, y, right)), mut value) in
+                hud.count_labels.iter().zip(anchors).zip(scene.judge_counts)
             {
                 let alpha = if value == 0 { 0.5 } else { 1.0 };
-                draw(
+                draw_sprite(
                     out,
-                    label,
+                    skin,
+                    label.as_ref(),
                     hud_x - 257.0 + x as f32,
                     (924 + y) as f32,
                     alpha,
+                    srgb,
                 );
                 for digit in 0..4 {
-                    draw(
+                    draw_sprite(
                         out,
-                        COUNT_DIGITS[(value % 10) as usize],
+                        skin,
+                        hud.count_digits[(value % 10) as usize].as_ref(),
                         hud_x - 257.0 + (right - 9 * digit) as f32,
                         996.0,
                         alpha,
+                        srgb,
                     );
                     value /= 10;
                 }
             }
-        }
-        let mut rate = scene.achievement_tenths;
-        for (i, (x, y)) in [(484, 51), (468, 49), (456, 49), (446, 49)]
-            .into_iter()
-            .enumerate()
-        {
-            if i > 1 && rate == 0 {
-                break;
+            let mut rate = scene.achievement_tenths;
+            for (i, (x, y)) in [(484, 51), (468, 49), (456, 49), (446, 49)]
+                .into_iter()
+                .enumerate()
+            {
+                if i > 1 && rate == 0 {
+                    break;
+                }
+                let table = if i == 0 {
+                    &hud.ars_digits
+                } else {
+                    &hud.ar_digits
+                };
+                draw_sprite(
+                    out,
+                    skin,
+                    table[(rate % 10) as usize].as_ref(),
+                    hud_x - 257.0 + x as f32,
+                    (924 + y) as f32,
+                    1.0,
+                    srgb,
+                );
+                rate /= 10;
             }
-            let table = if i == 0 {
-                &digits!("cl_gauge_ars_as_white_")
-            } else {
-                &digits!("cl_gauge_ar_as_white_")
-            };
-            draw(
+            draw_sprite(
                 out,
-                table[(rate % 10) as usize],
-                hud_x - 257.0 + x as f32,
-                (924 + y) as f32,
+                skin,
+                hud.ar_per_white.as_ref(),
+                hud_x + 230.0,
+                975.0,
                 1.0,
+                srgb,
             );
-            rate /= 10;
         }
-        draw(out, "cl_gauge_ar_per_white", hud_x + 230.0, 975.0, 1.0);
     }
 
     /// HARD/HP HUD from `gmparts/gmbase_01`.
@@ -187,26 +291,17 @@ impl NoteClips<'_> {
         bar_x: f32,
         srgb: bool,
     ) {
-        let draw = |out: &mut Vec<_>, name, x, y, alpha| {
-            let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(name, name)?))) else {
-                return false;
-            };
-            push_sprite(
-                out,
-                x,
-                y,
-                sprite.w as f32,
-                sprite.h as f32,
-                sprite,
-                sk.atlas_w,
-                sk.atlas_h,
-                [1.0, 1.0, 1.0, alpha],
-                srgb,
-            );
-            true
-        };
+        let hud = skin.map(Skin::hud);
         // Versus HP bar: the frame carries the baked YOUR/RIVAL HP letters.
-        if !draw(out, "reflesia_life_gauge_line", bar_x, 615.0, 1.0) {
+        if !draw_sprite(
+            out,
+            skin,
+            hud.and_then(|hud| hud.life_line.as_ref()),
+            bar_x,
+            615.0,
+            1.0,
+            srgb,
+        ) {
             builtin_life_bar(out, bar_x, srgb);
         }
         self.life_gauge(out, skin, scene.life[1], hud_x + 140.0, 615.0, true, srgb);
@@ -214,31 +309,41 @@ impl NoteClips<'_> {
         // Just Reflec panels. The HARD judge row lives inside the lower panel.
         if let Some(charge) = scene.display_gauges {
             if show_rival {
-                draw(out, "cl_gauge_base_rival", hud_x, 360.0, 1.0);
+                draw_sprite(
+                    out,
+                    skin,
+                    hud.and_then(|hud| hud.base_rival.as_ref()),
+                    hud_x,
+                    360.0,
+                    1.0,
+                    srgb,
+                );
                 self.jr_gauge(out, skin, charge[1], hud_x, 354.0, colors.0, srgb);
             }
-            draw(out, "reflesia_gauge_base_you", hud_x, 956.0, 1.0);
+            draw_sprite(
+                out,
+                skin,
+                hud.and_then(|hud| hud.hard_base_you.as_ref()),
+                hud_x,
+                956.0,
+                1.0,
+                srgb,
+            );
             self.jr_gauge(out, skin, charge[0], hud_x, 947.0, colors.1, srgb);
         }
         // HP labels and digits.
-        let you_label = if colors.1 {
-            "life_you_red"
-        } else {
-            "life_you_blue"
-        };
-        let rival_label = if colors.0 {
-            "life_rival_red"
-        } else {
-            "life_rival_blue"
-        };
+        let you_label = hud.and_then(|hud| hud.life_side_labels[usize::from(!colors.1)].as_ref());
+        let rival_label =
+            hud.and_then(|hud| hud.life_side_labels[2 + usize::from(!colors.0)].as_ref());
         // The built-in skin packs the two words as `life_labels` cells 0..3
         // (YOU red/blue, RIVAL red/blue); a reference atlas carries them per side.
-        let label = |out: &mut Vec<_>, name, cell: u32, x, y| {
-            if draw(out, name, x, y, 1.0) {
+        let label = |out: &mut Vec<_>, sprite: Option<&Sprite>, cell: u32, x, y| {
+            if draw_sprite(out, skin, sprite, x, y, 1.0, srgb) {
                 return;
             }
-            if let Some((sk, sprite)) =
-                skin.and_then(|sk| Some((sk, sk.role("life_labels")?.cell(cell, 4, 1)?)))
+            if let Some((sk, sprite)) = skin
+                .zip(hud)
+                .and_then(|(sk, hud)| Some((sk, hud.life_labels.as_ref()?.cell(cell, 4, 1)?)))
             {
                 push_sprite(
                     out,
@@ -284,7 +389,7 @@ impl NoteClips<'_> {
             srgb,
         );
         // HARD judge row: the lower panel's own anchors (reflesia_gauge_you).
-        if skin.is_some_and(|sk| sk.has_counter_row) {
+        if let Some(hud) = hud.filter(|hud| hud.counter_row) {
             let anchors = [
                 (488, 973, 540),
                 (405, 973, 459),
@@ -292,20 +397,28 @@ impl NoteClips<'_> {
                 (238, 973, 292),
                 (156, 973, 208),
             ];
-            for ((label, (x, y, right)), mut value) in COUNT_LABELS
-                .into_iter()
-                .zip(anchors)
-                .zip(scene.judge_counts)
+            for ((label, (x, y, right)), mut value) in
+                hud.count_labels.iter().zip(anchors).zip(scene.judge_counts)
             {
                 let alpha = if value == 0 { 0.5 } else { 1.0 };
-                draw(out, label, hud_x - 257.0 + x as f32, y as f32, alpha);
+                draw_sprite(
+                    out,
+                    skin,
+                    label.as_ref(),
+                    hud_x - 257.0 + x as f32,
+                    y as f32,
+                    alpha,
+                    srgb,
+                );
                 for digit in 0..4 {
-                    draw(
+                    draw_sprite(
                         out,
-                        COUNT_DIGITS[(value % 10) as usize],
+                        skin,
+                        hud.count_digits[(value % 10) as usize].as_ref(),
                         hud_x - 257.0 + (right - 9 * digit) as f32,
                         972.0,
                         alpha,
+                        srgb,
                     );
                     value /= 10;
                 }
@@ -317,23 +430,41 @@ impl NoteClips<'_> {
                     break;
                 }
                 let table = if i == 0 {
-                    &digits!("cl_gauge_ars_as_white_")
+                    &hud.ars_digits
                 } else {
-                    &digits!("cl_gauge_ar_as_white_")
+                    &hud.ar_digits
                 };
-                draw(
+                draw_sprite(
                     out,
-                    table[(rate % 10) as usize],
+                    skin,
+                    table[(rate % 10) as usize].as_ref(),
                     hud_x - 257.0 + x as f32,
                     972.0,
                     1.0,
+                    srgb,
                 );
                 rate /= 10;
             }
             // The authored panel also carries the "AR" word, which the digit pass
             // does not cover (reflesia_gauge_you, 436,48).
-            draw(out, "cl_gauge_judge_ar", hud_x - 257.0 + 436.0, 972.0, 1.0);
-            draw(out, "cl_gauge_ar_per_white", hud_x + 233.0, 972.0, 1.0);
+            draw_sprite(
+                out,
+                skin,
+                hud.judge_ar.as_ref(),
+                hud_x - 257.0 + 436.0,
+                972.0,
+                1.0,
+                srgb,
+            );
+            draw_sprite(
+                out,
+                skin,
+                hud.ar_per_white.as_ref(),
+                hud_x + 233.0,
+                972.0,
+                1.0,
+                srgb,
+            );
         }
     }
 
@@ -359,12 +490,15 @@ impl NoteClips<'_> {
         if self.sprite(out, role, (center_x, y), tick, 1.0, 0.0, 1.0) {
             return;
         }
-        let art = if rival {
-            "reflesia_life_gauge_rival"
-        } else {
-            "reflesia_life_gauge_you"
-        };
-        let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(art, art)?))) else {
+        let Some((sk, sprite)) = skin.and_then(|sk| {
+            let hud = sk.hud();
+            let sprite = if rival {
+                hud.life_rival.as_ref()?
+            } else {
+                hud.life_you.as_ref()?
+            };
+            Some((sk, sprite))
+        }) else {
             builtin_life_fill(out, center_x, y, life, rival, srgb);
             return;
         };
@@ -411,16 +545,15 @@ impl NoteClips<'_> {
         y: f32,
         srgb: bool,
     ) {
-        const RED: [&str; 10] = digits!("life_as_red_");
-        const YELLOW: [&str; 10] = digits!("life_as_yellow_");
+        let hud = skin.map(Skin::hud);
         let red = life.low();
-        let has_red = skin.is_some_and(|sk| sk.role_or(RED[0], RED[0]).is_some());
-        let (table, tint) = if red && has_red {
-            (&RED, [1.0; 4])
+        let has_red = hud.and_then(|hud| hud.life_digits[0][0].as_ref()).is_some();
+        let (family, tint) = if red && has_red {
+            (0, [1.0; 4])
         } else if red {
-            (&YELLOW, [1.0, 0.24, 0.24, 1.0])
+            (1, [1.0, 0.24, 0.24, 1.0])
         } else {
-            (&YELLOW, [1.0; 4])
+            (1, [1.0; 4])
         };
         // The built-in skin has no life glyphs; its shared digit sheet carries white,
         // red and yellow rows (0 red, 2 white, 3 yellow).
@@ -439,20 +572,21 @@ impl NoteClips<'_> {
         let mut x = center_x + shift;
         loop {
             let digit = (value % 10) as u32;
-            let glyph = skin.and_then(|sk| {
-                sk.role_or(table[digit as usize], table[digit as usize])
-                    .copied()
-                    .map(|sprite| (sk, sprite, [sprite.w as f32, sprite.h as f32]))
+            let glyph = skin.zip(hud).and_then(|(sk, hud)| {
+                let sprite = hud.life_digits[family][digit as usize].as_ref()?;
+                Some((sk, *sprite, [sprite.w as f32, sprite.h as f32]))
             });
             let (sk, sprite, size) = match glyph {
                 Some(found) => found,
                 None => {
-                    let Some((sk, sprite)) = skin.and_then(|sk| {
-                        Some((
-                            sk,
-                            sk.role("hud_digits")?.cell(sheet_row * 10 + digit, 10, 4)?,
-                        ))
-                    }) else {
+                    let Some((sk, hud)) = skin.zip(hud) else {
+                        return;
+                    };
+                    let Some(sprite) = hud
+                        .hud_digits
+                        .as_ref()
+                        .and_then(|sheet| sheet.cell(sheet_row * 10 + digit, 10, 4))
+                    else {
                         return;
                     };
                     (sk, sprite, [width, 92.0])
@@ -483,14 +617,8 @@ impl NoteClips<'_> {
         unbroken: bool,
         srgb: bool,
     ) {
-        const WHITE: [&str; 10] = digits!("combo_small_as_white_");
-        const YELLOW: [&str; 10] = digits!("combo_small_as_yellow_");
-        let table = if unbroken { &YELLOW } else { &WHITE };
-        let label = if unbroken {
-            "combo_small_yellow"
-        } else {
-            "combo_small_white"
-        };
+        let hud = skin.map(Skin::hud);
+        let family = usize::from(unbroken);
         if value > 0 {
             let mut rest = value;
             let width = 28.0;
@@ -502,11 +630,8 @@ impl NoteClips<'_> {
             };
             let mut x = center_x + shift;
             while rest > 0 {
-                let Some((sk, sprite)) = skin.and_then(|sk| {
-                    Some((
-                        sk,
-                        sk.role_or(table[rest as usize % 10], table[rest as usize % 10])?,
-                    ))
+                let Some((sk, sprite)) = skin.zip(hud).and_then(|(sk, hud)| {
+                    Some((sk, hud.combo_digits[family][rest as usize % 10].as_ref()?))
                 }) else {
                     break;
                 };
@@ -526,7 +651,10 @@ impl NoteClips<'_> {
                 rest /= 10;
             }
         }
-        if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.role_or(label, label)?))) {
+        if let Some((sk, sprite)) = skin
+            .zip(hud)
+            .and_then(|(sk, hud)| Some((sk, hud.combo_labels[family].as_ref()?)))
+        {
             push_sprite(
                 out,
                 center_x,
@@ -629,8 +757,7 @@ impl NoteClips<'_> {
         alpha: f32,
         srgb: bool,
     ) {
-        let Some((sk, sprite)) =
-            skin.and_then(|sk| Some((sk, sk.role_or("danger_font", "danger_font")?)))
+        let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hud().danger_font.as_ref()?)))
         else {
             return;
         };
