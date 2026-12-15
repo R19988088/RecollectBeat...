@@ -11,7 +11,7 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 
 use jni::errors::LogContextErrorAndDefault;
-use jni::objects::{JMethodID, JObject, JObjectArray, JString};
+use jni::objects::{JClass, JMethodID, JObject, JObjectArray, JString};
 use jni::refs::Global;
 use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
 use jni::JValue;
@@ -30,6 +30,8 @@ static ANDROID_CONTEXT_REF: std::sync::OnceLock<Global<JObject<'static>>> =
 /// The registered `HitSfxPlayer` object (Kotlin singleton) and its resolved method id, or none
 /// before install. Keeping the method id avoids a class and method lookup on every hit.
 struct RegisteredHitPlayer {
+    // A cached JMethodID stays valid only while its declaring class remains loaded.
+    _class: Global<JClass<'static>>,
     player: Global<JObject<'static>>,
     play_hit: JMethodID,
 }
@@ -485,12 +487,17 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'
         .with_env(|env| -> Result<RegisteredHitPlayer, jni::errors::Error> {
             let class = env.get_object_class(&player)?;
             let play_hit = env.get_method_id(
-                class,
+                &class,
                 jni::jni_str!("playHit"),
                 jni::jni_sig!("(Ljava/lang/String;F)Z"),
             )?;
+            let class = env.new_global_ref(class)?;
             let player = env.new_global_ref(player)?;
-            Ok(RegisteredHitPlayer { player, play_hit })
+            Ok(RegisteredHitPlayer {
+                _class: class,
+                player,
+                play_hit,
+            })
         })
         .into_outcome();
     match outcome {
