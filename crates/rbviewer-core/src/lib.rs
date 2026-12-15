@@ -31,9 +31,9 @@ pub mod scene;
 
 pub use info::{ChartInfo, KindCounts};
 pub use playback::{
-    automatic_sfx_schedule, AutomaticSfx, CaptureObs, CaptureReport, CollectionRecord, Mode,
-    Options, OptionsSnapshot, Playback, PointerAction, PointerEvent, PointerTracker, SfxGate,
-    DEFAULT_SEED,
+    automatic_sfx_schedule, AutomaticSfx, CaptureObs, CaptureReport, CollectionRecord,
+    LocalSoundFrames, Mode, Options, OptionsSnapshot, Playback, PointerAction, PointerEvent,
+    PointerTracker, SfxGate, DEFAULT_SEED,
 };
 pub use rbchart::Difficulty;
 pub use scene::{Scene, SceneGeo, SceneJudgeOutline, SceneJudgeZone, SceneNote};

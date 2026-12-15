@@ -29,7 +29,7 @@ mod scene_render;
 mod sfx;
 use engine::Engine;
 use scene_render::{MotionHistory, NoteVisual};
-pub use sfx::{automatic_sfx_schedule, AutomaticSfx, SfxGate, RIVAL_PAIR_WINDOW_STEPS};
+pub use sfx::{automatic_sfx_schedule, AutomaticSfx, LocalSoundFrames, SfxGate};
 
 /// Ordinary single-player stage timings (//).
 pub const BUILTIN_READY_FRAMES: i32 = 131;

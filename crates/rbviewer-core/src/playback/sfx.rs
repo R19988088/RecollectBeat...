@@ -11,22 +11,20 @@
 //! times ahead of the render loop. Manual reflection targets exist only after their source is
 //! judged, so they are left out of that static schedule and triggered from the live judgement log.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::HashSet;
 
 use rbsim::{EventKind, JudgementEvent, Sim};
 
 use super::{Mode, Playback};
 
-/// Audible flam guard for the manual rival voice.
-///
-/// Mirror pairs can round to adjacent logic frames (`+-2`), but a local touch can also be an
-/// arbitrary GOOD hit and land far from the chart arrival. On Android the local one-shot plays
-/// through SoundPool while the rival voice shares the mixer's output buffer (measured ~74 ms on
-/// Waydroid, about four logic frames). A rival tap up to this many logic frames (`+-13`, ~217 ms)
-/// from a local chart attack can therefore still arrive next to the player's touch and read as a
-/// flam. A 60-chart audit of real charts shows this window mutes 404 more rival events than `+-2`
-/// (0.86% of all 46,700 rival events) and keeps 3,271 clearly independent rival voices.
-pub const RIVAL_PAIR_WINDOW_STEPS: i32 = 13;
+/// Largest reach accepted for one local attack, in logic frames (one second). A degenerate route
+/// direction must not turn the flam guard into a chart-wide mute.
+const RIVAL_PAIR_MAX_REACH_STEPS: i32 = 60;
+
+/// Padding after a local attack's touch window that still reads as one flam. Five logic frames
+/// (~83 ms) covers the measured Android SoundPool-to-mixer skew (~74 ms) and leaves WebAudio
+/// headroom for input and scheduling jitter.
+const RIVAL_PAIR_AUDIO_PAD_STEPS: i32 = 5;
 
 /// One automatic one-shot in the WebAudio pre-schedule.
 ///
@@ -56,8 +54,161 @@ impl AutomaticSfx {
 
 /// Per-run lookup for rival one-shots that must yield to local chart objects.
 #[derive(Debug, Clone, Default)]
+pub struct LocalSoundFrames {
+    windows: Vec<(i32, i32)>,
+}
+
+impl LocalSoundFrames {
+    /// Collect the frame spans in which a local attack can sound.
+    pub fn collect(source: &Playback) -> Self {
+        use rbsim::judge::SWITCH_POINT_WINDOW;
+
+        let judge_area = source.options().judge_area();
+        let mut windows = Vec::new();
+        for note in source.runtime().notes() {
+            if !note.is_local() {
+                continue;
+            }
+            let arrival = note.arrival();
+            let bpm = source.runtime().bpm_at(arrival);
+            let (early, late) = local_touch_reach(note, bpm, judge_area);
+            windows.push((
+                arrival.saturating_sub(early + RIVAL_PAIR_AUDIO_PAD_STEPS),
+                arrival.saturating_add(late + RIVAL_PAIR_AUDIO_PAD_STEPS),
+            ));
+            for point in &note.switch_points {
+                let frame = arrival.saturating_add(*point);
+                windows.push((
+                    frame.saturating_add(SWITCH_POINT_WINDOW.min - RIVAL_PAIR_AUDIO_PAD_STEPS),
+                    frame.saturating_add(SWITCH_POINT_WINDOW.max + RIVAL_PAIR_AUDIO_PAD_STEPS),
+                ));
+            }
+        }
+        Self {
+            windows: merge_windows(windows),
+        }
+    }
+
+    /// True when a rival voice at `frame` can interleave with a local attack. Simultaneous chart
+    /// objects sound as one local attack in manual play; lane identity is deliberately ignored
+    /// because random lanes are resolved per side.
+    pub fn has_pair(&self, frame: i32) -> bool {
+        let index = self.windows.partition_point(|&(_, hi)| hi < frame);
+        self.windows.get(index).is_some_and(|&(lo, _)| lo <= frame)
+    }
+}
+
+/// Frames before and after a local note's nominal arrival during which a touch can judge it.
+///
+/// A tap's GOOD judgement has no timing window of its own. Bottom objects can be touched as soon
+/// as they enter their judge rectangle (`MIN_BOTTOM_HIT_Y`, 122 px before the 1P line and
+/// mirrored on the upper half) and stay hittable until they cross the pass line (`pass_line`,
+/// 106 px past the line). TOP objects instead use `judge_rect`'s direct `|tap_y - y| <=
+/// half_height` test, scaled by the same judge area. Both spans are converted to frames with
+/// the note's actual route speed: the folded template length from `note_route_points` over the
+/// note's actual flight steps (a chart source waits `source_entry_steps` at the entry before
+/// its route table is rebuilt), matching `rbsim::route::segments`. Long heads pin at the
+/// target and are missed once `c0 <= LONG_HEAD_MISS_C0`; because the arrival step judges at
+/// `c0 == 1`, the last hittable late frame is `-LONG_HEAD_MISS_C0` (10 frames after arrival).
+/// Switch points use the fixed `SWITCH_POINT_WINDOW` (`-9..=9`).
+fn local_touch_reach(
+    note: &rbsim::RuntimeNote,
+    arrival_bpm: f64,
+    judge_area: rbsim::JudgeArea,
+) -> (i32, i32) {
+    use rbsim::geometry::{LINE_1P, LINE_2P};
+    use rbsim::judge::{judge_rect, LONG_HEAD_MISS_C0, MIN_BOTTOM_HIT_Y};
+
+    let (early_px, late_px) = if note.top {
+        let reach = judge_rect(note.kind, true, note.t190, note.isset, 0, 0, 0, judge_area)
+            .map_or(0, |rect| rect.y1);
+        (reach, reach)
+    } else {
+        let line = note.geo.judge_line(note.route_side);
+        let gate = if note.route_side == 1 {
+            MIN_BOTTOM_HIT_Y
+        } else {
+            LINE_1P + LINE_2P - MIN_BOTTOM_HIT_Y
+        };
+        let pass = note.geo.pass_line(note.route_side);
+        ((line - gate).abs(), (pass - line).abs())
+    };
+
+    let (points, cmds) = rbsim::actor::note_route_points(note);
+    let mut total = 0.0_f64;
+    let mut prev = points[0];
+    let mut dir_y = 0.0_f64;
+    for &cmd in cmds.iter() {
+        if matches!(cmd, 0 | 4 | 5 | 6) {
+            continue;
+        }
+        let Some(next) = points.get(usize::from(cmd)).copied().flatten() else {
+            continue;
+        };
+        let Some(a) = prev else {
+            continue;
+        };
+        let (dx, dy) = (f64::from(next.0 - a.0), f64::from(next.1 - a.1));
+        let len = (dx * dx + dy * dy).sqrt();
+        total += len;
+        if len > 0.0 {
+            dir_y = dy / len;
+        }
+        prev = Some(next);
+    }
+    if let (Some(a), Some(b)) = (prev, points[4]) {
+        let (dx, dy) = (f64::from(b.0 - a.0), f64::from(b.1 - a.1));
+        let len = (dx * dx + dy * dy).sqrt();
+        total += len;
+        if len > 0.0 {
+            dir_y = dy / len;
+        }
+    }
+    let flight_frames = if note.is_source {
+        let wait = f64::from(rbsim::runtime::source_entry_steps(
+            note.start_frames,
+            arrival_bpm,
+        ));
+        (f64::from(note.fly_frames) - wait).max(1.0)
+    } else {
+        f64::from(note.fly_frames)
+    };
+    if total <= 0.0 || note.fly_frames <= 0 {
+        return (0, 0);
+    }
+    let speed = total / flight_frames;
+    let vy = (dir_y.abs() * speed).max(f64::EPSILON);
+    let frames =
+        |px: i32| ((f64::from(px) / vy).ceil() as i32).clamp(0, RIVAL_PAIR_MAX_REACH_STEPS);
+    let early = frames(early_px);
+    let late = if note.kind.is_long() {
+        frames(late_px).min(-LONG_HEAD_MISS_C0)
+    } else {
+        frames(late_px)
+    };
+    (early, late)
+}
+
+fn merge_windows(mut windows: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
+    windows.sort_unstable_by_key(|&(lo, _)| lo);
+    let mut merged: Vec<(i32, i32)> = Vec::with_capacity(windows.len());
+    for (lo, hi) in windows {
+        debug_assert!(lo <= hi);
+        if let Some(last) = merged.last_mut() {
+            if lo <= last.1.saturating_add(1) {
+                last.1 = last.1.max(hi);
+                continue;
+            }
+        }
+        merged.push((lo, hi));
+    }
+    merged
+}
+
+/// Per-run lookup for rival one-shots that must yield to local chart objects.
+#[derive(Debug, Clone, Default)]
 pub struct SfxGate {
-    local_frames: BTreeSet<i32>,
+    local_frames: LocalSoundFrames,
 }
 
 impl SfxGate {
@@ -67,17 +218,9 @@ impl SfxGate {
         if playback.options().mode != Mode::Game {
             return None;
         }
-        let mut local_frames = BTreeSet::new();
-        for note in playback.runtime().notes() {
-            if !note.is_local() {
-                continue;
-            }
-            local_frames.insert(note.arrival());
-            for point in &note.switch_points {
-                local_frames.insert(note.arrival() + *point);
-            }
-        }
-        Some(Self { local_frames })
+        Some(Self {
+            local_frames: LocalSoundFrames::collect(playback),
+        })
     }
 
     /// Whether a live judgement event should request its one-shot sound.
@@ -124,13 +267,7 @@ impl SfxGate {
             EventKind::Hit => note.arrival(),
             _ => event.frame,
         };
-        self.local_frames
-            .range(
-                frame.saturating_sub(RIVAL_PAIR_WINDOW_STEPS)
-                    ..=frame.saturating_add(RIVAL_PAIR_WINDOW_STEPS),
-            )
-            .next()
-            .is_some()
+        self.local_frames.has_pair(frame)
     }
 }
 
@@ -291,6 +428,14 @@ mod tests {
         chart_with_notes(notes)
     }
 
+    fn chart_with_rival_offset(local_starttime: i32, rival_starttime: i32) -> String {
+        let mut local = tap(0, 0, 3);
+        local["starttime"] = serde_json::json!(local_starttime);
+        let mut rival = tap(1, 1, 4);
+        rival["starttime"] = serde_json::json!(rival_starttime);
+        chart_with_notes(vec![local, rival])
+    }
+
     fn playback(text: &str, mode: Mode) -> Playback {
         Playback::from_json(
             text,
@@ -415,9 +560,38 @@ mod tests {
             event.kind = EventKind::PointKeep;
             event
         };
-        assert!(!gate.scheduled_audible(&playback, &at(arrival - 13)));
-        assert!(!gate.scheduled_audible(&playback, &at(arrival + 13)));
-        assert!(gate.scheduled_audible(&playback, &at(arrival + 14)));
+        assert!(!gate.scheduled_audible(&playback, &at(arrival)));
+        assert!(gate.scheduled_audible(&playback, &at(arrival + 61)));
+    }
+
+    #[test]
+    fn late_good_touch_window_mutes_a_rival_at_250ms() {
+        let playback = playback(&chart_with_rival_offset(0, 250), Mode::Game);
+        let gate = SfxGate::from_playback(&playback).unwrap();
+        let rival = playback
+            .runtime()
+            .notes()
+            .iter()
+            .position(|note| !note.is_local())
+            .unwrap();
+        let rival_arrival = playback.runtime().note(rival).arrival();
+        assert!(!gate.scheduled_audible(&playback, &event(&playback, rival, rival_arrival)));
+        assert!(automatic_sfx_schedule(&playback).is_empty());
+    }
+
+    #[test]
+    fn early_good_touch_window_mutes_a_rival_at_250ms() {
+        let playback = playback(&chart_with_rival_offset(250, 0), Mode::Game);
+        let gate = SfxGate::from_playback(&playback).unwrap();
+        let rival = playback
+            .runtime()
+            .notes()
+            .iter()
+            .position(|note| !note.is_local())
+            .unwrap();
+        let rival_arrival = playback.runtime().note(rival).arrival();
+        assert!(!gate.scheduled_audible(&playback, &event(&playback, rival, rival_arrival)));
+        assert!(automatic_sfx_schedule(&playback).is_empty());
     }
 
     #[test]
@@ -439,10 +613,10 @@ mod tests {
         let gate = SfxGate::from_playback(&paired).unwrap();
         let target_arrival = paired.runtime().note(1).arrival();
         assert!(!gate.audible(&paired, &event(&paired, 1, target_arrival)));
-        let mut point = event(&paired, 1, target_arrival + 13);
+        let mut point = event(&paired, 1, target_arrival);
         point.kind = EventKind::PointKeep;
         assert!(!gate.audible(&paired, &point));
-        point.frame = target_arrival + 14;
+        point.frame = target_arrival + 61;
         assert!(gate.audible(&paired, &point));
     }
 
