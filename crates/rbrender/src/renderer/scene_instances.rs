@@ -21,6 +21,7 @@ pub(super) struct SceneInstanceBuilder {
     beam_group_indices: FxHashMap<(u8, bool, i32), usize>,
     beam_groups: Vec<Vec<(f32, f32)>>,
     collection_note_indices: Vec<usize>,
+    chain_note_indices: [Vec<usize>; 2],
 }
 
 impl SceneInstanceBuilder {
@@ -31,20 +32,11 @@ impl SceneInstanceBuilder {
             beam_group_indices: FxHashMap::default(),
             beam_groups: Vec::new(),
             collection_note_indices: Vec::new(),
+            chain_note_indices: [Vec::new(), Vec::new()],
         }
     }
 
-    fn refresh_visible_notes(&mut self, notes: &[rbviewer_core::SceneNote]) -> bool {
-        if self.visible_note_indices.len() == notes.len()
-            && self
-                .visible_note_indices
-                .iter()
-                .zip(notes)
-                .all(|(index, note)| *index == note.index)
-        {
-            return false;
-        }
-
+    fn rebuild_visible_notes(&mut self, notes: &[rbviewer_core::SceneNote]) {
         self.visible_notes.clear();
         self.visible_note_indices.clear();
         self.visible_notes.reserve(notes.len());
@@ -53,7 +45,6 @@ impl SceneInstanceBuilder {
             self.visible_notes.insert(note.index, index);
             self.visible_note_indices.push(note.index);
         }
-        true
     }
 
     pub(super) fn push_scene_instances(
@@ -74,10 +65,17 @@ impl SceneInstanceBuilder {
         }
         self.collection_note_indices.clear();
         self.beam_group_indices.clear();
+        self.chain_note_indices[0].clear();
+        self.chain_note_indices[1].clear();
         let group_beams = style.beam_color.is_some();
         let mut has_chain = false;
+        let mut visible_stable = self.visible_note_indices.len() == scene.notes.len();
         for (index, note) in scene.notes.iter().enumerate() {
-            has_chain |= note.chain_next >= 0;
+            visible_stable &= !visible_stable || self.visible_note_indices[index] == note.index;
+            if note.chain_next >= 0 {
+                has_chain = true;
+                self.chain_note_indices[usize::from(note.red)].push(index);
+            }
             if note.collection_head.is_some() || !note.collection_points.is_empty() {
                 self.collection_note_indices.push(index);
             }
@@ -94,8 +92,18 @@ impl SceneInstanceBuilder {
             }
         }
         if has_chain {
-            self.refresh_visible_notes(&scene.notes);
-            push_chain_links(out, scene, surface_srgb, skin, &self.visible_notes);
+            if !visible_stable {
+                self.rebuild_visible_notes(&scene.notes);
+            }
+            push_chain_links(
+                out,
+                scene,
+                surface_srgb,
+                skin,
+                &self.visible_notes,
+                &self.chain_note_indices[0],
+                &self.chain_note_indices[1],
+            );
         }
         clips.reflec_flights(out, scene, skin, surface_srgb);
 
@@ -392,12 +400,14 @@ fn push_beam(
 ) {
     let cx = (x0 + x1) * 0.5;
     let cy = (y0 + y1) * 0.5;
-    let len = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt();
+    let dx = x1 - x0;
+    let dy = y1 - y0;
+    let len = (dx * dx + dy * dy).sqrt();
     if len < 1.0 {
         return;
     }
-    let sin = (x1 - x0) / len;
-    let cos = (y1 - y0) / len;
+    let sin = dx / len;
+    let cos = dy / len;
     push_rotated_rect_trig(
         out,
         cx,
@@ -439,7 +449,7 @@ mod tests {
     use std::time::Instant;
 
     #[test]
-    fn visible_note_lookup_reuses_stable_order_and_refreshes_after_reordering() {
+    fn visible_note_lookup_refreshes_after_reordering() {
         let mut playback = Playback::from_json(
             include_str!("../../../../viewer/tests/fixtures/synthetic.json"),
             Options {
@@ -454,18 +464,69 @@ mod tests {
         scene.notes[0].chain_next = scene.notes[1].index as i32;
 
         let mut builder = SceneInstanceBuilder::new();
-        assert!(builder.refresh_visible_notes(&scene.notes));
-        assert!(!builder.refresh_visible_notes(&scene.notes));
+        builder.rebuild_visible_notes(&scene.notes);
         for (index, note) in scene.notes.iter().enumerate() {
             assert_eq!(builder.visible_notes.get(&note.index), Some(&index));
         }
 
         let mut reordered = scene.notes.clone();
         reordered.reverse();
-        assert!(builder.refresh_visible_notes(&reordered));
+        builder.rebuild_visible_notes(&reordered);
         for (index, note) in reordered.iter().enumerate() {
             assert_eq!(builder.visible_notes.get(&note.index), Some(&index));
         }
+    }
+
+    #[test]
+    fn chain_indices_preserve_scene_order_per_colour() {
+        let mut playback = Playback::from_json(
+            include_str!("../../../../viewer/tests/fixtures/synthetic.json"),
+            Options {
+                mode: Mode::Preview,
+                ..Options::default()
+            },
+        )
+        .unwrap();
+        playback.advance_to(1.0);
+        let mut scene = playback.scene();
+        let source = scene.notes[0].clone();
+        scene.notes = (0..6)
+            .map(|index| {
+                let mut note = source.clone();
+                note.index = index;
+                note.red = index % 2 == 1;
+                note.chain_next = -1;
+                note.x = 100.0 + index as f32 * 80.0;
+                note.y = 500.0;
+                note
+            })
+            .collect();
+        scene.notes[0].chain_next = 4;
+        scene.notes[1].chain_next = 5;
+        scene.notes[2].chain_next = 4;
+        scene.notes[3].chain_next = 5;
+
+        let mut builder = SceneInstanceBuilder::new();
+        let mut out = Vec::new();
+        builder.push_scene_instances(
+            &mut out,
+            &scene,
+            false,
+            Some(&Skin::builtin()),
+            NoteClips(None),
+            VisualStyle {
+                frame_style: 0,
+                object_scale: 1.0,
+                caption_layout: None,
+                multi_fx: MultiFx::Standard,
+                alternate_hits: [false; 2],
+                lane_guide: false,
+                judge_area_overlay: false,
+                beam_color: None,
+            },
+        );
+        assert_eq!(builder.chain_note_indices[0], [0, 2]);
+        assert_eq!(builder.chain_note_indices[1], [1, 3]);
     }
 
     #[test]
@@ -509,11 +570,16 @@ mod tests {
         let baseline_ns = start.elapsed().as_nanos() / iterations;
 
         let mut builder = SceneInstanceBuilder::new();
-        builder.refresh_visible_notes(&notes);
+        builder.rebuild_visible_notes(&notes);
         let start = Instant::now();
         for _ in 0..iterations {
-            builder.refresh_visible_notes(&notes);
-            std::hint::black_box(&builder.visible_notes);
+            let stable = builder.visible_note_indices.len() == notes.len()
+                && builder
+                    .visible_note_indices
+                    .iter()
+                    .zip(&notes)
+                    .all(|(index, note)| *index == note.index);
+            std::hint::black_box((stable, &builder.visible_notes));
         }
         let cached_ns = start.elapsed().as_nanos() / iterations;
         println!("map_rebuild={baseline_ns} ns/frame cached_indices={cached_ns} ns/frame");

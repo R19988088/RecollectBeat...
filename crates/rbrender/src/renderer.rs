@@ -1389,7 +1389,7 @@ impl Renderer {
             let clips = note_animation::NoteClips(
                 self.animations_enabled
                     .then_some(&self.animations)
-                    .filter(|_| scene.is_some()),
+                    .filter(|layers| scene.is_some() && !layers.is_empty()),
             );
             // : the six glows advance with the stage background even during READY.
             let tick = scene.map_or(0, |s| s.stage_tick);

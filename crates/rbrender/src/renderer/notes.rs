@@ -8,7 +8,8 @@ use rustc_hash::FxHashMap;
 
 use super::note_animation::NoteClips;
 use super::primitives::{
-    note_color, push_rect, push_rotated_rect, push_sprite, push_sprite_rotated_uv,
+    note_color, push_rect, push_rotated_rect_trig, push_sprite, push_sprite_rotated_uv,
+    push_sprite_rotated_uv_trig,
 };
 use super::skin::HotRole;
 use super::{Instance, MultiFx, Skin};
@@ -21,10 +22,13 @@ pub(super) fn push_chain_links(
     surface_srgb: bool,
     skin: Option<&Skin>,
     visible: &FxHashMap<u32, usize>,
+    blue_indices: &[usize],
+    red_indices: &[usize],
 ) {
     // The texture queues draw blue at AFP priority 34 and red at 35.
-    for red in [false, true] {
-        for note in scene.notes.iter().filter(|note| note.red == red) {
+    for indices in [blue_indices, red_indices] {
+        for &index in indices {
+            let note = &scene.notes[index];
             let Some(next) = note.chain_next_index().and_then(|id| visible.get(&id)) else {
                 continue;
             };
@@ -54,12 +58,13 @@ fn push_chain_link(
         (HotRole::ChainOpponent, [0.03, 0.61, 0.83])
     };
     let alpha = note.opacity() * next.opacity();
-    let rotation = (-dx).atan2(-dy);
+    let sin = -dx / length;
+    let cos = -dy / length;
     if let Some((sprite, uv)) = skin.and_then(|sk| sk.hot_uv(role)) {
         // Anchor (3, 2) is bottom centre. The native 46 px image spans the
         // chord. A shorter replacement ends proportionally closer to its owner.
         let ratio = sprite.h as f32 / 46.0;
-        push_sprite_rotated_uv(
+        push_sprite_rotated_uv_trig(
             out,
             note.x + dx * (0.5 * ratio),
             note.y + dy * (0.5 * ratio),
@@ -68,11 +73,12 @@ fn push_chain_link(
             uv,
             [1.0, 1.0, 1.0, alpha],
             surface_srgb,
-            rotation,
+            sin,
+            cos,
             true,
         );
     } else {
-        push_rotated_rect(
+        push_rotated_rect_trig(
             out,
             note.x + dx * 0.5,
             note.y + dy * 0.5,
@@ -81,7 +87,8 @@ fn push_chain_link(
             6.0,
             [rgb[0], rgb[1], rgb[2], alpha],
             surface_srgb,
-            rotation,
+            sin,
+            cos,
         );
         out.last_mut().unwrap().flags |= 8;
     }
