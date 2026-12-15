@@ -203,6 +203,7 @@ pub struct Segment {
 /// sway point to the target is spread evenly over it. Degenerate segments take the previous
 /// velocity (the first one falls straight down).
 pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
+    let point = |index: u8| pts.get(usize::from(index)).copied().flatten();
     let mut chain: Vec<u8> = vec![0];
     for &cmd in cmds {
         if cmd != 0 && cmd != 4 && cmd != 5 && cmd != 6 {
@@ -212,8 +213,9 @@ pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
     chain.push(4);
     let mut total = 0.0f64;
     for pair in chain.windows(2) {
-        let a = pts[pair[0] as usize].expect("route point");
-        let b = pts[pair[1] as usize].expect("route point");
+        let (Some(a), Some(b)) = (point(pair[0]), point(pair[1])) else {
+            return Vec::new();
+        };
         total += (f64::from(b.0 - a.0).powi(2) + f64::from(b.1 - a.1).powi(2)).sqrt();
     }
     let c0 = c0.max(1);
@@ -221,8 +223,9 @@ pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
     let mut out: Vec<Segment> = Vec::with_capacity(cmds.len().saturating_sub(1));
     let mut cumulative = 0.0f64;
     for pair in cmds.windows(2) {
-        let a = pts[pair[0] as usize].expect("route point");
-        let b = pts[pair[1] as usize].expect("route point");
+        let (Some(a), Some(b)) = (point(pair[0]), point(pair[1])) else {
+            return Vec::new();
+        };
         let dx = f64::from(b.0 - a.0);
         let dy = f64::from(b.1 - a.1);
         let dist = (dx * dx + dy * dy).sqrt();
@@ -372,6 +375,16 @@ mod tests {
         assert_eq!(pts[6], Some((192, 1098)));
         let segs = segments(&pts, &cmds, 112);
         assert_eq!(segs.len(), cmds.len() - 1);
+    }
+
+    #[test]
+    fn malformed_route_returns_an_empty_segment_table() {
+        let pts: RoutePoints = [None; 7];
+        assert!(segments(&pts, &[0, 4], 112).is_empty());
+        let mut pts = [None; 7];
+        pts[0] = Some((0, 0));
+        pts[4] = Some((0, 112));
+        assert!(segments(&pts, &[0, 255, 4], 112).is_empty());
     }
 
     #[test]

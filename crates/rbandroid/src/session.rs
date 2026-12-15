@@ -1216,8 +1216,7 @@ impl Session {
             scene.judge_line_center_percent = 100;
             scene.judge_line_glow_percent = 100;
         }
-        self.render_scene = Some(scene);
-        self.render_scene.as_ref().expect("render scene was stored")
+        self.render_scene.insert(scene)
     }
 
     /// The result timeline keeps its own 60 Hz clock after chart playback stops.

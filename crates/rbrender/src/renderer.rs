@@ -1194,6 +1194,12 @@ impl Renderer {
             });
             if let Some((atlas, draws)) = batch {
                 for (group, draw) in draws.iter().enumerate() {
+                    let Some(source) = atlas
+                        .source_vertices
+                        .get(draw.vertices.start as usize..draw.vertices.end as usize)
+                    else {
+                        continue;
+                    };
                     let key = (role, group as u16, draw.blend);
                     let bucket = self
                         .batch_buckets
@@ -1204,12 +1210,7 @@ impl Renderer {
                         });
                     bucket.first = bucket.first.min(i as u32);
                     for instance in &instances[i..end] {
-                        push_transformed_vertices(
-                            &mut bucket.vertices,
-                            &atlas.source_vertices
-                                [draw.vertices.start as usize..draw.vertices.end as usize],
-                            instance,
-                        );
+                        push_transformed_vertices(&mut bucket.vertices, source, instance);
                     }
                 }
             } else {
