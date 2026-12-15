@@ -1163,7 +1163,7 @@ impl Session {
         let previous = self.render_scene.take();
         let mut scene = self
             .playback
-            .scene_with_caption_rows_reusing(true, previous);
+            .scene_with_caption_rows_reusing_spares(true, previous);
         if self.phase == Phase::Ready {
             scene.ready_tick = None;
             scene.background_alpha_percent = 100;

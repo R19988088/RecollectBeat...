@@ -490,13 +490,14 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
         }
     }
     if playable_art && visual.kind == Kind::SwitchLong {
-        let origin = motion
-            .switches
-            .get(note.index)
-            .and_then(Option::as_ref)
-            .and_then(|body| body.origin);
+        let switch_body = motion.switches.get(note.index).and_then(Option::as_ref);
+        let origin = switch_body.and_then(|body| body.origin);
         let display_steps = note.switch_markers.last().map_or(0, |p| p.offset.max(0));
         body_window_steps = display_steps as f32;
+        let marker_count = note.switch_markers.len();
+        let arrival = note.arrival();
+        target.switch_marks.reserve(marker_count);
+        target.switch_point_kept.reserve(marker_count);
         let mut points = origin.map(|origin| {
             if interpolate {
                 switch_geometry(
@@ -518,6 +519,11 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                 )
             }
         });
+        if points.is_some() {
+            target.switch_chain.reserve(marker_count);
+            target.switch_rings.reserve(marker_count);
+            target.collection_points.reserve(marker_count);
+        }
         for (index, marker) in note.switch_markers.iter().enumerate() {
             if let Some((position, exposed, before_line)) = points.as_mut().and_then(Iterator::next)
             {
@@ -527,9 +533,8 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                     .switch_marks
                     .push((exposed && before_line).then_some(position));
                 if visual.collection_mask & (2 << index) != 0 {
-                    if let Some(start) = motion.switches[note.index]
-                        .as_ref()
-                        .and_then(|body| body.marker_since[index])
+                    if let Some(start) =
+                        switch_body.and_then(|body| body.marker_since.get(index).copied().flatten())
                     {
                         target.collection_points.push((position, frame - start));
                     }
@@ -551,7 +556,7 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
             // crossing time has passed.
             let kept = match point_events {
                 Some(events) => events.get(index).map(|&(kept, _)| kept),
-                None if frame >= note.arrival() + note.switch_points[index] => Some(true),
+                None if frame >= arrival + note.switch_points[index] => Some(true),
                 None => None,
             };
             target.switch_point_kept.push(kept);

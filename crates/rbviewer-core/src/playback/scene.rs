@@ -146,6 +146,28 @@ impl Playback {
         merge_rows: bool,
         previous: Option<Scene>,
     ) -> Scene {
+        let mut spares = Vec::new();
+        self.scene_with_caption_rows_spares(merge_rows, previous, &mut spares)
+    }
+
+    /// Build the next snapshot while retaining truncated note objects for later growth.
+    pub fn scene_with_caption_rows_reusing_spares(
+        &mut self,
+        merge_rows: bool,
+        previous: Option<Scene>,
+    ) -> Scene {
+        let mut spares = std::mem::take(&mut self.scene_spares);
+        let scene = self.scene_with_caption_rows_spares(merge_rows, previous, &mut spares);
+        self.scene_spares = spares;
+        scene
+    }
+
+    fn scene_with_caption_rows_spares(
+        &self,
+        merge_rows: bool,
+        previous: Option<Scene>,
+        spares: &mut Vec<crate::scene::SceneNote>,
+    ) -> Scene {
         let mut previous = previous;
         let mut notes = previous
             .as_mut()
@@ -219,33 +241,30 @@ impl Playback {
             } else {
                 None
             };
+            let input = SceneNoteInput {
+                actor,
+                visual,
+                note,
+                motion: &self.motion,
+                frame,
+                point_events,
+                step_fraction,
+            };
             if notes_written < notes.len() {
-                scene_note_into(
-                    &mut notes[notes_written],
-                    SceneNoteInput {
-                        actor,
-                        visual,
-                        note,
-                        motion: &self.motion,
-                        frame,
-                        point_events,
-                        step_fraction,
-                    },
-                );
+                scene_note_into(&mut notes[notes_written], input);
+            } else if let Some(mut spare) = spares.pop() {
+                scene_note_into(&mut spare, input);
+                notes.push(spare);
             } else {
-                notes.push(scene_note(SceneNoteInput {
-                    actor,
-                    visual,
-                    note,
-                    motion: &self.motion,
-                    frame,
-                    point_events,
-                    step_fraction,
-                }));
+                notes.push(scene_note(input));
             }
             notes_written += 1;
         }
-        notes.truncate(notes_written);
+        while notes.len() > notes_written {
+            if let Some(note) = notes.pop() {
+                spares.push(note);
+            }
+        }
         let line_entry = self.judge_line_entry_percent();
         let stage_tick = self.stage_tick();
         Scene {

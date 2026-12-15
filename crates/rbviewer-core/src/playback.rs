@@ -53,6 +53,7 @@ pub struct Playback {
     point_events: Vec<Option<Vec<(bool, i32)>>>,
     point_event_cursor: usize,
     impact_pool: scene::ImpactPool,
+    scene_spares: Vec<crate::scene::SceneNote>,
     judge_zones: Vec<crate::scene::SceneJudgeZone>,
     judge_outlines: Vec<crate::scene::SceneJudgeOutline>,
     difficulty: rbchart::Difficulty,
@@ -122,6 +123,7 @@ impl Playback {
             point_events,
             point_event_cursor: 0,
             impact_pool: Default::default(),
+            scene_spares: Vec::new(),
             judge_zones,
             judge_outlines,
             difficulty: rbchart::Difficulty::Basic,
@@ -824,13 +826,24 @@ mod tests {
         let mut reused = Playback::new(chart.clone(), options).unwrap();
         let mut fresh = Playback::new(chart, options).unwrap();
         let mut previous = None;
+        let mut previous_note_count = 0;
+        let mut previous_spare_count = 0;
 
         for time in [-4.0, -0.1, 0.5, 1.2, 3.0, 2.0, 8.0, 1.0] {
             reused.advance_to(time);
             fresh.advance_to(time);
             let expected = fresh.scene_with_caption_rows(true);
-            let actual = reused.scene_with_caption_rows_reusing(true, previous);
+            let actual = reused.scene_with_caption_rows_reusing_spares(true, previous);
             assert_eq!(actual, expected, "snapshot differs at {time}s");
+            if actual.notes.len() < previous_note_count {
+                assert_eq!(
+                    actual.notes.len() + reused.scene_spares.len(),
+                    previous_note_count + previous_spare_count,
+                    "shrink discarded a reusable SceneNote at {time}s"
+                );
+            }
+            previous_note_count = actual.notes.len();
+            previous_spare_count = reused.scene_spares.len();
             previous = Some(actual);
         }
     }
