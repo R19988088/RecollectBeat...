@@ -1,7 +1,7 @@
 //! Switch body, boundary artwork and head (/ ).
 
 use super::note_animation::{switch_body, switch_head, tag, NoteClips};
-use super::primitives::{note_color, push_rotated_rect, push_sprite_rotated};
+use super::primitives::{note_color, push_rotated_rect, push_sprite_rotated_uv};
 use super::skin::HotRole;
 use super::{Instance, Skin};
 use crate::animation::Role;
@@ -180,18 +180,16 @@ impl SwitchArt<'_> {
         alpha: f32,
     ) -> bool {
         let Some(skin) = self.skin else { return false };
-        let Some(sprite) = skin.hot(role) else {
+        let Some((sprite, uv)) = skin.hot_uv(role) else {
             return false;
         };
-        push_sprite_rotated(
+        push_sprite_rotated_uv(
             out,
             x,
             y,
             sprite.w as f32 * self.scale,
             height.unwrap_or(sprite.h as f32 * self.scale),
-            sprite,
-            skin.atlas_w,
-            skin.atlas_h,
+            uv,
             [1.0, 1.0, 1.0, alpha],
             self.srgb,
             self.angle,

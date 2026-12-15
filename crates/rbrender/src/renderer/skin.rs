@@ -84,11 +84,15 @@ impl Skin {
         self.hot_table().get(role)
     }
 
-    pub(super) fn slide_spark(&self, pose: usize) -> Option<&Sprite> {
+    pub(super) fn hot_uv(&self, role: HotRole) -> Option<(&Sprite, [f32; 4])> {
+        self.hot_table().get_uv(role)
+    }
+
+    pub(super) fn slide_spark_uv(&self, pose: usize) -> Option<(&Sprite, [f32; 4])> {
         self.hot_table()
             .slide_sparks
             .get(pose)
-            .and_then(Option::as_ref)
+            .and_then(|hot| hot.as_ref().map(|hot| (&hot.sprite, hot.uv)))
     }
 
     pub(super) fn hud(&self) -> &super::gauges::HotHud {
@@ -112,8 +116,9 @@ impl Skin {
     }
 
     fn hot_table(&self) -> &HotSprites {
-        self.hot
-            .get_or_init(|| HotSprites::build(&self.roles, &self.sprites))
+        self.hot.get_or_init(|| {
+            HotSprites::build(&self.roles, &self.sprites, self.atlas_w, self.atlas_h)
+        })
     }
 
     #[cfg(test)]
@@ -297,19 +302,33 @@ define_hot_roles! {
 }
 
 pub(super) struct HotSprites {
-    items: [Option<Sprite>; HotRole::COUNT],
-    slide_sparks: [Option<Sprite>; 60],
+    items: [Option<HotSprite>; HotRole::COUNT],
+    slide_sparks: [Option<HotSprite>; 60],
     hud: super::gauges::HotHud,
     reflec: super::reflec::HotReflec,
     finish_burst: super::finish_burst::HotFinishBurst,
     ready: Option<[Sprite; 6]>,
 }
 
+#[derive(Clone, Copy)]
+struct HotSprite {
+    sprite: Sprite,
+    uv: [f32; 4],
+}
+
 impl HotSprites {
-    fn build(roles: &FxHashMap<String, Sprite>, sprites: &FxHashMap<String, Sprite>) -> Self {
+    fn build(
+        roles: &FxHashMap<String, Sprite>,
+        sprites: &FxHashMap<String, Sprite>,
+        atlas_w: u32,
+        atlas_h: u32,
+    ) -> Self {
         let mut items = [None; HotRole::COUNT];
         for role in HotRole::ALL {
-            items[*role as usize] = role.resolve(roles, sprites);
+            items[*role as usize] = role.resolve(roles, sprites).map(|sprite| HotSprite {
+                sprite,
+                uv: sprite_uv(sprite, atlas_w, atlas_h),
+            });
         }
         let slide_sparks = std::array::from_fn(|pose| {
             let name = format!("eff_bt_{pose:02}");
@@ -321,6 +340,10 @@ impl HotSprites {
                     roles
                         .get("slide_sparks")
                         .and_then(|sheet| sheet.cell(pose as u32, 10, 6))
+                })
+                .map(|sprite| HotSprite {
+                    sprite,
+                    uv: sprite_uv(sprite, atlas_w, atlas_h),
                 })
         });
         Self {
@@ -334,8 +357,23 @@ impl HotSprites {
     }
 
     fn get(&self, role: HotRole) -> Option<&Sprite> {
-        self.items[role as usize].as_ref()
+        self.items[role as usize].as_ref().map(|hot| &hot.sprite)
     }
+
+    fn get_uv(&self, role: HotRole) -> Option<(&Sprite, [f32; 4])> {
+        self.items[role as usize]
+            .as_ref()
+            .map(|hot| (&hot.sprite, hot.uv))
+    }
+}
+
+fn sprite_uv(sprite: Sprite, atlas_w: u32, atlas_h: u32) -> [f32; 4] {
+    [
+        sprite.x as f32 / atlas_w as f32,
+        sprite.y as f32 / atlas_h as f32,
+        (sprite.x + sprite.w) as f32 / atlas_w as f32,
+        (sprite.y + sprite.h) as f32 / atlas_h as f32,
+    ]
 }
 
 pub(super) fn resolve_roles(
@@ -392,7 +430,11 @@ mod tests {
                 skin.role("slide_sparks")
                     .and_then(|sheet| sheet.cell(pose as u32, 10, 6))
             });
-            assert_eq!(skin.slide_spark(pose).copied(), expected, "pose {pose}");
+            assert_eq!(
+                skin.slide_spark_uv(pose).map(|(sprite, _)| *sprite),
+                expected,
+                "pose {pose}"
+            );
         }
     }
 }

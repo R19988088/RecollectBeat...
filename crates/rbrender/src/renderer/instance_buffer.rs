@@ -79,10 +79,40 @@ impl From<&Instance> for GpuInstance {
     #[inline]
     fn from(instance: &Instance) -> Self {
         debug_assert_eq!(instance.flags & !0xffff, 0);
+        #[inline(always)]
+        fn unorm(value: f32) -> u32 {
+            if value == 0.0 {
+                0
+            } else if value == 1.0 {
+                65535
+            } else if value > 0.0 && value < 1.0 {
+                (value * 65535.0 + 0.5) as u32
+            } else {
+                (value.clamp(0.0, 1.0) * 65535.0 + 0.5) as u32
+            }
+        }
         let pair = |a: f32, b: f32| u32::from(f16_bits(a)) | (u32::from(f16_bits(b)) << 16);
-        let unorm_pair = |a: f32, b: f32| {
-            let quantize = |value: f32| (value.clamp(0.0, 1.0) * 65535.0 + 0.5) as u32;
-            quantize(a) | (quantize(b) << 16)
+        let unorm_pair = |a: f32, b: f32| unorm(a) | (unorm(b) << 16);
+        let radius = if instance.radius == 0.0 {
+            0
+        } else {
+            u32::from(f16_bits(instance.radius))
+        };
+        let rotation = if instance.rotation_sin == 0.0 {
+            if instance.rotation_cos == 1.0 {
+                0x3c00_0000
+            } else if instance.rotation_cos == -1.0 {
+                0xbc00_0000
+            } else {
+                pair(instance.rotation_sin, instance.rotation_cos)
+            }
+        } else {
+            pair(instance.rotation_sin, instance.rotation_cos)
+        };
+        let perspective = if instance.perspective == [0.0, 0.0] {
+            0
+        } else {
+            pair(instance.perspective[0], instance.perspective[1])
         };
         Self {
             placement: [
@@ -97,11 +127,7 @@ impl From<&Instance> for GpuInstance {
                 unorm_pair(instance.uv_min[0], instance.uv_min[1]),
                 unorm_pair(instance.uv_max[0], instance.uv_max[1]),
             ],
-            radius_transform: [
-                (u32::from(f16_bits(instance.radius)) << 16) | instance.flags,
-                pair(instance.rotation_sin, instance.rotation_cos),
-                pair(instance.perspective[0], instance.perspective[1]),
-            ],
+            radius_transform: [(radius << 16) | instance.flags, rotation, perspective],
         }
     }
 }
@@ -291,5 +317,32 @@ mod tests {
                 [f16::from_f32(-0.2), f16::from_f32(0.1)],
             ]
         );
+    }
+
+    #[test]
+    fn gpu_instance_fast_paths_keep_exact_endpoints_and_identity() {
+        let instance = Instance {
+            center: [1.0, 2.0],
+            half: [3.0, 4.0],
+            color: [1.0, 1.0, 1.0, 0.5],
+            radius: 0.0,
+            uv_min: [0.0, 0.0],
+            uv_max: [1.0, 1.0],
+            flags: 7,
+            rotation_sin: 0.0,
+            rotation_cos: 1.0,
+            perspective: [0.0, 0.0],
+            animation_id: 0,
+            animation_tick: 0,
+        };
+        let packed = GpuInstance::from(&instance);
+        assert_eq!(packed.color_bounds[0], u32::MAX);
+        assert_eq!(
+            packed.color_bounds[1],
+            65535 | (((0.5f32 * 65535.0 + 0.5) as u32) << 16)
+        );
+        assert_eq!(packed.color_bounds[2], 0);
+        assert_eq!(packed.color_bounds[3], u32::MAX);
+        assert_eq!(packed.radius_transform, [7, 0x3c00_0000, 0]);
     }
 }

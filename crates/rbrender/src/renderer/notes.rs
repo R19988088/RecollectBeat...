@@ -8,7 +8,7 @@ use rustc_hash::FxHashMap;
 
 use super::note_animation::NoteClips;
 use super::primitives::{
-    note_color, push_rect, push_rotated_rect, push_sprite, push_sprite_rotated,
+    note_color, push_rect, push_rotated_rect, push_sprite, push_sprite_rotated_uv,
 };
 use super::skin::HotRole;
 use super::{Instance, MultiFx, Skin};
@@ -55,19 +55,17 @@ fn push_chain_link(
     };
     let alpha = note.opacity() * next.opacity();
     let rotation = (-dx).atan2(-dy);
-    if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) {
+    if let Some((sprite, uv)) = skin.and_then(|sk| sk.hot_uv(role)) {
         // Anchor (3, 2) is bottom centre. The native 46 px image spans the
         // chord. A shorter replacement ends proportionally closer to its owner.
         let ratio = sprite.h as f32 / 46.0;
-        push_sprite_rotated(
+        push_sprite_rotated_uv(
             out,
             note.x + dx * (0.5 * ratio),
             note.y + dy * (0.5 * ratio),
             sprite.w as f32,
             length * ratio,
-            sprite,
-            sk.atlas_w,
-            sk.atlas_h,
+            uv,
             [1.0, 1.0, 1.0, alpha],
             surface_srgb,
             rotation,
@@ -113,20 +111,18 @@ fn push_textured_note(
         [HotRole::TapLocal, HotRole::TapOpponent]
     };
     let role = colors[usize::from(!note.red)];
-    let Some(sprite) = skin.hot(role) else {
+    let Some((sprite, uv)) = skin.hot_uv(role) else {
         return false;
     };
     let w = sprite.w as f32 * scale;
     let h = sprite.h as f32 * scale;
-    push_sprite_rotated(
+    push_sprite_rotated_uv(
         out,
         note_x,
         note_y,
         w,
         h,
-        sprite,
-        skin.atlas_w,
-        skin.atlas_h,
+        uv,
         tint,
         surface_srgb,
         note.body_angle,
@@ -243,7 +239,7 @@ pub(super) fn push_collection_marks(
         let Some(sk) = skin else {
             return;
         };
-        let (sprite, w, h, angle) = match role {
+        let (uv, w, h, angle) = match role {
             Role::CollectionBig | Role::CollectionSmall => {
                 let (roles, width) = if role == Role::CollectionBig {
                     (
@@ -265,28 +261,26 @@ pub(super) fn push_collection_marks(
                     )
                 };
                 let pose = age.rem_euclid(15) as usize / 5;
-                let Some(&cell) = sk.hot(roles[pose]) else {
+                let Some((_, uv)) = sk.hot_uv(roles[pose]) else {
                     return;
                 };
-                (cell, width, 100.0, 0.0)
+                (uv, width, 100.0, 0.0)
             }
             _ => {
-                let Some(&ring) = sk.hot(HotRole::CollectionRing) else {
+                let Some((_, uv)) = sk.hot_uv(HotRole::CollectionRing) else {
                     return;
                 };
                 let frame = age.rem_euclid(62).min(60) as f32;
-                (ring, 88.0, 88.0, -std::f32::consts::TAU * frame / 61.0)
+                (uv, 88.0, 88.0, -std::f32::consts::TAU * frame / 61.0)
             }
         };
-        push_sprite_rotated(
+        push_sprite_rotated_uv(
             out,
             pos.0,
             pos.1,
             w * scale,
             h * scale,
-            &sprite,
-            sk.atlas_w,
-            sk.atlas_h,
+            uv,
             [1.0, 1.0, 1.0, alpha],
             surface_srgb,
             angle,
@@ -351,33 +345,34 @@ fn draw_slide(
     if clips.sprite(out, movie, (x, y), note.age, scale, 0.0, alpha) {
         return true;
     }
-    let Some((sk, plate)) = skin.and_then(|sk| Some((sk, sk.hot(role)?))) else {
+    let Some((sk, plate, plate_uv)) = skin.and_then(|sk| {
+        let (plate, uv) = sk.hot_uv(role)?;
+        Some((sk, plate, uv))
+    }) else {
         return false;
     };
     let tint = [1.0, 1.0, 1.0, alpha];
     let first = out.len();
-    push_sprite(
+    push_sprite_rotated_uv(
         out,
         x,
         y,
         plate.w as f32 * scale,
         plate.h as f32 * scale,
-        plate,
-        sk.atlas_w,
-        sk.atlas_h,
+        plate_uv,
         tint,
         srgb,
+        0.0,
+        false,
     );
     let pose = note.age.rem_euclid(120) as u32 / 2;
-    let glow = sk.slide_spark(pose as usize).copied();
-    if let Some(glow) = glow {
+    let glow = sk.slide_spark_uv(pose as usize);
+    if let Some((_, glow_uv)) = glow {
         // : the parent places (46,15) at the head. Inside it, the 92x30
         // bitmap has a zero pivot, so its centre is already at that point.
         let w = 92.0 * glow_x_scale * scale;
         let h = 30.0 * 1.3994141 * scale;
-        push_sprite_rotated(
-            out, x, y, w, h, &glow, sk.atlas_w, sk.atlas_h, tint, srgb, 0.0, true,
-        );
+        push_sprite_rotated_uv(out, x, y, w, h, glow_uv, tint, srgb, 0.0, true);
     }
     // Both AFP images clamp independently at the outermost texel.
     for part in &mut out[first..] {

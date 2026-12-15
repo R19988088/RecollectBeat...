@@ -26,6 +26,9 @@ fn encode(color: [f32; 4], surface_srgb: bool) -> [f32; 4] {
         return color;
     }
     let rgb = [color[0], color[1], color[2]];
+    if rgb == [1.0; 3] || rgb == [0.0; 3] {
+        return color;
+    }
     let linear = SRGB_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
         if let Some((_, value)) = cache.iter().find(|(key, _)| *key == rgb) {
@@ -180,13 +183,40 @@ pub(super) fn push_sprite_rotated(
     rotation: f32,
     additive: bool,
 ) {
-    if w <= 0.0 || h <= 0.0 {
-        return;
-    }
     let u0 = sprite.x as f32 / atlas_w as f32;
     let v0 = sprite.y as f32 / atlas_h as f32;
     let u1 = (sprite.x + sprite.w) as f32 / atlas_w as f32;
     let v1 = (sprite.y + sprite.h) as f32 / atlas_h as f32;
+    push_sprite_rotated_uv(
+        out,
+        x,
+        y,
+        w,
+        h,
+        [u0, v0, u1, v1],
+        color,
+        surface_srgb,
+        rotation,
+        additive,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn push_sprite_rotated_uv(
+    out: &mut Vec<Instance>,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    uv: [f32; 4],
+    color: [f32; 4],
+    surface_srgb: bool,
+    rotation: f32,
+    additive: bool,
+) {
+    if w <= 0.0 || h <= 0.0 {
+        return;
+    }
     // The two fixed orb orientations dominate dense scenes.
     let (rotation_sin, rotation_cos) = if rotation == 0.0 {
         (0.0, 1.0)
@@ -200,8 +230,8 @@ pub(super) fn push_sprite_rotated(
         half: [w * 0.5, h * 0.5],
         color: encode(color, surface_srgb),
         radius: 0.0,
-        uv_min: [u0, v0],
-        uv_max: [u1, v1],
+        uv_min: [uv[0], uv[1]],
+        uv_max: [uv[2], uv[3]],
         flags: if additive { 1 | 8 } else { 1 },
         rotation_sin,
         rotation_cos,

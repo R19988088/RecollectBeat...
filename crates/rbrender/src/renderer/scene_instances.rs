@@ -396,8 +396,8 @@ fn push_beam(
     if len < 1.0 {
         return;
     }
-    let rot = (x1 - x0).atan2(y1 - y0);
-    let (sin, cos) = rot.sin_cos();
+    let sin = (x1 - x0) / len;
+    let cos = (y1 - y0) / len;
     push_rotated_rect_trig(
         out,
         cx,

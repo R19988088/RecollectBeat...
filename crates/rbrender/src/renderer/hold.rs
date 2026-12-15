@@ -2,7 +2,9 @@
 
 use super::note_animation::NoteClips;
 use super::notes::fallback_head;
-use super::primitives::{note_color, push_rect, push_rotated_rect, push_sprite_rotated};
+use super::primitives::{
+    note_color, push_rect, push_rotated_rect, push_sprite_rotated, push_sprite_rotated_uv,
+};
 use super::skin::HotRole;
 use super::{Instance, Skin, Sprite};
 use crate::animation::Role;
@@ -81,7 +83,7 @@ pub(super) fn draw(
     let draw_sprite =
         |out: &mut Vec<_>, role: Part, pos: (f32, f32), angle, chord: Option<f32>, additive| {
             let Some(sk) = skin else { return false };
-            let Some(s) = sk.hot(role).filter(|s| s.w > 0 && s.h > 0) else {
+            let Some((s, uv)) = sk.hot_uv(role).filter(|(s, _)| s.w > 0 && s.h > 0) else {
                 return false;
             };
             // anchors the body at its top centre (the tail).
@@ -96,15 +98,13 @@ pub(super) fn draw(
             } else {
                 (pos, s.h as f32 * scale)
             };
-            push_sprite_rotated(
+            push_sprite_rotated_uv(
                 out,
                 x,
                 y,
                 s.w as f32 * scale,
                 height,
-                s,
-                sk.atlas_w,
-                sk.atlas_h,
+                uv,
                 tint,
                 srgb,
                 angle,
