@@ -17,7 +17,7 @@ mod capture;
 mod capture_route;
 pub use capture::{CaptureObs, CaptureReport};
 mod collection;
-pub use collection::CollectionRecord;
+pub use collection::{CollectionDisplay, CollectionRecord};
 mod contract;
 pub use contract::{GameState, Mode, Options, OptionsSnapshot, DEFAULT_SEED};
 mod engine;
@@ -66,13 +66,8 @@ impl Playback {
     /// cannot skip the checks.
     pub fn new(chart: Chart, options: Options) -> Result<Playback, String> {
         options.validate()?;
-        let problems = chart.validate();
-        if !problems.is_empty() {
-            return Err(format!("chart validation failed:\n{problems}"));
-        }
-
         let runtime =
-            Runtime::build_with_speed(&chart, options.seed, options.player_side, options.hi_speed);
+            Runtime::build_with_speed(&chart, options.seed, options.player_side, options.hi_speed)?;
         let first_frame = runtime
             .notes()
             .iter()
@@ -81,12 +76,12 @@ impl Playback {
             .unwrap_or(0)
             .min(0);
         let end_frame = compute_end_frame(&chart, &runtime, first_frame);
-        let info = ChartInfo::from_chart(&chart);
+        let info = ChartInfo::from_chart(&chart)?;
         let visuals = runtime
             .notes()
             .iter()
             .map(|note| NoteVisual::new(note, runtime.bpm_at(note.arrival())))
-            .collect();
+            .collect::<Result<Vec<_>, _>>()?;
         let engine = Engine::build(
             &runtime,
             first_frame,
@@ -104,7 +99,7 @@ impl Playback {
             .into_iter()
             .map(crate::scene::SceneJudgeOutline::from)
             .collect();
-        let finish_beams = scene::finish_beam_positions(&runtime);
+        let finish_beams = scene::finish_beam_positions(&runtime)?;
         let point_events = vec![None; runtime.len()];
 
         let mut playback = Playback {
@@ -129,7 +124,7 @@ impl Playback {
             difficulty: rbchart::Difficulty::Basic,
             finish_beams,
         };
-        playback.advance_to(playback.first_time());
+        playback.advance_to(playback.first_time())?;
         Ok(playback)
     }
 
@@ -148,9 +143,9 @@ impl Playback {
         let mut next = Playback::new(chart, options)?;
         next.set_difficulty(self.difficulty);
         if let Some(frames) = self.ready_frames {
-            next.set_ready_frames(frames);
+            next.set_ready_frames(frames)?;
         }
-        next.advance_to(time);
+        next.advance_to(time)?;
         *self = next;
         Ok(())
     }
@@ -176,18 +171,19 @@ impl Playback {
 
     /// The READY component finishes before the chart clock leaves -150.
     /// The transport can seek through this interval without stepping the simulation.
-    pub fn set_ready_frames(&mut self, frames: i32) {
+    pub fn set_ready_frames(&mut self, frames: i32) -> Result<(), String> {
         let frames = frames.max(0);
         if self.ready_frames == Some(frames) {
-            return;
+            return Ok(());
         }
         let at_start = self.time_s == self.first_time();
         self.ready_frames = Some(frames);
         if at_start {
-            self.restart();
+            self.restart()?;
         } else {
-            self.advance_to(self.time_s);
+            self.advance_to(self.time_s)?;
         }
+        Ok(())
     }
 
     fn presentation_frames(&self) -> Option<i32> {
@@ -223,8 +219,8 @@ impl Playback {
     }
 
     /// Advance the cursor to `time_s` seconds. Values outside the playable span are clamped.
-    pub fn advance_to(&mut self, time_s: f64) {
-        self.advance_to_with_input(time_s, None);
+    pub fn advance_to(&mut self, time_s: f64) -> Result<(), String> {
+        self.advance_to_with_input(time_s, None)
     }
 
     /// Advance the cursor to `time_s` seconds, feeding pointer events to the simulation.
@@ -233,9 +229,13 @@ impl Playback {
     /// due later stay queued in `input`. Seeking backwards rebuilds the engine and resets the
     /// tracker, since contact state from before the seek is meaningless. Input only reaches
     /// [`Mode::Game`]; AutoPlay and Preview ignore it.
-    pub fn advance_to_with_input(&mut self, time_s: f64, mut input: Option<&mut PointerTracker>) {
+    pub fn advance_to_with_input(
+        &mut self,
+        time_s: f64,
+        mut input: Option<&mut PointerTracker>,
+    ) -> Result<(), String> {
         if !time_s.is_finite() {
-            return;
+            return Ok(());
         }
         let time_s = time_s.clamp(self.first_time(), self.end_time());
         let target = frame_at_time(time_s).clamp(self.first_frame - 1, self.end_frame);
@@ -246,15 +246,16 @@ impl Playback {
             }
         }
         self.engine
-            .step_to(target, &self.runtime, &mut self.motion, input);
+            .step_to(target, &self.runtime, &mut self.motion, input)?;
         self.time_s = time_s;
         self.refresh_visual_events();
+        Ok(())
     }
 
     /// Go back to the first playable frame.
-    pub fn restart(&mut self) {
+    pub fn restart(&mut self) -> Result<(), String> {
         self.reset_engine();
-        self.advance_to(self.first_time());
+        self.advance_to(self.first_time())
     }
 
     fn reset_engine(&mut self) {
@@ -302,9 +303,9 @@ impl Playback {
 
     /// Run from the first frame to the end without sampling the clock. Used by the determinism
     /// check and the native `rbviewer-hash` helper.
-    pub fn run_to_end(&mut self) -> Option<u64> {
-        self.advance_to(self.end_time());
-        self.hash()
+    pub fn run_to_end(&mut self) -> Result<Option<u64>, String> {
+        self.advance_to(self.end_time())?;
+        Ok(self.hash())
     }
 
     /// Judgement hash of the current game-mode state. `None` in preview mode.
@@ -471,380 +472,4 @@ fn compute_end_frame(chart: &Chart, runtime: &Runtime, first_frame: i32) -> i32 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mode_parse_round_trip() {
-        assert_eq!(Mode::parse("game"), Some(Mode::Game));
-        assert_eq!(Mode::parse("auto"), Some(Mode::Auto));
-        assert_eq!(Mode::parse("preview"), Some(Mode::Preview));
-        assert_eq!(Mode::parse("replay"), None);
-        assert_eq!(Mode::Game.as_str(), "game");
-        assert_eq!(Mode::Auto.as_str(), "auto");
-    }
-
-    #[test]
-    fn options_validation_has_one_authoritative_rule() {
-        assert!(Options::default().validate().is_ok());
-        assert!(
-            Options {
-                player_side: 2,
-                ..Options::default()
-            }
-            .validate()
-            .is_ok(),
-            "dual-play sentinel validates"
-        );
-        assert_eq!(
-            Options {
-                player_side: 3,
-                ..Options::default()
-            }
-            .validate(),
-            Err("player_side must be 0, 1 or 2 (dual)".to_owned())
-        );
-        assert_eq!(
-            Options {
-                hi_speed: 0.5,
-                ..Options::default()
-            }
-            .validate(),
-            Err("hi_speed must be in 1.0..=3.0".to_owned())
-        );
-    }
-
-    #[test]
-    fn top_and_ordinary_heads_face_their_arcade_directions() {
-        let chart = Chart::from_json(include_str!(
-            "../../../viewer/tests/fixtures/synthetic.json"
-        ))
-        .unwrap();
-        for side in [0, 1] {
-            let runtime = Runtime::build(&chart, DEFAULT_SEED, side);
-            for &index in &[0, 1, 5, 16] {
-                let note = runtime.note(index);
-                let bpm = runtime.bpm_at(note.arrival());
-                let visual = NoteVisual::new(note, bpm);
-                let mut actor = Actor::spawn(note, note.start_frames);
-                for frame in note.start_frames + 1..note.arrival() {
-                    actor.advance(frame, bpm, false);
-                    let head = scene_render::scene_note(scene_render::SceneNoteInput {
-                        actor: &actor,
-                        visual: &visual,
-                        note,
-                        motion: &MotionHistory::default(),
-                        frame,
-                        point_events: Some(&[]),
-                        step_fraction: 0.0,
-                    });
-                    let (vx, vy) = actor.velocity();
-                    let expected = if note.top {
-                        vx.atan2(vy)
-                    } else if note.is_local() {
-                        0.0
-                    } else {
-                        std::f32::consts::PI
-                    };
-                    assert!(
-                        (head.body_angle - expected).abs() < 1e-6,
-                        "note {index}, side {side}, frame {frame}"
-                    );
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn preview_switch_head_alternates_at_scheduled_points() {
-        let chart = Chart::from_json(include_str!(
-            "../../../viewer/tests/fixtures/synthetic.json"
-        ))
-        .unwrap();
-        let mut playback = Playback::new(
-            chart,
-            Options {
-                mode: Mode::Preview,
-                ..Options::default()
-            },
-        )
-        .unwrap();
-        let note = playback.runtime().note(4);
-        let arrival = note.arrival();
-        let steps = [
-            (arrival - 1, true, None),
-            (arrival, true, Some(0)),
-            (arrival + note.switch_points[0], false, Some(0)),
-            (arrival + note.switch_points[0] + 1, false, Some(1)),
-            (arrival + note.switch_points[1], true, Some(0)),
-        ];
-        for (frame, on, age) in steps {
-            playback.advance_to(time_at_frame(frame));
-            let scene = playback.scene();
-            let note = scene.notes.iter().find(|n| n.index == 4).unwrap();
-            assert_eq!(
-                (note.switch_on, note.light_age, note.switch_on_age),
-                (on, age, age)
-            );
-        }
-    }
-
-    #[test]
-    fn reflected_top_hold_grows_after_its_first_step_and_locks_its_tail() {
-        let Some(dir) = std::env::var_os("RB_FIXTURE_DIR") else {
-            return;
-        };
-        let path = std::path::Path::new(&dir).join("5z01_chirno_h.json");
-        let chart = Chart::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let runtime = Runtime::build(&chart, 0x6b04_61d1, 1);
-        let note = runtime.note(509);
-        let visual = NoteVisual::new(note, runtime.bpm_at(note.arrival()));
-        let mut actor = Actor::spawn(note, 3344);
-        let mut motion = MotionHistory::default();
-        //, run1a is uncapped. Match by remaining steps, including the
-        // transition that saves the full integer head-to-tail displacement.
-        let mut samples = [
-            (151, (668.0, 208.0), None),
-            (150, (665.0, 213.0), Some((668.0, 208.0))),
-            (149, (661.0, 217.0), Some((668.0, 209.0))),
-            (131, (597.0, 296.0), Some((668.0, 209.0))),
-            (130, (593.0, 301.0), Some((664.0, 214.0))),
-        ]
-        .into_iter()
-        .peekable();
-        for frame in 3345..=3366 {
-            actor.advance(frame, runtime.bpm_at(note.arrival()), false);
-            motion.record(frame, std::slice::from_ref(&actor), &runtime);
-            if let Some((c0, head, tail)) = samples.next_if(|row| row.0 == actor.c0) {
-                let actual = scene_render::scene_note(scene_render::SceneNoteInput {
-                    actor: &actor,
-                    visual: &visual,
-                    note,
-                    motion: &motion,
-                    frame,
-                    point_events: Some(&[]),
-                    step_fraction: 0.0,
-                });
-                assert_eq!(
-                    ((actual.x, actual.y), actual.tail_pos),
-                    (head, tail),
-                    "c0={c0}"
-                );
-            }
-        }
-        assert!(samples.next().is_none());
-    }
-
-    #[test]
-    fn source_hold_flight_matches_the_run4_head_and_tail() {
-        let Some(dir) = std::env::var_os("RB_FIXTURE_DIR") else {
-            return;
-        };
-        let path = std::path::Path::new(&dir).join("2l01_zankokunatenshi_b.json");
-        let chart = Chart::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-        let runtime = Runtime::build(&chart, 0x6b04_d9dc, 0);
-        let note = runtime.note(110);
-        let visual = NoteVisual::new(note, runtime.bpm_at(note.arrival()));
-        let mut actor = Actor::spawn(note, note.start_frames);
-        let mut motion = MotionHistory::default();
-        //,. The stable 60 Hz run captures the growing tail,
-        // the first frame at full length and the last moving step before the pin.
-        let mut samples = [
-            (3049, 283, 276),
-            (3050, 291, 276),
-            (3070, 436, 277),
-            (3100, 654, 277),
-            (3101, 662, 285),
-            (3123, 822, 445),
-            (3160, 1091, 714),
-            (3161, 1098, 721),
-            (3162, 1098, 735),
-            (3178, 1098, 843),
-            (3215, 1098, 1092),
-        ]
-        .into_iter()
-        .peekable();
-        for frame in note.start_frames..=note.arrival() + note.body_frames() {
-            if frame > note.start_frames {
-                actor.advance(frame, runtime.bpm_at(note.arrival()), true);
-            }
-            motion.record(frame, std::slice::from_ref(&actor), &runtime);
-            if let Some((_, y, tail_y)) = samples.next_if(|row| row.0 == frame) {
-                let head = scene_render::scene_note(scene_render::SceneNoteInput {
-                    actor: &actor,
-                    visual: &visual,
-                    note,
-                    motion: &motion,
-                    frame,
-                    point_events: Some(&[]),
-                    step_fraction: 0.0,
-                });
-                assert_eq!(
-                    (head.y, head.tail_pos),
-                    (y as f32, Some((192.0, tail_y as f32))),
-                    "frame {frame}"
-                );
-            }
-        }
-        assert!(samples.next().is_none());
-    }
-
-    #[test]
-    fn pinned_reflected_hold_matches_the_arcade_actor_snapshot() {
-        let Some(dir) = std::env::var_os("RB_CHART_DIR") else {
-            return;
-        };
-        let file = std::path::Path::new(&dir).join("2l01_zankokunatenshi_h.json");
-        let chart = Chart::from_json(&std::fs::read_to_string(file).unwrap()).unwrap();
-        let runtime = Runtime::build(&chart, 0x6b04_3ba5, 1);
-        // Replay this actor's measured spawn frame. The opponent policy in a
-        // fresh game can judge its parent on a different step, changing its route.
-        let note = runtime.note(33);
-        let mut actor = Actor::spawn(note, 682);
-        let visual = NoteVisual::new(note, runtime.bpm_at(note.arrival()));
-        let mut motion = MotionHistory::default();
-        motion.record(682, std::slice::from_ref(&actor), &runtime);
-        for frame in 683..=920 {
-            actor.advance(frame, runtime.bpm_at(note.arrival()), false);
-            motion.record(frame, std::slice::from_ref(&actor), &runtime);
-            if actor.c0 == 0 {
-                let head = scene_render::scene_note(scene_render::SceneNoteInput {
-                    actor: &actor,
-                    visual: &visual,
-                    note,
-                    motion: &motion,
-                    frame,
-                    point_events: Some(&[]),
-                    step_fraction: 0.0,
-                });
-                assert_eq!(head.tail_pos, Some((87.0, 735.0)));
-            }
-        }
-        // The non-atomic snap has c0=-56 but shrinking-state age 55 and
-        // remaining=45. Compare the pose at that state age.
-        let head = scene_render::scene_note(scene_render::SceneNoteInput {
-            actor: &actor,
-            visual: &visual,
-            note,
-            motion: &motion,
-            frame: 920,
-            point_events: Some(&[]),
-            step_fraction: 0.0,
-        });
-        assert_eq!((head.c0, head.x, head.y), (-55, 192.0, 1098.0));
-        assert_eq!(head.body_window_steps, 73.0);
-        assert_eq!(head.tail_pos, Some((146.0, 937.0)));
-        // actor+0x110 is -0.283220887 radians. The integer chord is only 0.27830.
-        assert!((head.body_angle - 0.283_220_9).abs() < 1e-6);
-        assert!((head.tail_angle - 46.0_f32.atan2(161.0)).abs() < 1e-6);
-    }
-
-    #[test]
-    fn hold_growth_uses_the_rebuilt_route_speed_and_reflections_start_empty() {
-        let chart = Chart::from_json(include_str!(
-            "../../../viewer/tests/fixtures/synthetic.json"
-        ))
-        .unwrap();
-        let mut playback = Playback::new(
-            chart,
-            Options {
-                mode: Mode::Auto,
-                show_opponent: true,
-                ..Options::default()
-            },
-        )
-        .unwrap();
-        playback.advance_to(time_at_frame(38));
-        let reflected = playback
-            .scene()
-            .notes
-            .into_iter()
-            .find(|note| note.index == 1)
-            .expect("source note should have spawned its reflection");
-        assert_eq!(reflected.source, 0);
-        assert!(reflected.body_visible_px <= f32::EPSILON);
-        playback.advance_to(time_at_frame(65));
-        let scene = playback.scene();
-        let hold = scene.notes.iter().find(|note| note.index == 2).unwrap();
-        assert_eq!(hold.body_steps, 36);
-        assert!(hold.body_window_steps > 0.0 && hold.body_window_steps < 4.0);
-        assert!(hold.body_visible_px > 0.0 && hold.body_visible_px <= 381.0);
-    }
-
-    #[test]
-    fn gauge_mode_is_a_play_option_and_misses_drive_the_hard_life() {
-        let chart = Chart::from_json(include_str!(
-            "../../../viewer/tests/fixtures/synthetic.json"
-        ))
-        .unwrap();
-        let mut standard = Playback::new(chart.clone(), Options::default()).unwrap();
-        let mut hard = Playback::new(
-            chart.clone(),
-            Options {
-                gauge_mode: rbsim::GaugeMode::Hard,
-                ..Options::default()
-            },
-        )
-        .unwrap();
-        assert_eq!(standard.scene().gauge_mode, rbsim::GaugeMode::Standard);
-        assert_eq!(hard.scene().gauge_mode, rbsim::GaugeMode::Hard);
-        standard.advance_to(time_at_frame(400));
-        hard.advance_to(time_at_frame(400));
-        let standard_scene = standard.scene();
-        let hard_scene = hard.scene();
-        assert!(
-            hard_scene.life[0].current < hard_scene.life[0].max,
-            "unplayed local notes cost HP"
-        );
-        assert_eq!(
-            standard_scene.life, hard_scene.life,
-            "HP is tracked for every gauge rule like the arcade"
-        );
-        let mut auto = Playback::new(
-            chart,
-            Options {
-                mode: Mode::Auto,
-                gauge_mode: rbsim::GaugeMode::Hard,
-                ..Options::default()
-            },
-        )
-        .unwrap();
-        auto.advance_to(time_at_frame(400));
-        assert_eq!(auto.scene().life[0], rbsim::Life::default());
-    }
-
-    #[test]
-    fn reusing_scene_buffers_preserves_fresh_snapshot_values_across_seek_and_play() {
-        let chart = Chart::from_json(include_str!(
-            "../../../viewer/tests/fixtures/synthetic.json"
-        ))
-        .unwrap();
-        let options = Options {
-            mode: Mode::Auto,
-            ..Options::default()
-        };
-        let mut reused = Playback::new(chart.clone(), options).unwrap();
-        let mut fresh = Playback::new(chart, options).unwrap();
-        let mut previous = None;
-        let mut previous_note_count = 0;
-        let mut previous_spare_count = 0;
-
-        for time in [-4.0, -0.1, 0.5, 1.2, 3.0, 2.0, 8.0, 1.0] {
-            reused.advance_to(time);
-            fresh.advance_to(time);
-            let expected = fresh.scene_with_caption_rows(true);
-            let actual = reused.scene_with_caption_rows_reusing_spares(true, previous);
-            assert_eq!(actual, expected, "snapshot differs at {time}s");
-            if actual.notes.len() < previous_note_count {
-                assert_eq!(
-                    actual.notes.len() + reused.scene_spares.len(),
-                    previous_note_count + previous_spare_count,
-                    "shrink discarded a reusable SceneNote at {time}s"
-                );
-            }
-            previous_note_count = actual.notes.len();
-            previous_spare_count = reused.scene_spares.len();
-            previous = Some(actual);
-        }
-    }
-}
+mod tests;

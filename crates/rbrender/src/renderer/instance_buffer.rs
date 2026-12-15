@@ -152,11 +152,9 @@ fn write_gpu_instances(instances: &[Instance], mut dst: WriteOnly<'_, [u8]>) {
         0,
         "staging mapping is not aligned for GpuInstance"
     );
-    // SAFETY: the mapped slice has matching length and at least GpuInstance's 4-byte
-    // alignment. `WriteOnly` writes values without creating a readable `&mut` reference,
-    // which is required for write-combining staging memory.
-    let gpu_dst =
-        unsafe { WriteOnly::new(NonNull::slice_from_raw_parts(gpu_ptr, instances.len())) };
+    let gpu_slice = NonNull::slice_from_raw_parts(gpu_ptr, instances.len());
+    // SAFETY: 已核对映射区的字节长度和对齐，独占映射在写入结束前有效，WriteOnly 只写不读。
+    let gpu_dst = unsafe { WriteOnly::new(gpu_slice) };
     gpu_dst.write_iter(instances.iter().map(GpuInstance::from));
 }
 

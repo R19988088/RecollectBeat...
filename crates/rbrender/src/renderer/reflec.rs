@@ -62,11 +62,14 @@ enum Part {
 struct Painting<'a> {
     out: &'a mut Vec<Instance>,
     skin: Option<&'a Skin>,
-    srgb: bool,
+    srgb: super::ColorSpace,
 }
 
 impl Painting<'_> {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Reflec painting retains independent transform and sprite inputs."
+    )]
     fn layer(
         &mut self,
         part: Part,
@@ -98,12 +101,16 @@ impl Painting<'_> {
                 true,
             );
             if matches!(part, Part::Tail) {
-                let quad = self.out.last_mut().unwrap();
+                let Some(quad) = self.out.last_mut() else {
+                    return;
+                };
                 std::mem::swap(&mut quad.uv_min[1], &mut quad.uv_max[1]);
             }
         } else {
             push_rotated_rect(self.out, x, y, w, h, 0.0, tint, self.srgb, rotation);
-            let quad = self.out.last_mut().unwrap();
+            let Some(quad) = self.out.last_mut() else {
+                return;
+            };
             quad.flags = 1024 | 8;
             // Procedural parts use these constant coordinates as material inputs.
             quad.uv_min = [part as usize as f32, phase];
@@ -116,7 +123,7 @@ pub(super) fn flight(
     out: &mut Vec<Instance>,
     flight: &ReflecFlight,
     skin: Option<&Skin>,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
     let hot = skin.map(Skin::reflec);
     let mut paint = Painting { out, skin, srgb };
@@ -200,7 +207,7 @@ pub(super) fn particles(
     particles: &[ReflecParticle],
     frame: i32,
     skin: Option<&Skin>,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
     let hot = skin.map(Skin::reflec);
     let mut paint = Painting { out, skin, srgb };
@@ -227,6 +234,7 @@ pub(super) fn particles(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
     use crate::renderer::Sprite;
 
     #[test]
@@ -251,7 +259,7 @@ mod tests {
         };
         let paint = |f: &ReflecFlight| {
             let mut out = vec![];
-            super::flight(&mut out, f, Some(&skin), false);
+            super::flight(&mut out, f, Some(&skin), ColorSpace::Linear);
             out
         };
         let out = paint(&flight);
@@ -329,7 +337,7 @@ mod tests {
                     top,
                 },
                 Some(&skin),
-                false,
+                ColorSpace::Linear,
             );
             out
         };
@@ -413,7 +421,7 @@ mod tests {
             ],
             12,
             Some(&skin),
-            false,
+            ColorSpace::Linear,
         );
         assert_eq!(out.len(), 2);
         let uv = |name: &str| {

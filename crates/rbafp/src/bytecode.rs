@@ -2,11 +2,17 @@
 
 use crate::EvalError;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Playback {
+    Stopped,
+    Running,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    SetPlaying(bool),
-    AepPlaying(bool),
-    DeepPlaying(bool),
+    SetPlaying(Playback),
+    AepPlaying(Playback),
+    DeepPlaying(Playback),
     Goto {
         label: String,
         deep: bool,
@@ -129,8 +135,10 @@ fn call(stack: &mut Vec<Value<'_>>) -> Result<Option<Action>, EvalError> {
 
 fn aep_call(method: u16, args: &[Value<'_>]) -> Result<Action, EvalError> {
     Ok(match (method, args) {
-        (0x440 | 0x441, [Value::This]) => Action::AepPlaying(method == 0x441),
-        (0x813 | 0x814, [Value::This]) => Action::DeepPlaying(method == 0x813),
+        (0x440, [Value::This]) => Action::AepPlaying(Playback::Stopped),
+        (0x441, [Value::This]) => Action::AepPlaying(Playback::Running),
+        (0x813, [Value::This]) => Action::DeepPlaying(Playback::Running),
+        (0x814, [Value::This]) => Action::DeepPlaying(Playback::Stopped),
         (0x442 | 0x815, [label, Value::This]) => {
             let label = match label {
                 Value::Name(0x20e) => "normal",
@@ -193,7 +201,8 @@ pub fn decode(hex: &str, constants: &[String]) -> Result<Vec<Action>, EvalError>
         let [opcode] = take(&mut input)?;
         match opcode {
             0 => return Ok(actions),
-            3 | 4 => actions.push(Action::SetPlaying(opcode == 3)),
+            3 => actions.push(Action::SetPlaying(Playback::Running)),
+            4 => actions.push(Action::SetPlaying(Playback::Stopped)),
             0x0d => {
                 stack
                     .pop()

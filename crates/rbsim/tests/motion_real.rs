@@ -33,8 +33,8 @@ fn position_after(note: &RuntimeNote, c0m: i32, steps: i32) -> Option<(i32, i32)
     if steps < 0 {
         return None;
     }
-    let (points, cmds) = note_route_points(note);
-    let segs = segments(&points, &cmds, c0m);
+    let (points, cmds) = note_route_points(note).expect("fixture note route");
+    let segs = segments(&points, &cmds, c0m).expect("fixture route segments");
     let traj = trajectory(note.entry, &segs, steps);
     traj.get(steps as usize)
         .map(|&(x, y)| (round_px(x), round_px(y)))
@@ -52,7 +52,8 @@ fn motion_matches_the_game() {
         .find(|s| s.key == "run4")
         .expect("run4 fixture");
     let chart = common::chart(&dir, &song.chart);
-    let runtime = Runtime::build(&chart, song.seed.expect("run4 seed"), song.player_side);
+    let runtime = Runtime::build(&chart, song.seed.expect("run4 seed"), song.player_side)
+        .expect("fixture chart is valid");
     let obs = common::observations(&dir, "run4");
     assert!(!obs.is_empty(), "no observations");
 

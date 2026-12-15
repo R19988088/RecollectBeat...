@@ -4,7 +4,10 @@
 //! committed): point `RB_FIXTURE_DIR` at `.agents/workfile/worker/m2core/fixtures/`. Every test
 //! that needs them skips when the variable is unset, so `cargo test` passes on a clean checkout.
 
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "Fixture helpers are shared across optional real-data test targets"
+)]
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -84,7 +84,7 @@ struct Burst<'a> {
     excellent: bool,
     rival: bool,
     mirror: bool,
-    srgb: bool,
+    srgb: super::ColorSpace,
 }
 
 impl Burst<'_> {
@@ -111,7 +111,10 @@ impl Burst<'_> {
         ]
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Burst rendering retains independent geometry and style values."
+    )]
     fn sprite(
         &mut self,
         external: Option<&Sprite>,
@@ -152,7 +155,9 @@ impl Burst<'_> {
             rotation.to_radians(),
             true,
         );
-        let quad = self.out.last_mut().unwrap();
+        let Some(quad) = self.out.last_mut() else {
+            return;
+        };
         if external.is_none() {
             quad.flags |= 512;
         }
@@ -285,7 +290,9 @@ impl Burst<'_> {
                 self.srgb,
                 0.0,
             );
-            let quad = self.out.last_mut().unwrap();
+            let Some(quad) = self.out.last_mut() else {
+                return;
+            };
             quad.flags = 2048 | 8;
             quad.uv_min = [
                 if self.mirror { -1.0 } else { 1.0 },
@@ -386,11 +393,13 @@ impl Burst<'_> {
 pub(super) fn draw(
     out: &mut Vec<Instance>,
     age: i32,
-    excellent: bool,
-    rival: bool,
+    grade: crate::FinishGrade,
+    slot: crate::PlayerSlot,
     skin: Option<&Skin>,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
+    let excellent = grade.is_excellent();
+    let rival = slot.is_rival();
     if !(0..88).contains(&age) {
         return;
     }
@@ -420,10 +429,27 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
+    use crate::{FinishGrade, PlayerSlot};
 
     fn quads(age: i32, excellent: bool, rival: bool, skin: Option<&Skin>) -> Vec<Instance> {
         let mut out = Vec::new();
-        draw(&mut out, age, excellent, rival, skin, false);
+        draw(
+            &mut out,
+            age,
+            if excellent {
+                FinishGrade::Excellent
+            } else {
+                FinishGrade::FullCombo
+            },
+            if rival {
+                PlayerSlot::Rival
+            } else {
+                PlayerSlot::Local
+            },
+            skin,
+            ColorSpace::Linear,
+        );
         out
     }
 

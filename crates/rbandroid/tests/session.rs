@@ -226,7 +226,7 @@ fn chart_with_random_lane_pair() -> String {
 }
 
 fn state(session: &Session) -> serde_json::Value {
-    serde_json::from_str(&session.state_json()).unwrap()
+    serde_json::from_str(&session.state_json().unwrap()).unwrap()
 }
 
 #[test]
@@ -238,8 +238,8 @@ fn render_scene_reuses_buffers_without_changing_the_snapshot() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        true,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::On,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
@@ -248,9 +248,9 @@ fn render_scene_reuses_buffers_without_changing_the_snapshot() {
 
     let expected = session.scene();
     assert_eq!(session.render_scene(), &expected);
-    session.play(0);
+    session.play(0).unwrap();
     for now_ns in [0, 100_000_000, 1_000_000_000, 5_000_000_000, 11_000_000_000] {
-        session.advance(now_ns);
+        session.advance(now_ns).unwrap();
         let expected = session.scene();
         assert_eq!(session.render_scene(), &expected, "at {now_ns}ns");
     }
@@ -374,8 +374,8 @@ fn manual_session(
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -406,8 +406,8 @@ fn rival_hits_sound_whether_or_not_the_opponent_half_is_drawn() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        false,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::Off,
         100,
         30,
         sink,
@@ -417,8 +417,8 @@ fn rival_hits_sound_whether_or_not_the_opponent_half_is_drawn() {
         hit_gain: 1.0,
         correct_gain: 1.0,
     });
-    session.play(0);
-    session.advance(12_000_000_000);
+    session.play(0).unwrap();
+    session.advance(12_000_000_000).unwrap();
     let sounds = sounds.lock().unwrap().clone();
     assert!(
         sounds.iter().all(|(key, _)| key == "rival"),
@@ -449,8 +449,8 @@ fn rival_hits_fall_back_to_the_graded_tap_without_a_rival_voice() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        false,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::Off,
         100,
         30,
         sink,
@@ -460,8 +460,8 @@ fn rival_hits_fall_back_to_the_graded_tap_without_a_rival_voice() {
         hit_gain: 1.0,
         correct_gain: 1.0,
     });
-    session.play(0);
-    session.advance(12_000_000_000);
+    session.play(0).unwrap();
+    session.advance(12_000_000_000).unwrap();
     let sounds = sounds.lock().unwrap().clone();
     // The CPU lands on time, so the graded tap is the JUST one; no accent for the rival half.
     assert!(
@@ -493,8 +493,8 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        true,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
         100,
         30,
         sink,
@@ -505,7 +505,7 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
         correct_gain: 1.0,
     });
     let start_time = session.chart_time();
-    session.play(0);
+    session.play(0).unwrap();
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
         !scheduled.is_empty(),
@@ -520,7 +520,9 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
         },
     )
     .unwrap();
-    reference.advance_to(rbviewer_core::time_at_frame(reference.end_frame()));
+    reference
+        .advance_to(rbviewer_core::time_at_frame(reference.end_frame()))
+        .unwrap();
     for event in reference.judgement_events() {
         if !matches!(
             event.kind,
@@ -549,7 +551,7 @@ fn autoplay_sounds_both_halves_and_keeps_the_just_accent_local() {
             }));
         }
     }
-    session.advance(12_000_000_000);
+    session.advance(12_000_000_000).unwrap();
     let sounds = sounds.lock().unwrap().clone();
     let count = |name: &str| sounds.iter().filter(|(key, _)| key == name).count();
     assert!(count("hit_just") > 0, "the local half sounds: {sounds:?}");
@@ -646,8 +648,8 @@ fn autoplay_queues_all_audio_before_starting_the_stream() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        true,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
         100,
         30,
         move |_| Box::new(AudioLogSink(sink_log)),
@@ -658,7 +660,7 @@ fn autoplay_queues_all_audio_before_starting_the_stream() {
         correct_gain: 1.0,
     });
 
-    session.play(0);
+    session.play(0).unwrap();
 
     let log = audio_log.lock().unwrap();
     let start = log
@@ -702,8 +704,8 @@ fn pause_keeps_scheduled_autoplay_audio_for_resume() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        true,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         move |_| Box::new(AudioLogSink(sink_log)),
@@ -713,7 +715,7 @@ fn pause_keeps_scheduled_autoplay_audio_for_resume() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
     let (loops_before, hits_before) = {
         let log = audio_log.lock().unwrap();
         (log.loops.clone(), log.hits.clone())
@@ -750,7 +752,7 @@ fn pause_keeps_scheduled_autoplay_audio_for_resume() {
         assert_eq!(log.hits, hits_before);
     }
 
-    session.stop();
+    session.stop().unwrap();
     let log = audio_log.lock().unwrap();
     assert_eq!(log.released_all, 1);
     assert!(log.loops.is_empty());
@@ -771,8 +773,8 @@ fn pause_keeps_manual_rival_preschedule_for_resume() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         move |_| Box::new(AudioLogSink(sink_log)),
@@ -782,7 +784,7 @@ fn pause_keeps_manual_rival_preschedule_for_resume() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
     let hits_before = audio_log.lock().unwrap().hits.clone();
     assert!(
         hits_before.iter().any(|event| event.starts_with("rival@")),
@@ -812,8 +814,8 @@ fn pause_keeps_a_manual_hold_loop_for_resume() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         move |_| Box::new(AudioLogSink(sink_log)),
@@ -824,10 +826,10 @@ fn pause_keeps_a_manual_hold_loop_for_resume() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(2)) * 1e9).round() as i64;
-    let (x, y) = session.target_point(2);
+    let (x, y) = session.target_point(2).unwrap();
     session.push_touch(input::RawTouch {
         pointer: 1,
         action: input::TouchAction::Down,
@@ -835,7 +837,7 @@ fn pause_keeps_a_manual_hold_loop_for_resume() {
         y: y as f32,
         event_time_ns: arrival_ns + 33_333_333,
     });
-    session.advance(arrival_ns as u128 + 150_000_000);
+    session.advance(arrival_ns as u128 + 150_000_000).unwrap();
     assert!(
         audio_log
             .lock()
@@ -854,7 +856,7 @@ fn pause_keeps_a_manual_hold_loop_for_resume() {
         assert!(!log.loops.iter().any(|event| event == "keep2:release"));
     }
     session.resume(arrival_ns as u128 + 200_000_000);
-    session.advance(arrival_ns as u128 + 1_000_000_000);
+    session.advance(arrival_ns as u128 + 1_000_000_000).unwrap();
     assert!(
         audio_log
             .lock()
@@ -875,8 +877,8 @@ fn ready_plays_before_the_chart_clock_and_resumes_at_the_same_tick() {
         Session::with_ready(loaded, 0, 1.0, Box::new(SilentSink::new(48_000)), 30).unwrap();
     assert_eq!(session.scene().ready_tick, None, "settings panel");
     assert_eq!(session.scene().judge_line_center_percent, 100);
-    session.play(0);
-    session.advance(250_000_000);
+    session.play(0).unwrap();
+    session.advance(250_000_000).unwrap();
     let scene = session.scene();
     assert_eq!((scene.ready_tick, scene.frame), (None, -150));
     assert_eq!(
@@ -888,18 +890,18 @@ fn ready_plays_before_the_chart_clock_and_resumes_at_the_same_tick() {
     );
     assert!(scene.notes.is_empty());
     session.pause();
-    session.advance(6_250_000_000);
+    session.advance(6_250_000_000).unwrap();
     assert_eq!(session.scene().judge_line_center_percent, 32);
     session.resume(6_250_000_000);
-    session.advance(6_820_000_000);
+    session.advance(6_820_000_000).unwrap();
     assert_eq!(session.scene().judge_line_center_percent, 100);
     assert_eq!(session.scene().ready_tick, None);
-    session.advance(7_500_000_000);
+    session.advance(7_500_000_000).unwrap();
     assert_eq!(session.scene().ready_tick, Some(16));
-    session.advance(7_735_000_000);
+    session.advance(7_735_000_000).unwrap();
     assert_eq!(session.scene().ready_tick, None);
     assert_eq!(session.scene().frame, -150);
-    session.advance(10_233_333_333);
+    session.advance(10_233_333_333).unwrap();
     assert!(session.chart_time().abs() < 1e-6);
     std::fs::remove_dir_all(dir).unwrap();
 }
@@ -947,16 +949,16 @@ fn the_show_opponent_setting_hides_the_upper_half_in_single_play_only() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        false,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::Off,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
     )
     .unwrap();
     assert!(!hidden.shows_opponent());
-    hidden.play(0);
-    hidden.advance(12_000_000_000);
+    hidden.play(0).unwrap();
+    hidden.advance(12_000_000_000).unwrap();
     let scene = hidden.scene();
     assert!(
         scene.notes.iter().all(|note| note.local),
@@ -970,8 +972,8 @@ fn the_show_opponent_setting_hides_the_upper_half_in_single_play_only() {
         2,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        false,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::Off,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
@@ -990,8 +992,8 @@ fn the_show_opponent_setting_hides_the_upper_half_in_single_play_only() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        true,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
@@ -1001,8 +1003,8 @@ fn the_show_opponent_setting_hides_the_upper_half_in_single_play_only() {
         !autoplay.shows_opponent(),
         "autoplay must not force the opponent half on"
     );
-    autoplay.play(0);
-    autoplay.advance(12_000_000_000);
+    autoplay.play(0).unwrap();
+    autoplay.advance(12_000_000_000).unwrap();
     let scene = autoplay.scene();
     assert!(
         scene.notes.iter().all(|note| note.local),
@@ -1021,9 +1023,9 @@ fn session_runs_from_the_lead_in_to_the_end_on_the_monotonic_clock() {
     assert_eq!(state(&session)["phase"], "ready");
 
     let clock = FakeClock(AtomicU64::new(1_000_000_000));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
     assert_eq!(session.phase(), Phase::Playing);
-    session.advance(clock.now_ns());
+    session.advance(clock.now_ns()).unwrap();
     let early = state(&session);
     assert_eq!(
         early["t"].as_f64().unwrap(),
@@ -1050,7 +1052,7 @@ fn session_runs_from_the_lead_in_to_the_end_on_the_monotonic_clock() {
     // Run well past the end in 4 ms ticks (faster than any real frame loop).
     for _ in 0..60_000 {
         let now = clock.advance_ns(4_000_000);
-        session.advance(now);
+        session.advance(now).unwrap();
         if session.phase() == Phase::Ended {
             break;
         }
@@ -1095,7 +1097,7 @@ fn session_runs_from_the_lead_in_to_the_end_on_the_monotonic_clock() {
         miss >= total,
         "no input: every local object missed: {miss} >= {total}"
     );
-    session.play(ended + 3_000_000_000);
+    session.play(ended + 3_000_000_000).unwrap();
     assert!(session.result_animation(ended + 3_000_000_000).is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1106,21 +1108,21 @@ fn pause_freezes_the_chart_and_resume_continues_from_the_same_time() {
     let loaded = song::load_dir(&dir, "m").unwrap();
     let mut session = Session::new(loaded, 1, 1.0, Box::new(SilentSink::new(48_000))).unwrap();
     let clock = FakeClock(AtomicU64::new(0));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
     let now = clock.advance_ns(((session::LEAD_S + 1.0) * 1e9).round() as u64);
-    session.advance(now);
+    session.advance(now).unwrap();
     let t = session.chart_time();
     assert!((t - 1.0).abs() < 1e-6, "one second into the chart: {t}");
     session.pause();
     let later = clock.advance_ns(10_000_000_000);
-    session.advance(later);
+    session.advance(later).unwrap();
     assert!(
         (session.chart_time() - t).abs() < 1e-6,
         "paused time does not move"
     );
     session.resume(later);
     let resumed = clock.advance_ns(500_000_000);
-    session.advance(resumed);
+    session.advance(resumed).unwrap();
     assert!(
         (session.chart_time() - (t + 0.5)).abs() < 1e-6,
         "resumes from the paused time"
@@ -1173,8 +1175,8 @@ fn resume_rebases_the_clock_on_the_first_measured_anchor() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         30,
         move |_| {
@@ -1186,10 +1188,10 @@ fn resume_rebases_the_clock_on_the_first_measured_anchor() {
     )
     .unwrap();
 
-    session.play(0);
-    session.advance(0);
+    session.play(0).unwrap();
+    session.advance(0).unwrap();
     let lead_s = -state(&session)["t"].as_f64().unwrap();
-    session.advance(1_000_000_000);
+    session.advance(1_000_000_000).unwrap();
     session.pause();
 
     session.resume(2_000_000_000);
@@ -1201,7 +1203,7 @@ fn resume_rebases_the_clock_on_the_first_measured_anchor() {
         audio_frames: nominal.audio_frames + 960,
     };
     anchors.lock().unwrap().push_back(measured);
-    session.advance(measured.monotonic_ns);
+    session.advance(measured.monotonic_ns).unwrap();
 
     let expected = measured.audio_frames as f64 / 48_000.0 - lead_s;
     let actual = state(&session)["t"].as_f64().unwrap();
@@ -1223,7 +1225,7 @@ fn touches_are_mapped_through_the_width_first_fit_and_judged_in_their_step() {
     // x = 0..1536 and logical y appears at 2y - 1483 physical.
     session.set_surface(1536, 1360);
     let clock = FakeClock(AtomicU64::new(0));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
 
     // Width-first fills the exact width, so no point is outside horizontally; the mapping
     // itself is verified by the hit below. A release outside the field is still kept so
@@ -1231,7 +1233,7 @@ fn touches_are_mapped_through_the_width_first_fit_and_judged_in_their_step() {
     let _ = session.pending_touches();
 
     let index = session.first_local_note().expect("a local object");
-    let (tx, ty) = session.target_point(index);
+    let (tx, ty) = session.target_point(index).unwrap();
     let arrival = session.arrival_time_s(index);
     // Play started at monotonic 0, so chart time `arrival` is monotonic LEAD_S + arrival.
     let event_time_ns = ((session::LEAD_S + arrival) * 1e9) as i64;
@@ -1248,7 +1250,7 @@ fn touches_are_mapped_through_the_width_first_fit_and_judged_in_their_step() {
 
     // The render thread reads the event well after the fact; it is still applied in its own step.
     let now = clock.advance_ns(event_time_ns as u64 + 100_000_000);
-    session.advance(now);
+    session.advance(now).unwrap();
     assert_eq!(session.pending_touches(), 0);
     let judged = state(&session);
     let hits = judged["just"].as_u64().unwrap()
@@ -1268,8 +1270,8 @@ fn dual_play_tap_requests_one_hit_sound_when_correct_layer_is_muted() {
         2,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1281,9 +1283,9 @@ fn dual_play_tap_requests_one_hit_sound_when_correct_layer_is_muted() {
     });
     session.set_surface(768, 1360);
     let clock = FakeClock(AtomicU64::new(0));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
     let index = session.first_local_note().unwrap();
-    let (x, y) = session.target_point(index);
+    let (x, y) = session.target_point(index).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
     session.push_touch(input::RawTouch {
         pointer: 1,
@@ -1299,7 +1301,7 @@ fn dual_play_tap_requests_one_hit_sound_when_correct_layer_is_muted() {
         y: y as f32,
         event_time_ns: arrival_ns + 8_000_000,
     });
-    session.advance(arrival_ns as u128 + 100_000_000);
+    session.advance(arrival_ns as u128 + 100_000_000).unwrap();
     let sounds = sounds.lock().unwrap().clone();
     let hit_sounds: Vec<_> = sounds
         .iter()
@@ -1323,8 +1325,8 @@ fn tap_mirrored_manual_chart(offset_ms: i64) -> (SoundSnapshot, ScheduleSnapshot
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1335,10 +1337,10 @@ fn tap_mirrored_manual_chart(offset_ms: i64) -> (SoundSnapshot, ScheduleSnapshot
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let index = session.first_local_note().expect("a local object");
-    let (x, y) = session.target_point(index);
+    let (x, y) = session.target_point(index).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
     let event_ns = arrival_ns + offset_ms * 1_000_000;
     session.push_touch(input::RawTouch {
@@ -1355,7 +1357,7 @@ fn tap_mirrored_manual_chart(offset_ms: i64) -> (SoundSnapshot, ScheduleSnapshot
         y: y as f32,
         event_time_ns: event_ns + 8_000_000,
     });
-    session.advance(event_ns as u128 + 100_000_000);
+    session.advance(event_ns as u128 + 100_000_000).unwrap();
 
     let state = state(&session);
     let hits = ["just", "great", "good"]
@@ -1406,8 +1408,8 @@ fn manual_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1418,10 +1420,10 @@ fn manual_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let index = session.first_local_note().expect("a local object");
-    let (x, y) = session.target_point(index);
+    let (x, y) = session.target_point(index).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
     let event_ns = arrival_ns + 216_666_667;
     session.push_touch(input::RawTouch {
@@ -1438,7 +1440,7 @@ fn manual_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         y: y as f32,
         event_time_ns: event_ns + 8_000_000,
     });
-    session.advance(event_ns as u128 + 100_000_000);
+    session.advance(event_ns as u128 + 100_000_000).unwrap();
 
     let state = state(&session);
     let hits = ["just", "great", "good"]
@@ -1482,8 +1484,8 @@ fn manual_early_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1494,10 +1496,10 @@ fn manual_early_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let index = session.first_local_note().expect("a local object");
-    let (x, y) = session.target_point(index);
+    let (x, y) = session.target_point(index).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
     let event_ns = arrival_ns - 233_000_000;
     session.push_touch(input::RawTouch {
@@ -1514,7 +1516,7 @@ fn manual_early_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         y: y as f32,
         event_time_ns: event_ns + 8_000_000,
     });
-    session.advance(event_ns as u128 + 100_000_000);
+    session.advance(event_ns as u128 + 100_000_000).unwrap();
 
     let state = state(&session);
     assert_eq!(state["good"], 1, "the early touch is a GOOD");
@@ -1552,8 +1554,8 @@ fn manual_play_silences_a_rival_hit_just_inside_the_local_touch_window() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1563,7 +1565,7 @@ fn manual_play_silences_a_rival_hit_just_inside_the_local_touch_window() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1593,8 +1595,8 @@ fn manual_play_keeps_a_rival_between_distinct_local_touch_windows() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1604,7 +1606,7 @@ fn manual_play_keeps_a_rival_between_distinct_local_touch_windows() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1624,8 +1626,8 @@ fn manual_chord_dedupes_one_shot_voices_within_a_judgement_frame() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1636,11 +1638,11 @@ fn manual_chord_dedupes_one_shot_voices_within_a_judgement_frame() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(0)) * 1e9).round() as i64;
     for (pointer, index) in [(1, 0), (2, 1)] {
-        let (x, y) = session.target_point(index);
+        let (x, y) = session.target_point(index).unwrap();
         session.push_touch(input::RawTouch {
             pointer,
             action: input::TouchAction::Down,
@@ -1656,7 +1658,7 @@ fn manual_chord_dedupes_one_shot_voices_within_a_judgement_frame() {
             event_time_ns: arrival_ns + 8_000_000,
         });
     }
-    session.advance(arrival_ns as u128 + 100_000_000);
+    session.advance(arrival_ns as u128 + 100_000_000).unwrap();
 
     assert_eq!(state(&session)["just"], 2, "both chord objects are judged");
     let sounds = sounds.lock().unwrap().clone();
@@ -1678,8 +1680,8 @@ fn autoplay_schedule_dedupes_one_shot_voices_within_a_frame() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        true,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::On,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1689,7 +1691,7 @@ fn autoplay_schedule_dedupes_one_shot_voices_within_a_frame() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert_eq!(
@@ -1718,8 +1720,8 @@ fn manual_play_keeps_rival_hits_without_a_local_counterpart() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1729,7 +1731,7 @@ fn manual_play_keeps_rival_hits_without_a_local_counterpart() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1754,8 +1756,8 @@ fn manual_play_silences_a_mirrored_rival_hit_one_logic_frame_off() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1765,7 +1767,7 @@ fn manual_play_silences_a_mirrored_rival_hit_one_logic_frame_off() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1790,8 +1792,8 @@ fn manual_play_silences_a_same_frame_rival_hit_in_a_different_lane() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1801,7 +1803,7 @@ fn manual_play_silences_a_same_frame_rival_hit_in_a_different_lane() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1815,7 +1817,7 @@ fn manual_play_silences_a_same_frame_rival_hit_in_a_different_lane() {
 fn manual_play_silences_a_same_frame_random_lane_rival_hit() {
     let chart = chart_with_random_lane_pair();
     let parsed: rbchart::Chart = serde_json::from_str(&chart).unwrap();
-    let runtime = rbsim::Runtime::build(&parsed, 0, 0);
+    let runtime = rbsim::Runtime::build(&parsed, 0, 0).unwrap();
     assert_ne!(
         runtime.notes()[1].final_slot,
         runtime.notes()[2].final_slot,
@@ -1832,8 +1834,8 @@ fn manual_play_silences_a_same_frame_random_lane_rival_hit() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1843,7 +1845,7 @@ fn manual_play_silences_a_same_frame_random_lane_rival_hit() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1868,8 +1870,8 @@ fn manual_play_keeps_a_rival_hit_outside_the_flam_guard_window() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -1879,7 +1881,7 @@ fn manual_play_keeps_a_rival_hit_outside_the_flam_guard_window() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     assert!(
@@ -1899,10 +1901,10 @@ fn manual_top_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
     bank.push("rival");
     let (dir, sounds, scheduled, mut session) =
         manual_session("manual-top-late-good-rival-flam", &chart, &bank);
-    session.play(0);
+    session.play(0).unwrap();
 
     let index = session.first_local_note().expect("a local top object");
-    let (x, y) = session.target_point(index);
+    let (x, y) = session.target_point(index).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
     let event_ns = arrival_ns + 216_666_667;
     session.push_touch(input::RawTouch {
@@ -1919,7 +1921,7 @@ fn manual_top_late_good_tap_keeps_one_local_attack_instead_of_a_rival_flam() {
         y: y as f32,
         event_time_ns: event_ns + 8_000_000,
     });
-    session.advance(event_ns as u128 + 100_000_000);
+    session.advance(event_ns as u128 + 100_000_000).unwrap();
 
     let state = state(&session);
     assert_eq!(
@@ -1959,7 +1961,7 @@ fn manual_top_tap_guard_window_uses_the_half_height_reach() {
         bank.push("rival");
         let tag = format!("manual-top-guard-{rival_ms}");
         let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
-        session.play(0);
+        session.play(0).unwrap();
 
         let scheduled = scheduled.lock().unwrap().clone();
         let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
@@ -1983,7 +1985,7 @@ fn manual_top_high_bpm_short_flight_does_not_clamp_the_guard_window() {
         bank.push("rival");
         let tag = format!("manual-top-high-bpm-{rival_ms}");
         let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
-        session.play(0);
+        session.play(0).unwrap();
 
         let scheduled = scheduled.lock().unwrap().clone();
         let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
@@ -2009,7 +2011,7 @@ fn manual_long_head_late_window_ends_at_the_last_hittable_frame() {
         bank.push("rival");
         let tag = format!("manual-long-head-window-{rival_ms}");
         let (dir, _, scheduled, mut session) = manual_session(&tag, &chart, &bank);
-        session.play(0);
+        session.play(0).unwrap();
 
         let scheduled = scheduled.lock().unwrap().clone();
         let sounded = scheduled.iter().any(|(key, _, _)| key == "rival");
@@ -2027,10 +2029,10 @@ fn manual_long_head_is_hittable_ten_frames_late_and_missed_eleven() {
         let chart = chart_with_test_notes(vec![long_note(0, 0, 2300, 0, 3, 1000)], vec![]);
         let tag = format!("manual-long-head-boundary-{offset_ns}");
         let (dir, sounds, _, mut session) = manual_session(&tag, &chart, &LOCAL_BANK);
-        session.play(0);
+        session.play(0).unwrap();
 
         let index = session.first_local_note().expect("a local long object");
-        let (x, y) = session.target_point(index);
+        let (x, y) = session.target_point(index).unwrap();
         let arrival_ns = ((session::LEAD_S + session.arrival_time_s(index)) * 1e9).round() as i64;
         let event_ns = arrival_ns + offset_ns;
         session.push_touch(input::RawTouch {
@@ -2047,7 +2049,7 @@ fn manual_long_head_is_hittable_ten_frames_late_and_missed_eleven() {
             y: y as f32,
             event_time_ns: event_ns + 8_000_000,
         });
-        session.advance(event_ns as u128 + 50_000_000);
+        session.advance(event_ns as u128 + 50_000_000).unwrap();
 
         let state = state(&session);
         let sounds = sounds.lock().unwrap().clone();
@@ -2090,8 +2092,8 @@ fn autoplay_keeps_both_halves_of_a_mirrored_chart() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        true,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::On,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2101,7 +2103,7 @@ fn autoplay_keeps_both_halves_of_a_mirrored_chart() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     let local_frames: Vec<_> = scheduled
@@ -2137,8 +2139,8 @@ fn single_play_tap_near_a_guarded_rival_hit_requests_one_local_hit_sound() {
         1,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2150,7 +2152,7 @@ fn single_play_tap_near_a_guarded_rival_hit_requests_one_local_hit_sound() {
     });
     session.set_surface(768, 1360);
     let clock = FakeClock(AtomicU64::new(0));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
 
     let first_local_note = session.first_local_note().unwrap();
     let local_time_ns =
@@ -2169,7 +2171,7 @@ fn single_play_tap_near_a_guarded_rival_hit_requests_one_local_hit_sound() {
 
     // Pre-scheduled entries are logged during play setup; isolate live touch-triggered requests.
     sounds.lock().unwrap().clear();
-    let (x, y) = session.target_point(first_local_note);
+    let (x, y) = session.target_point(first_local_note).unwrap();
     session.push_touch(input::RawTouch {
         pointer: 1,
         action: input::TouchAction::Down,
@@ -2184,7 +2186,7 @@ fn single_play_tap_near_a_guarded_rival_hit_requests_one_local_hit_sound() {
         y: y as f32,
         event_time_ns: local_time_ns + 8_000_000,
     });
-    session.advance(local_time_ns as u128 + 20_000_000);
+    session.advance(local_time_ns as u128 + 20_000_000).unwrap();
 
     let sounds = sounds.lock().unwrap().clone();
     let hit_sounds: Vec<_> = sounds
@@ -2220,8 +2222,8 @@ fn manual_play_sounds_an_unpaired_rival_reflection_dynamically() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2232,7 +2234,7 @@ fn manual_play_sounds_an_unpaired_rival_reflection_dynamically() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
     let initial_schedule = scheduled.lock().unwrap().clone();
     assert!(
         initial_schedule.iter().all(|(key, _, _)| key != "rival"),
@@ -2243,7 +2245,7 @@ fn manual_play_sounds_an_unpaired_rival_reflection_dynamically() {
     let source_index = session.first_local_note().unwrap();
     let arrival_ns =
         ((session::LEAD_S + session.arrival_time_s(source_index)) * 1e9).round() as i64;
-    let (x, y) = session.target_point(source_index);
+    let (x, y) = session.target_point(source_index).unwrap();
     session.push_touch(input::RawTouch {
         pointer: 1,
         action: input::TouchAction::Down,
@@ -2258,7 +2260,7 @@ fn manual_play_sounds_an_unpaired_rival_reflection_dynamically() {
         y: y as f32,
         event_time_ns: arrival_ns + 8_000_000,
     });
-    session.advance(arrival_ns as u128 + 2_000_000_000);
+    session.advance(arrival_ns as u128 + 2_000_000_000).unwrap();
 
     assert_eq!(state(&session)["just"], 1, "the local source is judged");
     let scheduled = scheduled.lock().unwrap().clone();
@@ -2301,8 +2303,8 @@ fn manual_play_silences_a_paired_rival_reflection() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2313,12 +2315,12 @@ fn manual_play_silences_a_paired_rival_reflection() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let source_index = session.first_local_note().unwrap();
     let arrival_ns =
         ((session::LEAD_S + session.arrival_time_s(source_index)) * 1e9).round() as i64;
-    let (x, y) = session.target_point(source_index);
+    let (x, y) = session.target_point(source_index).unwrap();
     session.push_touch(input::RawTouch {
         pointer: 1,
         action: input::TouchAction::Down,
@@ -2333,7 +2335,7 @@ fn manual_play_silences_a_paired_rival_reflection() {
         y: y as f32,
         event_time_ns: arrival_ns + 8_000_000,
     });
-    session.advance(arrival_ns as u128 + 2_000_000_000);
+    session.advance(arrival_ns as u128 + 2_000_000_000).unwrap();
 
     assert_eq!(state(&session)["just"], 1, "the local source is judged");
     let scheduled = scheduled.lock().unwrap().clone();
@@ -2369,8 +2371,8 @@ fn manual_play_dedupes_same_frame_rival_reflections() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2381,11 +2383,11 @@ fn manual_play_dedupes_same_frame_rival_reflections() {
         correct_gain: 0.0,
     });
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
 
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(0)) * 1e9).round() as i64;
     for (pointer, index) in [(1, 0), (2, 1)] {
-        let (x, y) = session.target_point(index);
+        let (x, y) = session.target_point(index).unwrap();
         session.push_touch(input::RawTouch {
             pointer,
             action: input::TouchAction::Down,
@@ -2401,7 +2403,7 @@ fn manual_play_dedupes_same_frame_rival_reflections() {
             event_time_ns: arrival_ns + 8_000_000,
         });
     }
-    session.advance(arrival_ns as u128 + 2_000_000_000);
+    session.advance(arrival_ns as u128 + 2_000_000_000).unwrap();
 
     assert_eq!(state(&session)["just"], 2, "both local sources are judged");
     let scheduled = scheduled.lock().unwrap().clone();
@@ -2438,8 +2440,8 @@ fn manual_play_schedules_rival_switch_long_points() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         rbviewer_core::playback::BUILTIN_READY_FRAMES,
         sink,
@@ -2449,7 +2451,7 @@ fn manual_play_schedules_rival_switch_long_points() {
         hit_gain: 1.0,
         correct_gain: 0.0,
     });
-    session.play(0);
+    session.play(0).unwrap();
 
     let scheduled = scheduled.lock().unwrap().clone();
     let rival_frames: Vec<_> = scheduled
@@ -2482,9 +2484,9 @@ fn clock_correction_during_a_hold_preserves_contact_and_animation() {
     let loaded = song::load_dir(&dir, "m").unwrap();
     let mut session = Session::new(loaded, 0, 1.0, Box::new(SilentSink::new(48_000))).unwrap();
     session.set_surface(768, 1360);
-    session.play(0);
+    session.play(0).unwrap();
     let arrival_ns = ((session::LEAD_S + session.arrival_time_s(2)) * 1e9).round() as i64;
-    let (x, y) = session.target_point(2);
+    let (x, y) = session.target_point(2).unwrap();
     session.push_touch(input::RawTouch {
         pointer: 1,
         action: input::TouchAction::Down,
@@ -2502,22 +2504,22 @@ fn clock_correction_during_a_hold_preserves_contact_and_animation() {
             .unwrap()
             .light_age
     };
-    session.advance(now);
+    session.advance(now).unwrap();
     let held = contact_age(&session).expect("hold was hit");
     let frame = session.scene().frame;
     // A live calibration change feeds the same backwards chart clock sample
     // as a delayed DAC anchor. The next display callback is 6 ms later.
     session.set_user_offset_ms(40);
-    session.advance(now + 6_000_000);
+    session.advance(now + 6_000_000).unwrap();
     assert_eq!(session.scene().frame, frame);
     assert_eq!(contact_age(&session), Some(held));
-    session.advance(now + 80_000_000);
+    session.advance(now + 80_000_000).unwrap();
     assert!(contact_age(&session).unwrap() > held);
 
-    session.advance(now + 30_000_000_000);
+    session.advance(now + 30_000_000_000).unwrap();
     assert_eq!(session.phase(), Phase::Ended);
-    session.play(now + 31_000_000_000);
-    session.advance(now + 31_000_000_000);
+    session.play(now + 31_000_000_000).unwrap();
+    session.advance(now + 31_000_000_000).unwrap();
     assert_eq!(session.phase(), Phase::Playing);
     assert!(session.chart_time() < 0.0);
     std::fs::remove_dir_all(dir).unwrap();
@@ -2530,11 +2532,11 @@ fn missed_hold_ticks_refresh_the_hud_until_the_skin_draws_that_grade() {
     let mut session = Session::new(loaded, 0, 1.0, Box::new(SilentSink::new(48_000))).unwrap();
     // Fixture note 2 is a 600 ms ordinary hold on chart side 0.
     let arrival = session.arrival_time_s(2);
-    session.play(0);
+    session.play(0).unwrap();
     let mut head_frame = None;
     for offset in [13, 17] {
         let time = session::LEAD_S + arrival + f64::from(offset) / 60.0;
-        session.advance((time * 1e9).round() as u128);
+        session.advance((time * 1e9).round() as u128).unwrap();
         let hud = state(&session);
         let caption = hud["judgements"]
             .as_array()
@@ -2549,7 +2551,11 @@ fn missed_hold_ticks_refresh_the_hud_until_the_skin_draws_that_grade() {
         }
         head_frame = Some(frame);
         let skinned: serde_json::Value = serde_json::from_str(
-            &session.state_json_for_hud(true, |grade| grade == rbsim::Grade::Miss),
+            &session
+                .state_json_for_hud(session::HudCounts::InField, |grade| {
+                    grade == rbsim::Grade::Miss
+                })
+                .unwrap(),
         )
         .unwrap();
         assert!(skinned["judgements"]
@@ -2570,10 +2576,10 @@ fn stop_returns_to_ready() {
     let loaded = song::load_dir(&dir, "m").unwrap();
     let mut session = Session::new(loaded, 1, 1.0, Box::new(SilentSink::new(48_000))).unwrap();
     let clock = FakeClock(AtomicU64::new(0));
-    session.play(clock.now_ns());
+    session.play(clock.now_ns()).unwrap();
     let now = clock.advance_ns(Duration::from_secs(3).as_nanos() as u64);
-    session.advance(now);
-    session.stop();
+    session.advance(now).unwrap();
+    session.stop().unwrap();
     assert_eq!(session.phase(), Phase::Ready);
     assert_eq!(session.chart_time(), -session::LEAD_S);
     let _ = std::fs::remove_dir_all(&dir);
@@ -2595,10 +2601,14 @@ fn single_player_collection_reads_both_histories_and_retry_preserves_gains() {
         )
         .unwrap();
         stage.set_surface(768, 1360);
-        stage.load_collection(paths[idx].clone(), Some(&paths[other]), false);
-        stage.play(0);
+        stage.load_collection(
+            paths[idx].clone(),
+            Some(&paths[other]),
+            rbviewer_core::playback::CollectionDisplay::Hide,
+        );
+        stage.play(0).unwrap();
         let note = stage.first_local_note().unwrap();
-        let (x, y) = stage.target_point(note);
+        let (x, y) = stage.target_point(note).unwrap();
         let event_time_ns = ((session::LEAD_S + stage.arrival_time_s(note)) * 1e9).round() as i64;
         stage.push_touch(input::RawTouch {
             pointer: 1,
@@ -2607,8 +2617,8 @@ fn single_player_collection_reads_both_histories_and_retry_preserves_gains() {
             y: y as f32,
             event_time_ns,
         });
-        stage.advance(event_time_ns as u128 + 16_666_667);
-        stage.advance(120_000_000_000);
+        stage.advance(event_time_ns as u128 + 16_666_667).unwrap();
+        stage.advance(120_000_000_000).unwrap();
         let hud = state(&stage);
         let result = &hud["collection"];
         assert_eq!(result["just"][idx], 1, "{hud}");
@@ -2661,18 +2671,18 @@ fn a_hard_failure_ends_the_session_after_the_shutter() {
         0,
         1.0,
         rbsim::GaugeMode::Hard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
     )
     .unwrap();
-    session.play(0);
+    session.play(0).unwrap();
     let mut step = 0u128;
     while session.phase() != Phase::Ended && step < 3000 {
         step += 1;
-        session.advance(step * 16_666_667);
+        session.advance(step * 16_666_667).unwrap();
     }
     assert_eq!(session.phase(), Phase::Ended, "the failed play ends");
     assert!(
@@ -2695,20 +2705,20 @@ fn hard_gauge_is_a_play_option_and_misses_drain_the_local_life() {
         0,
         1.0,
         rbsim::GaugeMode::Hard,
-        true,
-        false,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
     )
     .unwrap();
-    let debug: serde_json::Value = serde_json::from_str(&session.debug_json()).unwrap();
+    let debug: serde_json::Value = serde_json::from_str(&session.debug_json().unwrap()).unwrap();
     assert_eq!(debug["gauge"], "hard");
     assert_eq!(session.scene().gauge_mode, rbsim::GaugeMode::Hard);
-    session.play(0);
+    session.play(0).unwrap();
     let mut previous = session.scene().life[0].current;
     for step in 1..=300u128 {
-        session.advance(step * 16_666_667);
+        session.advance(step * 16_666_667).unwrap();
         let life = session.scene().life[0].current;
         assert!(life <= previous, "HP never rises without local hits");
         previous = life;
@@ -2726,22 +2736,22 @@ fn autoplay_never_misses_and_never_persists_results() {
         0,
         1.0,
         rbsim::GaugeMode::Standard,
-        false,
-        true,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
         100,
         30,
         |_| Box::new(SilentSink::new(48_000)),
     )
     .unwrap();
     // The HUD advertises the mode so the Kotlin side can skip the score/skill records.
-    let state: serde_json::Value = serde_json::from_str(&session.state_json()).unwrap();
+    let state: serde_json::Value = serde_json::from_str(&session.state_json().unwrap()).unwrap();
     assert_eq!(state["autoplay"], true);
-    session.play(0);
+    session.play(0).unwrap();
     // Drive the cursor past the end of the chart without a single touch: AutoPlay must not
     // register any MISS and the finished result must exist (for the result screen) while the
     // collection write is skipped.
     for step in 1..=3000u128 {
-        session.advance(step * 16_666_667);
+        session.advance(step * 16_666_667).unwrap();
         if matches!(session.phase(), Phase::Ended) {
             break;
         }
@@ -2750,7 +2760,7 @@ fn autoplay_never_misses_and_never_persists_results() {
         matches!(session.phase(), Phase::Ended),
         "autoplay run reaches the result phase"
     );
-    let state: serde_json::Value = serde_json::from_str(&session.state_json()).unwrap();
+    let state: serde_json::Value = serde_json::from_str(&session.state_json().unwrap()).unwrap();
     assert_eq!(state["miss"], 0, "machine play never misses");
     assert!(
         state["result_rate"].as_i64().is_some_and(|r| r > 0),

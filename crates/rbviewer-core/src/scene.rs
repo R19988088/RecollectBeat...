@@ -5,6 +5,18 @@ use serde::Serialize;
 pub use rbchart::Kind;
 pub use rbsim::{GaugeMode, Grade, Life};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptionRows {
+    Separate,
+    Merged,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayfieldHalf {
+    Upper,
+    Lower,
+}
+
 /// : record +0x118 indexes the red/blue head sprite table in.
 pub const fn is_red_chart_side(side: u8) -> bool {
     side == 0
@@ -296,14 +308,14 @@ pub struct TopAssist {
 }
 
 impl TopAssist {
-    pub fn from_countdown(remaining: i32, column: usize, upper: bool) -> Option<Self> {
+    pub fn from_countdown(remaining: i32, column: usize, half: PlayfieldHalf) -> Option<Self> {
         if !(1..=90).contains(&remaining) {
             return None;
         }
         let elapsed = 90 - remaining;
         Some(Self {
             x: [128, 384, 640][column],
-            upper,
+            upper: half == PlayfieldHalf::Upper,
             tick: elapsed % 60,
             alpha_percent: (remaining.min(elapsed) * 100 / 15).min(100),
         })
@@ -608,7 +620,7 @@ mod tests {
     #[test]
     fn lower_ordinary_captions_follow_the_hi_speed_inset() {
         let arcade = SceneGeo::from(rbsim::Geo::arcade());
-        let fast = SceneGeo::from(rbsim::Geo::from_level(10));
+        let fast = SceneGeo::from(rbsim::Geo::from_level(10).expect("valid HI-SPEED level"));
         assert_eq!((arcade.caption_inset, fast.caption_inset), (0, 140));
         assert_eq!((arcade.border_local, fast.border_local), (1222, 1346));
         assert_eq!((arcade.border_opponent, fast.border_opponent), (80, -814));

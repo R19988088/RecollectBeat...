@@ -69,7 +69,7 @@ pub(super) fn draw(
     skin: Option<&Skin>,
     clips: NoteClips,
     scale: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
     // A missed ordinary hold does not swap to a "miss" body: the head stays pinned at the
     // judgement line, the body retracts and fades in place. The
@@ -80,7 +80,7 @@ pub(super) fn draw(
     let head = (note.x, note.y);
     let tail = note.tail_pos.unwrap_or(head);
     let tint = [1.0, 1.0, 1.0, alpha];
-    let color = note_color(Kind::Long, note.top, note.red);
+    let color = note_color(Kind::Long, note);
     let (tail_sin, tail_cos) = rotation_sin_cos(note.tail_angle);
     let (body_sin, body_cos) = rotation_sin_cos(note.body_angle);
     let draw_sprite = |out: &mut Vec<_>,
@@ -188,7 +188,7 @@ pub(super) fn draw(
             true,
         );
     }
-    let rim = draw_sprite(out, parts.tail, tail, tail_sin, tail_cos, None, false);
+    let rim = draw_sprite(out, parts.tail, tail, tail_sin, tail_cos, None, true);
     if !fill && !rim {
         push_rotated_rect(
             out,
@@ -202,7 +202,7 @@ pub(super) fn draw(
             note.tail_angle,
         );
     }
-    if !draw_sprite(out, parts.head, head, body_sin, body_cos, None, false) {
+    if !draw_sprite(out, parts.head, head, body_sin, body_cos, None, true) {
         fallback_head(out, note, scale, srgb);
     }
     // Tail particles occupy AFP priority 63, above the rim and head.
@@ -232,7 +232,7 @@ fn contact_light(
     (x, y): (f32, f32),
     age: i32,
     alpha: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) -> bool {
     let tick = age.rem_euclid(60) as u32;
     let start = out.len();
@@ -282,6 +282,7 @@ fn contact_light(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
     use crate::renderer::Sprite;
     use rbviewer_core::{time_at_frame, Mode, Options, Playback};
 
@@ -308,7 +309,7 @@ mod tests {
             atlas_h: 512,
             hot: Default::default(),
         };
-        play.advance_to(time_at_frame(arrival));
+        let _ = play.advance_to(time_at_frame(arrival));
         let scene = play.scene();
         let note = scene.notes.iter().find(|n| n.index == 19).unwrap();
         let parts = HoldParts::for_note(note);
@@ -326,7 +327,14 @@ mod tests {
             );
         }
         let mut out = Vec::new();
-        draw(&mut out, note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let body = &out[0];
         let tail = note.tail_pos.unwrap();
         let half_ratio = 0.5 * 72.0 / 312.0;
@@ -351,19 +359,33 @@ mod tests {
             .h = 312;
         skin.invalidate_hot();
         out.clear();
-        draw(&mut out, note, Some(&skin), NoteClips(None), 1.5, false);
+        draw(
+            &mut out,
+            note,
+            Some(&skin),
+            NoteClips(None),
+            1.5,
+            ColorSpace::Linear,
+        );
         assert_eq!(out[0].half, [54.0, note.body_visible_px * 0.5]);
         assert_eq!(
             out[0].center,
             [(note.x + tail.0) * 0.5, (note.y + tail.1) * 0.5]
         );
 
-        play.advance_to(time_at_frame(arrival + duration + 2));
+        let _ = play.advance_to(time_at_frame(arrival + duration + 2));
         let scene = play.scene();
         let note = scene.notes.iter().find(|n| n.index == 19).unwrap();
         assert_eq!(note.body_visible_px, 0.0);
         out.clear();
-        draw(&mut out, note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let cap = &out[0];
         assert_eq!(cap.uv_min[0], 0.5);
         assert_eq!(cap.center, [note.x, note.y]);

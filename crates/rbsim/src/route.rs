@@ -67,7 +67,12 @@ pub fn sway_slot(final_slot: i32, entry_x: i32, route_side: usize, rnd16c: i32) 
     if !(9..=15).contains(&final_slot) {
         return None;
     }
-    let s = lane_slot_from_x(entry_x, route_side == 1);
+    let half = if route_side == 1 {
+        crate::ScreenHalf::Lower
+    } else {
+        crate::ScreenHalf::Upper
+    };
+    let s = lane_slot_from_x(entry_x, half);
     let d = SWAY_TABLE[(final_slot - 9) as usize] - SWAY_TABLE[(s - 9) as usize];
     if rnd16c == 0 {
         Some((3 - d).clamp(2, 5))
@@ -110,44 +115,55 @@ fn boundary_hit(p: (i32, i32), d: (f64, f64)) -> Option<(i32, i32)> {
 /// point; the decompiled flag is `top == false && kind != Long`, which is what is implemented.
 /// The captured 60 Hz run contains long notes without a bounce, so the flag is not contradicted
 /// by its data.)
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Route construction mirrors the model fields it consumes"
+)]
 pub fn build_route(
     entry: (i32, i32),
     final_slot: i32,
     sway: impl IntoIterator<Item = i32>,
     route_side: usize,
     kind: Kind,
-    top: bool,
+    position: crate::ObjectPosition,
     t190: i32,
     geo: &Geo,
-) -> (RoutePoints, Vec<u8>) {
-    let (points, commands) =
-        build_route_commands(entry, final_slot, sway, route_side, kind, top, t190, geo);
-    (points, commands.as_slice().to_vec())
+) -> Result<(RoutePoints, Vec<u8>), String> {
+    let (points, commands) = build_route_commands(
+        entry, final_slot, sway, route_side, kind, position, t190, geo,
+    )?;
+    Ok((points, commands.as_slice().to_vec()))
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Route construction mirrors the model fields it consumes"
+)]
 pub(crate) fn build_route_commands(
     entry: (i32, i32),
     final_slot: i32,
     sway: impl IntoIterator<Item = i32>,
     route_side: usize,
     kind: Kind,
-    top: bool,
+    position: crate::ObjectPosition,
     t190: i32,
     geo: &Geo,
-) -> (RoutePoints, RouteCommands) {
+) -> Result<(RoutePoints, RouteCommands), String> {
     let mut pts: RoutePoints = [None; 7];
     pts[0] = Some(entry);
     let mut cmds = RouteCommands::new();
     cmds.push(0);
     let mut last = entry;
     for (index, slot) in sway.into_iter().take(3).enumerate() {
-        last = geo.slot_point(slot, route_side, t190);
+        last = geo
+            .slot_point(slot, route_side, t190)
+            .ok_or_else(|| format!("sway slot {slot} has no pixel position"))?;
         pts[index + 1] = Some(last);
         cmds.push((index + 1) as u8);
     }
-    let target = geo.slot_point(final_slot, route_side, t190);
+    let target = geo
+        .slot_point(final_slot, route_side, t190)
+        .ok_or_else(|| format!("target slot {final_slot} has no pixel position"))?;
     pts[4] = Some(target);
 
     cmds.push(4);
@@ -159,7 +175,7 @@ pub(crate) fn build_route_commands(
         let dir = (dx / len, dy / len);
         if let Some(hit) = boundary_hit(target, dir) {
             let on_x_wall = hit.0 == X_LEFT || hit.0 == X_RIGHT;
-            if on_x_wall && !top && kind != Kind::Long {
+            if on_x_wall && position == crate::ObjectPosition::Bottom && kind != Kind::Long {
                 pts[5] = Some(hit);
                 cmds.push(5);
                 let mirrored = (-dir.0, dir.1);
@@ -185,7 +201,7 @@ pub(crate) fn build_route_commands(
         pts[6] = Some(target);
     }
     cmds.push(6);
-    (pts, cmds)
+    Ok((pts, cmds))
 }
 
 /// One segment of the velocity table.
@@ -202,7 +218,7 @@ pub struct Segment {
 /// `c0` is the number of steps left to the target point; the length from the entry through the
 /// sway point to the target is spread evenly over it. Degenerate segments take the previous
 /// velocity (the first one falls straight down).
-pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
+pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Result<Vec<Segment>, String> {
     let point = |index: u8| pts.get(usize::from(index)).copied().flatten();
     let mut chain: Vec<u8> = vec![0];
     for &cmd in cmds {
@@ -214,7 +230,10 @@ pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
     let mut total = 0.0f64;
     for pair in chain.windows(2) {
         let (Some(a), Some(b)) = (point(pair[0]), point(pair[1])) else {
-            return Vec::new();
+            return Err(format!(
+                "route command references missing point {}",
+                pair[0]
+            ));
         };
         total += (f64::from(b.0 - a.0).powi(2) + f64::from(b.1 - a.1).powi(2)).sqrt();
     }
@@ -224,7 +243,10 @@ pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
     let mut cumulative = 0.0f64;
     for pair in cmds.windows(2) {
         let (Some(a), Some(b)) = (point(pair[0]), point(pair[1])) else {
-            return Vec::new();
+            return Err(format!(
+                "route command references missing point {}",
+                pair[0]
+            ));
         };
         let dx = f64::from(b.0 - a.0);
         let dy = f64::from(b.1 - a.1);
@@ -252,7 +274,7 @@ pub fn segments(pts: &RoutePoints, cmds: &[u8], c0: i32) -> Vec<Segment> {
             t1: cumulative as f32,
         });
     }
-    out
+    Ok(out)
 }
 
 /// A route in flight: the segment table plus the game's step counter.
@@ -347,12 +369,13 @@ mod tests {
             None,
             1,
             Kind::Tap,
-            false,
+            crate::ObjectPosition::Bottom,
             -1,
             &Geo::arcade(),
-        );
+        )
+        .unwrap();
         assert_eq!(pts[4], Some((192, 1098)));
-        let segs = segments(&pts, &cmds, 112);
+        let segs = segments(&pts, &cmds, 112).unwrap();
         assert!((target_time(&segs, &cmds) - 112.0).abs() < 0.01);
         let traj = trajectory((192, 276), &segs, 112);
         assert!((traj[112].0 - 192.0).abs() < 0.01);
@@ -367,24 +390,25 @@ mod tests {
             None,
             1,
             Kind::Tap,
-            false,
+            crate::ObjectPosition::Bottom,
             -1,
             &Geo::arcade(),
-        );
+        )
+        .unwrap();
         assert_eq!(pts[4], Some((192, 1098)));
         assert_eq!(pts[6], Some((192, 1098)));
-        let segs = segments(&pts, &cmds, 112);
+        let segs = segments(&pts, &cmds, 112).unwrap();
         assert_eq!(segs.len(), cmds.len() - 1);
     }
 
     #[test]
-    fn malformed_route_returns_an_empty_segment_table() {
+    fn malformed_route_returns_an_error() {
         let pts: RoutePoints = [None; 7];
-        assert!(segments(&pts, &[0, 4], 112).is_empty());
+        assert!(segments(&pts, &[0, 4], 112).is_err());
         let mut pts = [None; 7];
         pts[0] = Some((0, 0));
         pts[4] = Some((0, 112));
-        assert!(segments(&pts, &[0, 255, 4], 112).is_empty());
+        assert!(segments(&pts, &[0, 255, 4], 112).is_err());
     }
 
     #[test]

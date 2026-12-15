@@ -8,7 +8,15 @@
 // The viewer never counts render frames. Changing the display refresh rate changes how often the
 // same time is sampled, not which logic step is reached.
 
-import init, { builtin_card_touch, create_viewer } from './pkg/rbviewer.js';
+import init, {
+  builtin_card_touch,
+  CollectionVisibility,
+  create_viewer,
+  FeatureToggle,
+  HitStyleChoice,
+  MultiFxChoice,
+  OpponentVisibilityChoice,
+} from './pkg/rbviewer.js';
 import {
   cycleBrowseDiff,
   DIFF_NAMES,
@@ -385,7 +393,13 @@ async function main() {
     showBootError(error);
     return;
   }
-  const viewer = new ViewerBridge(rawViewer);
+  const viewer = new ViewerBridge(rawViewer, {
+    CollectionVisibility,
+    FeatureToggle,
+    HitStyleChoice,
+    MultiFxChoice,
+    OpponentVisibilityChoice,
+  });
   state.viewer = viewer;
   $('backend').textContent = viewer.backend();
   $('backend').title = viewer.backend();

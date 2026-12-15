@@ -3,7 +3,6 @@
 use super::Grade;
 use crate::runtime::RuntimeNote;
 use crate::score::JudgementKind;
-use std::fmt::{self, Write};
 
 /// A touch state for one logic step.
 ///
@@ -155,20 +154,18 @@ impl Default for LogHash {
     }
 }
 
-impl Write for LogHash {
-    fn write_str(&mut self, text: &str) -> fmt::Result {
+impl LogHash {
+    fn update(&mut self, text: &str) {
         for byte in text.bytes() {
             self.0 = (self.0 ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3);
         }
-        Ok(())
     }
 }
 
 impl JudgementEvent {
-    fn write_line(&self, out: &mut impl Write) {
-        writeln!(
-            out,
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{},{}",
+    fn line(&self) -> String {
+        format!(
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{},{}\n",
             self.frame,
             self.player,
             self.note_index,
@@ -179,7 +176,6 @@ impl JudgementEvent {
             self.x,
             self.y
         )
-        .expect("in-memory log writer");
     }
 }
 
@@ -194,7 +190,7 @@ impl JudgementLog {
     }
 
     pub(super) fn push(&mut self, event: JudgementEvent) {
-        event.write_line(&mut self.hash);
+        self.hash.update(&event.line());
         self.events.push(event);
     }
 
@@ -203,7 +199,7 @@ impl JudgementLog {
     pub fn to_text(&self) -> String {
         let mut out = String::with_capacity(self.events.len() * 40);
         for e in &self.events {
-            e.write_line(&mut out);
+            out.push_str(&e.line());
         }
         out
     }

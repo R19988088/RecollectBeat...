@@ -28,11 +28,26 @@ struct Caption<'a> {
 }
 
 impl Caption<'_> {
-    fn letter(&mut self, glyph: &Glyph, center: [f32; 2], scale: f32, alpha: u8, add: bool) {
-        glyph.draw(self.out, self.skin, center, [scale; 2], alpha, add, false);
+    fn letter(
+        &mut self,
+        glyph: &Glyph,
+        center: [f32; 2],
+        scale: f32,
+        alpha: u8,
+        shine: crate::ShineState,
+    ) {
+        glyph.draw(
+            self.out,
+            self.skin,
+            center,
+            [scale; 2],
+            alpha,
+            shine.is_shown(),
+            false,
+        );
     }
 
-    fn full_combo(&mut self, shine: bool) {
+    fn full_combo(&mut self, shine: crate::ShineState) {
         // Letter index, entry step, resting centre, horizontal entry and exit offsets.
         const LETTERS: [(usize, i32, [f32; 2], f32, f32); 9] = [
             (0, 0, [298., 762.], -110., -60.),
@@ -46,7 +61,7 @@ impl Caption<'_> {
             (4, 18, [584., 840.], 50., 60.),
         ];
         let exit = (self.frame - 120).max(0);
-        let fade_end = if !shine {
+        let fade_end = if !shine.is_shown() {
             59
         } else if self.rival {
             52
@@ -59,7 +74,7 @@ impl Caption<'_> {
                 continue;
             }
             let enter = age.min(10);
-            let scale = if shine {
+            let scale = if shine.is_shown() {
                 1.0
             } else {
                 (2048 - (enter.min(9) * 1024 + 9) / 10) as f32 / 1024.0
@@ -95,14 +110,20 @@ impl Caption<'_> {
             } else {
                 DIM[(age - 17).min(22) as usize]
             };
-            self.letter(glyph, center, scale, fade(alpha, exit, 59), false);
+            self.letter(
+                glyph,
+                center,
+                scale,
+                fade(alpha, exit, 59),
+                crate::ShineState::Hidden,
+            );
             if word && age % 4 < 2 && age < 120 {
                 self.letter(
                     glyph,
                     center,
                     scale,
                     fade(alpha, (age - 60).max(0), 60),
-                    true,
+                    crate::ShineState::Shown,
                 );
             }
         }
@@ -126,10 +147,12 @@ fn twips(value: f32) -> f32 {
 pub(super) fn draw(
     out: &mut Vec<Instance>,
     age: i32,
-    excellent: bool,
-    rival: bool,
+    grade: crate::FinishGrade,
+    slot: crate::PlayerSlot,
     skin: Option<&Skin>,
 ) {
+    let excellent = grade.is_excellent();
+    let rival = slot.is_rival();
     if !(0..180).contains(&age) {
         return;
     }
@@ -142,9 +165,9 @@ pub(super) fn draw(
     if excellent {
         caption.excellent();
     } else {
-        caption.full_combo(false);
+        caption.full_combo(crate::ShineState::Hidden);
         if age >= 120 {
-            caption.full_combo(true);
+            caption.full_combo(crate::ShineState::Shown);
         }
     }
 }
@@ -152,21 +175,52 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{FinishGrade, PlayerSlot};
     #[test]
     fn finish_captions_use_both_field_anchors_and_stop_at_the_last_step() {
         for rival in [false, true] {
             let mut out = vec![];
-            draw(&mut out, 48, false, rival, None);
+            draw(
+                &mut out,
+                48,
+                FinishGrade::FullCombo,
+                if rival {
+                    PlayerSlot::Rival
+                } else {
+                    PlayerSlot::Local
+                },
+                None,
+            );
             assert_eq!(out.len(), 9);
             assert_eq!(out[0].center, [298.0, if rival { 442.0 } else { 762.0 }]);
             out.clear();
-            draw(&mut out, 48, true, rival, None);
+            draw(
+                &mut out,
+                48,
+                FinishGrade::Excellent,
+                if rival {
+                    PlayerSlot::Rival
+                } else {
+                    PlayerSlot::Local
+                },
+                None,
+            );
             assert_eq!(out.len(), 5);
             assert!((out[3].center[0] - 410.6).abs() < 0.051);
             assert_eq!(out[3].center[1], if rival { 480.0 } else { 740.0 });
             assert_eq!(out[4].flags, 512 | 8 | 1);
             out.clear();
-            draw(&mut out, 180, false, rival, None);
+            draw(
+                &mut out,
+                180,
+                FinishGrade::FullCombo,
+                if rival {
+                    PlayerSlot::Rival
+                } else {
+                    PlayerSlot::Local
+                },
+                None,
+            );
             assert!(out.is_empty());
         }
     }

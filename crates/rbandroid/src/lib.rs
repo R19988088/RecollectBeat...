@@ -20,6 +20,6 @@ pub mod input;
 mod jni_bridge;
 pub mod session;
 #[cfg(target_os = "android")]
-mod shell;
+pub mod shell;
 pub mod skin;
 pub mod song;

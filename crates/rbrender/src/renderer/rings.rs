@@ -27,7 +27,10 @@ pub(super) struct RingRow {
 }
 
 impl RingRow {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Ring rendering retains independent geometry and palette inputs."
+    )]
     pub fn draw(
         &self,
         out: &mut Vec<Instance>,
@@ -36,7 +39,7 @@ impl RingRow {
         clips: NoteClips,
         tick: i32,
         pulse: f32,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         if self.scale <= 0.0 {
             return;
@@ -134,7 +137,7 @@ impl RingRow {
         }
     }
 
-    fn draw_outline(&self, out: &mut Vec<Instance>, x: f32, surface_srgb: bool) {
+    fn draw_outline(&self, out: &mut Vec<Instance>, x: f32, surface_srgb: super::ColorSpace) {
         let y = self.y;
         let s = self.scale;
         // A hollow rim leaves the beat-driven layers beneath it visible.
@@ -148,10 +151,18 @@ impl RingRow {
             [0.88, 0.93, 0.90, self.entry_alpha],
             surface_srgb,
         );
-        out.last_mut().unwrap().flags = 16 | 8;
+        if let Some(instance) = out.last_mut() {
+            instance.flags = 16 | 8;
+        }
     }
 
-    fn draw_mark(&self, out: &mut Vec<Instance>, x: f32, alpha: f32, surface_srgb: bool) {
+    fn draw_mark(
+        &self,
+        out: &mut Vec<Instance>,
+        x: f32,
+        alpha: f32,
+        surface_srgb: super::ColorSpace,
+    ) {
         let y = self.y;
         let s = self.scale;
         // Inset triangle pointing at the judgement line: two sloped edges plus a base bar.
@@ -191,7 +202,13 @@ impl RingRow {
         );
     }
 
-    fn draw_stripe(&self, out: &mut Vec<Instance>, x: f32, alpha: f32, surface_srgb: bool) {
+    fn draw_stripe(
+        &self,
+        out: &mut Vec<Instance>,
+        x: f32,
+        alpha: f32,
+        surface_srgb: super::ColorSpace,
+    ) {
         let y = self.y;
         let s = self.scale;
         let neon = if self.red {
@@ -231,6 +248,7 @@ impl RingRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
 
     #[test]
     fn top_ring_phase_is_the_absolute_stage_clock() {
@@ -300,7 +318,7 @@ mod tests {
                     NoteClips(None),
                     0,
                     pulse,
-                    false,
+                    ColorSpace::Linear,
                 );
                 let sprites: Vec<_> = out
                     .iter()
@@ -336,7 +354,7 @@ mod tests {
                 NoteClips(None),
                 tick,
                 1.0,
-                false,
+                ColorSpace::Linear,
             );
             let glow = out.iter().find(|i| i.flags & 1 != 0).unwrap();
             assert!((glow.rotation_sin - sin).abs() < 1e-6);

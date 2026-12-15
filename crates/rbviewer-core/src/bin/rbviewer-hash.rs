@@ -91,7 +91,10 @@ fn main() {
         eprintln!("{error}");
         std::process::exit(1);
     });
-    let hash = playback.run_to_end();
+    let hash = playback.run_to_end().unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(1);
+    });
     let state = playback.game_state();
     let value = json!({
         "hash": hash.map(|h| format!("0x{h:016x}")),
@@ -100,5 +103,11 @@ fn main() {
         "notes": playback.info().notes,
         "options": options.snapshot(),
     });
-    println!("{}", serde_json::to_string_pretty(&value).unwrap());
+    match serde_json::to_string_pretty(&value) {
+        Ok(text) => println!("{text}"),
+        Err(error) => {
+            eprintln!("cannot serialize result: {error}");
+            std::process::exit(1);
+        }
+    }
 }

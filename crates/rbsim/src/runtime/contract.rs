@@ -84,15 +84,29 @@ pub struct RuntimeNote {
 }
 
 impl RuntimeNote {
+    pub fn object_position(&self) -> crate::ObjectPosition {
+        if self.top {
+            crate::ObjectPosition::Top
+        } else {
+            crate::ObjectPosition::Bottom
+        }
+    }
+
     /// Arrival step (start + flight).
     pub fn arrival(&self) -> i32 {
         self.start_frames + self.fly_frames
     }
 
     /// Target pixel point of this object.
-    pub fn target_point(&self) -> (i32, i32) {
+    pub fn target_point(&self) -> Result<(i32, i32), String> {
         self.geo
             .slot_point(self.final_slot, self.route_side, self.t190)
+            .ok_or_else(|| {
+                format!(
+                    "note {} has invalid target slot {}",
+                    self.id, self.final_slot
+                )
+            })
     }
 
     /// The object is the local player's (its input rectangle uses the lower judgement line).
@@ -199,7 +213,7 @@ impl RuntimeNote {
     /// the conflict window; the judgement scheduler truncates absolute times.
     pub fn finish_slot_frame(&self) -> i32 {
         let duration = if self.is_switch_long() {
-            self.dur154 - super::loader::conflict_tail_offset(self.top)
+            self.dur154 - super::loader::conflict_tail_offset(self.object_position())
         } else {
             self.body_frames()
         };

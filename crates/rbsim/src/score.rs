@@ -261,7 +261,7 @@ impl PlayerState {
         &mut self,
         grade: Grade,
         bucket: usize,
-        note_is_long: bool,
+        note_duration: crate::NoteDuration,
         judgement_kind: JudgementKind,
         gauge_tier: usize,
     ) {
@@ -277,7 +277,8 @@ impl PlayerState {
         }
         let add = self.score + grade.score_value();
         self.score = add.min(9999);
-        let skip_gauge = grade == Grade::Miss && (note_is_long || judgement_kind.is_tick());
+        let skip_gauge = grade == Grade::Miss
+            && (note_duration == crate::NoteDuration::Long || judgement_kind.is_tick());
         if !skip_gauge {
             self.gauge = (self.gauge + GAUGE_TABLE[gauge_tier.min(2)][grade.index()]).clamp(0, 500);
         }
@@ -372,7 +373,13 @@ mod tests {
     fn score_and_gauge_tier_zero() {
         let mut p = PlayerState::default();
         for _ in 0..23 {
-            p.apply(Grade::Just, 4, false, JudgementKind::Hit, 0);
+            p.apply(
+                Grade::Just,
+                4,
+                crate::NoteDuration::Brief,
+                JudgementKind::Hit,
+                0,
+            );
         }
         assert_eq!(p.counters[0], 23);
         assert_eq!(p.score, 138);
@@ -384,13 +391,37 @@ mod tests {
     fn long_misses_do_not_move_the_gauge() {
         let mut p = PlayerState::default();
         // type 1 head miss: no gauge, no +0x14 event
-        p.apply(Grade::Miss, 0, true, JudgementKind::Head, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Long,
+            JudgementKind::Head,
+            0,
+        );
         // tick miss: no gauge, one +0x14 event
-        p.apply(Grade::Miss, 0, true, JudgementKind::Tick, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Long,
+            JudgementKind::Tick,
+            0,
+        );
         // tail miss: no gauge, one +0x14 event
-        p.apply(Grade::Miss, 0, true, JudgementKind::Tail, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Long,
+            JudgementKind::Tail,
+            0,
+        );
         // switch-long head miss is a normal miss for the gauge
-        p.apply(Grade::Miss, 0, false, JudgementKind::Head, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Brief,
+            JudgementKind::Head,
+            0,
+        );
         assert_eq!(p.counters[4], 4);
         assert_eq!(p.gauge, 5);
         assert_eq!(p.long_events, 2);
@@ -413,19 +444,49 @@ mod tests {
                 max: 1300
             }
         );
-        p.apply(Grade::Just, 4, false, JudgementKind::Hit, 0);
+        p.apply(
+            Grade::Just,
+            4,
+            crate::NoteDuration::Brief,
+            JudgementKind::Hit,
+            0,
+        );
         assert_eq!(p.life.current, 1300, "a JUST at full life clamps");
-        p.apply(Grade::Great, 3, false, JudgementKind::Hit, 0);
-        p.apply(Grade::Good, 2, false, JudgementKind::Hit, 0);
+        p.apply(
+            Grade::Great,
+            3,
+            crate::NoteDuration::Brief,
+            JudgementKind::Hit,
+            0,
+        );
+        p.apply(
+            Grade::Good,
+            2,
+            crate::NoteDuration::Brief,
+            JudgementKind::Hit,
+            0,
+        );
         assert_eq!(
             p.life.current, 1280,
             "GOOD costs 2.0 with the 1.0 multiplier"
         );
-        p.apply(Grade::Miss, 0, false, JudgementKind::Hit, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Brief,
+            JudgementKind::Hit,
+            0,
+        );
         assert_eq!(p.life.current, 1230, "MISS costs 5.0");
         assert_eq!(p.life.display(), 123);
         for _ in 0..40 {
-            p.apply(Grade::Miss, 0, false, JudgementKind::Hit, 0);
+            p.apply(
+                Grade::Miss,
+                0,
+                crate::NoteDuration::Brief,
+                JudgementKind::Hit,
+                0,
+            );
         }
         assert_eq!(p.life.current, 0);
         assert!(p.life.danger());
@@ -435,7 +496,13 @@ mod tests {
     #[test]
     fn hard_life_damage_covers_long_bodies_but_the_reflec_gauge_still_skips_them() {
         let mut p = PlayerState::default();
-        p.apply(Grade::Miss, 0, true, JudgementKind::Tick, 0);
+        p.apply(
+            Grade::Miss,
+            0,
+            crate::NoteDuration::Long,
+            JudgementKind::Tick,
+            0,
+        );
         assert_eq!(p.gauge, 0, "the Just Reflec gauge ignores hold ticks");
         assert_eq!(p.life.current, 1250, "HP takes the miss");
     }

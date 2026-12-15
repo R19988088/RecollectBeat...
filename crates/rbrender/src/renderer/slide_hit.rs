@@ -8,9 +8,10 @@ pub(super) fn draw(
     out: &mut Vec<Instance>,
     hit: &SceneImpact,
     sk: &Skin,
-    alternate: bool,
-    srgb: bool,
+    style: crate::HitStyle,
+    srgb: super::ColorSpace,
 ) -> bool {
+    let alternate = style == crate::HitStyle::Alternate;
     let flash = sk.hot(HotRole::SlideBurstFlash);
     let column = sk.hot(HotRole::SlideBurstColumn);
     let orbit = sk.hot(HotRole::SlideBurstOrbit);
@@ -153,7 +154,9 @@ pub(super) fn draw(
                     let x = (x + axis_x[0] * inset[0]) / w;
                     let y = (y - travel + axis_x[1] * inset[0] + height * inset[1]) / w;
                     draw(out, &cell, x, y, 1.0, 1.0, 1.0, 0.0);
-                    let quad = out.last_mut().unwrap();
+                    let Some(quad) = out.last_mut() else {
+                        continue;
+                    };
                     quad.flags |= 128;
                     let depth = [depth[0] * sx, depth[1] * sy];
                     quad.perspective = depth;
@@ -226,7 +229,9 @@ pub(super) fn draw(
                         };
                         draw(out, &cell, x, y, 150.0, h, 1.0, 0.0);
                         if mirror {
-                            let quad = out.last_mut().unwrap();
+                            let Some(quad) = out.last_mut() else {
+                                continue;
+                            };
                             std::mem::swap(&mut quad.uv_min[0], &mut quad.uv_max[0]);
                         }
                     }
@@ -240,6 +245,8 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
+    use crate::HitStyle;
     use rbviewer_core::scene::ImpactKind;
 
     fn burst(age: i32, alternate: bool, skin: &Skin) -> Vec<Instance> {
@@ -251,7 +258,17 @@ mod tests {
             y: 0,
         };
         let mut out = vec![];
-        assert!(draw(&mut out, &hit, skin, alternate, false));
+        assert!(draw(
+            &mut out,
+            &hit,
+            skin,
+            if alternate {
+                HitStyle::Alternate
+            } else {
+                HitStyle::Standard
+            },
+            ColorSpace::Linear
+        ));
         out
     }
 

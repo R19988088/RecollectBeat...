@@ -18,7 +18,10 @@ pub(super) const fn glyph(role: HotRole, x: u32, y: u32, w: u32, h: u32) -> Glyp
 }
 
 impl Glyph {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Glyph placement, opacity and filtering vary independently."
+    )]
     pub(super) fn draw(
         &self,
         out: &mut Vec<Instance>,
@@ -45,11 +48,13 @@ impl Glyph {
             w,
             h,
             [1.0, 1.0, 1.0, f32::from(alpha) / 255.0],
-            false,
+            super::ColorSpace::Linear,
             0.0,
             add,
         );
-        let quad = out.last_mut().unwrap();
+        let Some(quad) = out.last_mut() else {
+            return;
+        };
         if external.is_none() {
             quad.flags |= 512;
         }

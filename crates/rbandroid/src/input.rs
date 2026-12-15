@@ -25,6 +25,7 @@ pub struct RawTouch {
 #[must_use = "the owned native event is released when dropped"]
 pub(crate) struct OwnedNativeEvent<T> {
     raw: *const T,
+    // SAFETY: Called once at Drop only after `new` accepts a matching live pointer.
     release: unsafe extern "C" fn(*const T),
 }
 
@@ -36,8 +37,10 @@ impl<T> OwnedNativeEvent<T> {
     ///
     /// `raw` must be null or a live pointer accepted by `release`, which must tolerate being
     /// called exactly once while the pointee is still valid.
+    // SAFETY: The caller must uphold the pointer and release contract documented above.
     pub(crate) unsafe fn new(
         raw: *const T,
+        // SAFETY: `release` must accept the non-null pointer for one call during `Drop`.
         release: unsafe extern "C" fn(*const T),
     ) -> Option<Self> {
         if raw.is_null() {
@@ -80,6 +83,7 @@ pub(crate) mod ffi {
     /// # Safety
     /// `event` must be a valid `AInputEvent` obtained from `AMotionEvent_fromJava` while the Java
     /// `MotionEvent` is still alive.
+    // SAFETY: All event access below relies on the live native event guaranteed by the caller.
     pub unsafe fn decode_motion_event(event: *const AInputEvent) -> Vec<RawTouch> {
         let action = AMotionEvent_getAction(event) as u32;
         let masked = action & AMOTION_EVENT_ACTION_MASK;
@@ -147,6 +151,7 @@ mod tests {
     static RELEASES: AtomicUsize = AtomicUsize::new(0);
     static LAST_RELEASED: AtomicUsize = AtomicUsize::new(0);
 
+    // SAFETY: The test callback records the pointer value without dereferencing it.
     unsafe extern "C" fn release(ptr: *const u8) {
         LAST_RELEASED.store(ptr as usize, Ordering::SeqCst);
         RELEASES.fetch_add(1, Ordering::SeqCst);
@@ -158,12 +163,14 @@ mod tests {
         LAST_RELEASED.store(0, Ordering::SeqCst);
         let pointer = 0x1234usize as *const u8;
 
+        // SAFETY: `release` only records the pointer and accepts any non-null pointer.
         let event = unsafe { OwnedNativeEvent::new(pointer, release) }.expect("non-null event");
         assert_eq!(event.as_ptr(), pointer);
         drop(event);
         assert_eq!(RELEASES.load(Ordering::SeqCst), 1);
         assert_eq!(LAST_RELEASED.load(Ordering::SeqCst), pointer as usize);
 
+        // SAFETY: Null is explicitly accepted without calling `release`.
         let null = unsafe { OwnedNativeEvent::new(std::ptr::null::<u8>(), release) };
         assert!(null.is_none());
         assert_eq!(
@@ -173,6 +180,7 @@ mod tests {
         );
 
         let panicked = catch_unwind(AssertUnwindSafe(|| {
+            // SAFETY: `release` only records the pointer and accepts any non-null pointer.
             let _event = unsafe { OwnedNativeEvent::new(pointer, release) }.unwrap();
             panic!("decode failed");
         }));

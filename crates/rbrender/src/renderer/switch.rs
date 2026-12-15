@@ -15,7 +15,7 @@ pub(super) fn draw(
     skin: Option<&Skin>,
     clips: NoteClips,
     scale: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
     let (art_sin, art_cos) = rotation_sin_cos(note.body_angle);
     let art = SwitchArt {
@@ -30,7 +30,7 @@ pub(super) fn draw(
     let head = (note.x, note.y);
     let opacity = note.opacity();
     let fill = switch_fill(note.light_age);
-    let color = note_color(Kind::SwitchLong, note.top, note.red);
+    let color = note_color(Kind::SwitchLong, note);
     let mut previous = head;
     let (sin, cos) = art.angle.sin_cos();
 
@@ -103,7 +103,9 @@ pub(super) fn draw(
     // shows the semicircle only for the final ON segment.
     let marks = note.switch_marks.as_slice();
     let marks = if marks.len() % 2 == 1 {
-        let (cap, others) = marks.split_last().unwrap();
+        let Some((cap, others)) = marks.split_last() else {
+            return;
+        };
         if let Some(pos) = *cap {
             art.tail(out, note, pos, fill);
         }
@@ -115,23 +117,37 @@ pub(super) fn draw(
     // light label after contact.
     for (i, mark) in marks.iter().enumerate() {
         if let Some(pos) = *mark {
-            art.marker(out, pos, !i.is_multiple_of(2), !note.age, opacity);
+            art.marker(
+                out,
+                pos,
+                if i.is_multiple_of(2) {
+                    crate::SwitchState::Off
+                } else {
+                    crate::SwitchState::On
+                },
+                !note.age,
+                opacity,
+            );
         }
     }
     // requests OFF on each unlit head draw. With no such label
     // in a custom clip the lookup is a no-op (libafp ).
-    let head_tick =
-        clips
-            .layer(switch_head(note.switch_on))
-            .map_or(note.light_age.unwrap_or(-1), |layer| {
-                // While lit, the final unlit draw was the step before the ON command.
-                layer.frames.switch_tick(
-                    note.age,
-                    note.switch_on_age,
-                    note.light_age.map_or(0, |age| age + 1),
-                )
-            });
-    art.marker(out, head, note.switch_on, head_tick, opacity);
+    let state = if note.switch_on {
+        crate::SwitchState::On
+    } else {
+        crate::SwitchState::Off
+    };
+    let head_tick = clips
+        .layer(switch_head(state))
+        .map_or(note.light_age.unwrap_or(-1), |layer| {
+            // While lit, the final unlit draw was the step before the ON command.
+            layer.frames.switch_tick(
+                note.age,
+                note.switch_on_age,
+                note.light_age.map_or(0, |age| age + 1),
+            )
+        });
+    art.marker(out, head, state, head_tick, opacity);
 }
 
 // : a label change reaches every segment and the tail background together.
@@ -171,7 +187,7 @@ struct SwitchArt<'a> {
     skin: Option<&'a Skin>,
     clips: NoteClips<'a>,
     scale: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
     angle: f32,
     sin: f32,
     cos: f32,
@@ -236,17 +252,24 @@ impl SwitchArt<'_> {
         }
         let edge = self.atlas(out, rim, pos, None, opacity);
         if !background && !edge {
-            let mut color = note_color(Kind::SwitchLong, note.top, note.red);
+            let mut color = note_color(Kind::SwitchLong, note);
             color[3] = opacity;
             self.disc(out, pos, color);
             apply_fill(out, first, fill);
         }
     }
 
-    fn marker(&self, out: &mut Vec<Instance>, pos: (f32, f32), on: bool, tick: i32, opacity: f32) {
+    fn marker(
+        &self,
+        out: &mut Vec<Instance>,
+        pos: (f32, f32),
+        state: crate::SwitchState,
+        tick: i32,
+        opacity: f32,
+    ) {
         if self.clips.sprite(
             out,
-            switch_head(on),
+            switch_head(state),
             pos,
             tick,
             self.scale,
@@ -255,6 +278,7 @@ impl SwitchArt<'_> {
         ) {
             return;
         }
+        let on = state.is_on();
         let key = if on {
             HotRole::SwitchHeadOn
         } else {
@@ -278,7 +302,9 @@ impl SwitchArt<'_> {
                 key
             };
             if self.atlas(out, highlight, pos, None, opacity * alpha) {
-                out.last_mut().unwrap().flags |= 8;
+                if let Some(instance) = out.last_mut() {
+                    instance.flags |= 8;
+                }
             }
             let angle = self.angle - rotation;
             let (sin, cos) = rotation_sin_cos(angle);
@@ -289,7 +315,9 @@ impl SwitchArt<'_> {
                 ..*self
             };
             if rotating.atlas(out, HotRole::SwitchHeadGlint, pos, None, opacity) {
-                out.last_mut().unwrap().flags |= 8;
+                if let Some(instance) = out.last_mut() {
+                    instance.flags |= 8;
+                }
             }
         }
         if !on {
@@ -327,14 +355,14 @@ fn switch_head_pulse(tick: i32) -> (f32, f32) {
 mod tests {
     use super::{draw, switch_fill, switch_head_pulse};
     use crate::renderer::note_animation::NoteClips;
-    use crate::renderer::{Skin, Sprite};
+    use crate::renderer::{ColorSpace, Skin, Sprite};
     use rbviewer_core::scene::Kind;
     use rbviewer_core::{time_at_frame, Options, Playback, SceneNote};
 
     fn switch_note() -> SceneNote {
         let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
         let mut play = Playback::from_json(chart, Options::default()).unwrap();
-        play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
+        let _ = play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
         let mut note = play.scene().notes.remove(0);
         note.kind = Kind::SwitchLong.code();
         note.head_kind = Kind::SwitchLong;
@@ -416,7 +444,14 @@ mod tests {
         let mut note = switch_note();
         note.light_age = Some(15);
         let mut out = Vec::new();
-        draw(&mut out, &note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            &note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let bodies: Vec<_> = out.iter().filter(|i| i.half == [46.0, 75.0]).collect();
         assert_eq!(bodies.len(), 6);
         for (center_y, uv_x) in [(575.0, 0.0), (425.0, 100.0 / 1024.0), (275.0, 0.0)] {
@@ -433,7 +468,14 @@ mod tests {
 
         note.light_age = None;
         out.clear();
-        draw(&mut out, &note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            &note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let bodies: Vec<_> = out.iter().filter(|i| i.half == [46.0, 75.0]).collect();
         assert_eq!(bodies.len(), 3);
         assert!(bodies.iter().all(|i| i.color[3] == 128.0 / 255.0));
@@ -444,7 +486,14 @@ mod tests {
         let skin = switch_skin(156);
         let note = switch_note();
         let mut out = Vec::new();
-        draw(&mut out, &note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            &note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let bodies: Vec<_> = out.iter().filter(|i| i.half == [46.0, 75.0]).collect();
         assert_eq!(bodies.len(), 3);
         for (center_y, uv_x) in [(575.0, 0.0), (425.0, 100.0 / 1024.0), (275.0, 0.0)] {
@@ -464,7 +513,14 @@ mod tests {
         note.switch_marks.truncate(2);
         note.switch_on = true;
         let mut out = Vec::new();
-        draw(&mut out, &note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            &note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let head = out.iter().find(|i| i.center == [384.0, 650.0]).unwrap();
         assert_eq!(head.uv_min[0], 200.0 / 1024.0);
         assert_eq!(
@@ -483,7 +539,14 @@ mod tests {
         note.switch_on = false;
         note.switch_marks.push(Some((384.0, 200.0)));
         out.clear();
-        draw(&mut out, &note, Some(&skin), NoteClips(None), 1.0, false);
+        draw(
+            &mut out,
+            &note,
+            Some(&skin),
+            NoteClips(None),
+            1.0,
+            ColorSpace::Linear,
+        );
         let head = out.iter().find(|i| i.center == [384.0, 650.0]).unwrap();
         assert_eq!(head.uv_min[0], 300.0 / 1024.0);
         assert_eq!(

@@ -7,7 +7,10 @@ use rbsim::sim::{EventKind, OnTimeOpponent, OpponentOutcome, OpponentPolicy, Sim
 use rbsim::Grade;
 use rbsim::{JudgeArea, OutlineShape, Runtime, RuntimeNote};
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Synthetic chart fixture mirrors the note data model"
+)]
 fn note(
     id: u16,
     side: u8,
@@ -58,6 +61,15 @@ fn chart(notes: Vec<Note>) -> Chart {
 }
 
 #[test]
+fn runtime_rejects_invalid_chart_and_play_settings() {
+    let mut chart = tap_chart();
+    assert!(Runtime::build(&chart, 1, 3).is_err());
+    assert!(Runtime::build_with_speed(&chart, 1, 0, f32::NAN).is_err());
+    chart.notes[0].kind = u8::MAX;
+    assert!(Runtime::build(&chart, 1, 0).is_err());
+}
+
+#[test]
 fn beat_pulse_preserves_the_preceding_step_across_tempo_changes() {
     let mut chart = chart(Vec::new());
     chart.startbpm = 112.5;
@@ -68,7 +80,7 @@ fn beat_pulse_preserves_the_preceding_step_across_tempo_changes() {
         event: 225.0,
     });
     chart.numbpmchanges = 1;
-    let runtime = Runtime::build(&chart, 7, 0);
+    let runtime = Runtime::build(&chart, 7, 0).expect("synthetic runtime");
     for (frame, expected) in [
         (65, 0.96875),
         (-1, 1.0),
@@ -116,7 +128,7 @@ fn coincident_tempo_events_separate_the_field_clock_from_note_bpm_lookup() {
         });
     }
     chart.numbpmchanges = 3;
-    let runtime = Runtime::build(&chart, 7, 0);
+    let runtime = Runtime::build(&chart, 7, 0).expect("synthetic runtime");
     // Sampled from and on the same initial clock.
     for (frame, pulse, percent) in [
         (63, 0.03125, 100),
@@ -148,7 +160,7 @@ fn field_tempo_at_the_first_preroll_update_inherits_the_initial_zero_beat() {
         event: 225.0,
     });
     chart.numbpmchanges = 1;
-    let runtime = Runtime::build(&chart, 7, 0);
+    let runtime = Runtime::build(&chart, 7, 0).expect("synthetic runtime");
     assert_eq!(runtime.beat_pulse(1), 0.625);
     assert_eq!(runtime.judge_line_glow_percent(1), 69);
     // The absolute lookup visits the chart header at step zero first.
@@ -172,7 +184,7 @@ fn random_lane_conflicts_use_strict_overlap_and_player_identity() {
         }, // top hold blocks lane 6
     ]);
     for side in [0, 1, 2] {
-        let runtime = Runtime::build(&chart, 7, side);
+        let runtime = Runtime::build(&chart, 7, side).expect("synthetic runtime");
         assert_eq!(
             runtime.note(0).mask,
             [
@@ -217,7 +229,7 @@ fn legacy_bpm_events_use_the_canonical_timeline_semantics() {
     ];
     chart.numbpmchanges = chart.bpmchanges.len() as u32;
 
-    let runtime = Runtime::build(&chart, 1, 0);
+    let runtime = Runtime::build(&chart, 1, 0).expect("synthetic runtime");
     assert_eq!(runtime.bpm_at(59), 120.0);
     assert_eq!(runtime.bpm_at(60), 180.0);
     assert_eq!(runtime.bpm_at(120), 180.0);
@@ -233,7 +245,8 @@ fn runtime_spawn_order_is_time_sorted_and_file_stable() {
         ]),
         1,
         0,
-    );
+    )
+    .expect("synthetic runtime");
 
     assert_eq!(runtime.spawn_order(), [1, 0, 2]);
 }
@@ -247,7 +260,7 @@ fn runtime_note_exposes_canonical_semantics() {
     chart.notes[1].chainlastid = 0;
     chart.notes[1].source = 0;
     chart.numgeneratednotes = 1;
-    let runtime = Runtime::build(&chart, 1, 0);
+    let runtime = Runtime::build(&chart, 1, 0).expect("synthetic runtime");
     assert!(runtime.note(0).is_local());
     assert_eq!(runtime.note(0).player_index(), 0);
     assert_eq!(runtime.note(0).chart_side_index(), 0);
@@ -308,7 +321,7 @@ fn runtime_note_body_frames_use_the_canonical_end_rule() {
         flytime: 0,
     }];
     chart.numsopoints = 1;
-    let runtime = Runtime::build(&chart, 1, 0);
+    let runtime = Runtime::build(&chart, 1, 0).expect("synthetic runtime");
     assert!(runtime.note(0).is_long());
     assert!(!runtime.note(0).is_switch_long());
     assert!(runtime.note(1).is_long());
@@ -330,7 +343,7 @@ fn switch_point_rounding_keeps_the_tick_at_the_thirty_step_boundary() {
         flytime: 983,
     });
     c.numsopoints = 1;
-    let runtime = Runtime::build(&c, 8, 0);
+    let runtime = Runtime::build(&c, 8, 0).expect("synthetic runtime");
     let switch = runtime.note(0);
     assert_eq!(switch.switch_points, [30]);
     assert_eq!(switch.switch_markers[0].offset, 29);
@@ -338,13 +351,13 @@ fn switch_point_rounding_keeps_the_tick_at_the_thirty_step_boundary() {
     assert_eq!(switch.judgement_units(), 3);
     let mut sim = Sim::new_autoplay(runtime, 0);
     for _ in 0..151 {
-        sim.step(&[]);
+        sim.step(&[]).expect("autoplay step");
     }
     assert_eq!(sim.players()[0].no_miss_frame, Some(150));
 }
 
 fn switch_sim() -> (Sim, i32, [i32; 2]) {
-    let runtime = Runtime::build(&switch_chart(), 8, 0);
+    let runtime = Runtime::build(&switch_chart(), 8, 0).expect("synthetic runtime");
     let arrival = runtime.note(0).arrival();
     let points = [
         runtime.note(0).switch_points[0],
@@ -374,31 +387,28 @@ fn actor_touch(sim: &Sim, is_new: bool) -> Touch {
 
 fn step_switch(sim: &mut Sim, contact: Option<bool>) {
     let touches = contact.map(|is_new| actor_touch(sim, is_new));
-    match touches {
-        Some(touch) => sim.step(&[touch]),
-        None => sim.step(&[]),
-    };
+    sim.step(touches.as_slice()).expect("switch step");
 }
 
 fn hit_switch_head(sim: &mut Sim, arrival: i32) {
     while sim.frame() < arrival - 1 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let touch = actor_touch(sim, true);
-    sim.step(&[touch]);
+    sim.step(&[touch]).expect("switch press");
 }
 
 /// Run to `frame - 1`, read the actor's pixel, then step `frame` with a press at that pixel.
 fn press_at(sim: &mut Sim, note_index: usize, frame: i32) -> Option<Grade> {
     while sim.frame() < frame - 1 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let pos = sim
         .actors()
         .iter()
         .find(|a| a.note_index == note_index && a.alive)
         .map(|a| (a.x, a.y))?;
-    sim.step(&[Touch::new_press(pos.0, pos.1)]);
+    sim.step(&[Touch::new_press(pos.0, pos.1)]).expect("press");
     sim.log()
         .events()
         .iter()
@@ -412,7 +422,7 @@ fn dual_upper_half_objects_are_touchable_with_the_mirrored_window() {
     // vertical mirror of the measured lower one (product extension): the mirrored earliest-hit
     // gate is 326 = 1098 + 204 - 976. An on-time press at the object's own pixel must hit, and
     // a press before the gate must not claim the object.
-    let runtime = Runtime::build(&tap_chart(), 1, 2);
+    let runtime = Runtime::build(&tap_chart(), 1, 2).expect("synthetic runtime");
     assert_eq!(runtime.note(0).side, 0, "note 0 is the upper-half object");
     assert_eq!(runtime.note(0).route_side, 0);
     let mut sim = Sim::new(runtime.clone(), -10, Box::new(OnTimeOpponent));
@@ -421,7 +431,7 @@ fn dual_upper_half_objects_are_touchable_with_the_mirrored_window() {
     // object spawns at frame 60 at entry y = 1026 and crosses the gate around frame 111, so
     // frame 80 (y ≈ 752) is safely below it.
     while sim.frame() < 80 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let pos = sim
         .actors()
@@ -434,7 +444,7 @@ fn dual_upper_half_objects_are_touchable_with_the_mirrored_window() {
         "at frame 80 the object is still below the gate, got y {}",
         pos.1
     );
-    sim.step(&[Touch::new_press(pos.0, pos.1)]);
+    sim.step(&[Touch::new_press(pos.0, pos.1)]).expect("press");
     assert!(
         sim.log()
             .events()
@@ -444,7 +454,7 @@ fn dual_upper_half_objects_are_touchable_with_the_mirrored_window() {
     );
 
     // On-time press at frame 120 (arrival): hits, and JUST like the lower half.
-    let runtime2 = Runtime::build(&tap_chart(), 1, 2);
+    let runtime2 = Runtime::build(&tap_chart(), 1, 2).expect("synthetic runtime");
     let mut sim2 = Sim::new(runtime2, -10, Box::new(OnTimeOpponent));
     let grade = press_at(&mut sim2, 0, 120).expect("upper object judged in dual");
     assert_eq!(grade, Grade::Just);
@@ -455,7 +465,7 @@ fn dual_upper_half_objects_are_touchable_with_the_mirrored_window() {
 
 #[test]
 fn on_time_press_is_just_and_deterministic() {
-    let runtime = Runtime::build(&tap_chart(), 1, 0);
+    let runtime = Runtime::build(&tap_chart(), 1, 0).expect("synthetic runtime");
     let mut a = Sim::new(runtime.clone(), -10, Box::new(OnTimeOpponent));
     let mut b = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     // arrival = trunc(2000 ms * 60/1000) = 120
@@ -466,20 +476,20 @@ fn on_time_press_is_just_and_deterministic() {
 
     // Same inputs, same log, same hash.
     for _ in 0..200 {
-        a.step(&[]);
-        b.step(&[]);
+        a.step(&[]).expect("simulation step");
+        b.step(&[]).expect("simulation step");
     }
     assert_eq!(a.log().to_text(), b.log().to_text());
     assert_eq!(a.log().hash(), b.log().hash());
     assert!(!a.log().to_text().is_empty());
     // A different log has a different hash in practice.
     let mut c = Sim::new(
-        Runtime::build(&tap_chart(), 1, 0),
+        Runtime::build(&tap_chart(), 1, 0).expect("synthetic runtime"),
         -10,
         Box::new(OnTimeOpponent),
     );
     for _ in 0..400 {
-        c.step(&[]);
+        c.step(&[]).expect("simulation step");
     }
     assert_ne!(a.log().hash(), c.log().hash());
 }
@@ -497,21 +507,22 @@ fn source_hit_spawns_reflection_child_at_target_and_child_flies_immediately() {
     notes[0].reflectnotes = vec![1];
     notes[0].numreflectnotes = 1;
     notes[1].source = 0;
-    let runtime = Runtime::build(&chart(notes), 7, 0);
+    let runtime = Runtime::build(&chart(notes), 7, 0).expect("synthetic runtime");
     assert!(runtime.note(0).is_source);
     assert!(!runtime.note(1).is_source);
 
     let mut sim = Sim::new(runtime.clone(), -10, Box::new(OnTimeOpponent));
     while sim.frame() < 119 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let (press, target) = sim
         .actors()
         .iter()
         .find(|a| a.note_index == 0 && a.alive)
-        .map(|a| ((a.x, a.y), a.target_point()))
+        .map(|a| ((a.x, a.y), a.target_point().expect("source target exists")))
         .expect("source tap flying");
-    sim.step(&[Touch::new_press(press.0, press.1)]);
+    sim.step(&[Touch::new_press(press.0, press.1)])
+        .expect("press");
 
     let source = sim
         .actors()
@@ -538,7 +549,7 @@ fn source_hit_spawns_reflection_child_at_target_and_child_flies_immediately() {
 
     let entry = (child.x, child.y);
     let c0 = child.c0;
-    sim.step(&[]);
+    sim.step(&[]).expect("simulation step");
     let child = sim
         .actors()
         .iter()
@@ -585,22 +596,35 @@ fn reflection_entries_follow_the_hi_speed_target_slots() {
     notes[2].numreflectnotes = 1;
     notes[3].source = 2;
 
-    let runtime = Runtime::build_with_speed(&chart(notes.clone()), 7, 0, 2.0);
-    let upper_source = runtime.note(0).target_point();
+    let runtime =
+        Runtime::build_with_speed(&chart(notes.clone()), 7, 0, 2.0).expect("synthetic runtime");
+    let upper_source = runtime
+        .note(0)
+        .target_point()
+        .expect("source target exists");
     let upper_child = runtime.note(1);
     assert_eq!(upper_source.1, 204 - 894);
     assert_eq!(upper_child.entry, upper_source);
 
-    let lower_source = runtime.note(2).target_point();
+    let lower_source = runtime
+        .note(2)
+        .target_point()
+        .expect("source target exists");
     let lower_child = runtime.note(3);
     assert_eq!(lower_source.1, 1098);
     assert_eq!(lower_child.entry, lower_source);
 
     // At x1 the same reflected entries use the arcade target lines; this pins that the
     // loader really reads the source target rather than a hard-coded entry lane.
-    let arcade = Runtime::build(&chart(notes), 7, 0);
-    assert_eq!(arcade.note(1).entry, arcade.note(0).target_point());
-    assert_eq!(arcade.note(3).entry, arcade.note(2).target_point());
+    let arcade = Runtime::build(&chart(notes), 7, 0).expect("synthetic runtime");
+    assert_eq!(
+        arcade.note(1).entry,
+        arcade.note(0).target_point().expect("source target exists")
+    );
+    assert_eq!(
+        arcade.note(3).entry,
+        arcade.note(2).target_point().expect("source target exists")
+    );
     assert_eq!(arcade.note(1).entry.1, 204);
     assert_eq!(arcade.note(3).entry.1, 1098);
 }
@@ -609,7 +633,7 @@ fn reflection_entries_follow_the_hi_speed_target_slots() {
 fn grade_follows_the_c0_window() {
     // Arrival step 120. The judgement at frame F uses the state after frame F-1, so a press at
     // 120 is judged at c0 = 1 (JUST) and one at 116 at c0 = 5 (GREAT).
-    let runtime = Runtime::build(&tap_chart(), 1, 0);
+    let runtime = Runtime::build(&tap_chart(), 1, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime.clone(), -10, Box::new(OnTimeOpponent));
     assert_eq!(press_at(&mut sim, 0, 116).unwrap(), Grade::Great);
     // Earlier than that the fast synthetic flight is still below `y = 976` and cannot be hit at
@@ -619,7 +643,7 @@ fn grade_follows_the_c0_window() {
     // No press -> MISS when the object passes the line, and the counter records it.
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     for _ in 0..400 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let local = &sim.players()[0];
     assert_eq!(local.counters[4], 1, "one MISS");
@@ -633,11 +657,11 @@ fn a_press_claims_only_one_object() {
         note(0, 0, 1000, 1000, 0, 0, 0x10, 0),
         note(1, 0, 1000, 1000, 0, 0, 0x10, 0),
     ]);
-    let runtime = Runtime::build(&c, 2, 0);
+    let runtime = Runtime::build(&c, 2, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     press_at(&mut sim, 0, 120);
     for _ in 0..300 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let local = &sim.players()[0];
     assert_eq!(local.counters[0], 1, "one JUST");
@@ -658,12 +682,12 @@ fn external_opponent_outcomes_are_used() {
             }
         }
     }
-    let runtime = Runtime::build(&tap_chart(), 3, 0);
+    let runtime = Runtime::build(&tap_chart(), 3, 0).expect("synthetic runtime");
     let mut scripted = Scripted::default();
     scripted.outcomes.insert(1, Grade::Good);
     let mut sim = Sim::new(runtime, -10, Box::new(scripted));
     for _ in 0..400 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let opponent = &sim.players()[1];
     assert_eq!(opponent.counters[2], 1, "opponent GOOD");
@@ -678,11 +702,11 @@ fn untouched_long_note_records_head_ticks_and_tail() {
     // One local long note of 1000 ms (60 steps) with nobody touching it (/: a missed
     // head turns every body tick and the tail into a MISS).
     let c = chart(vec![note(0, 0, 1000, 1000, 1, 0, 0x10, 1000)]);
-    let runtime = Runtime::build(&c, 6, 0);
+    let runtime = Runtime::build(&c, 6, 0).expect("synthetic runtime");
     assert_eq!(runtime.note(0).judgement_units(), 6);
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     for _ in 0..300 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let local = &sim.players()[0];
     // head MISS + 4 hold-tick MISSes + tail MISS
@@ -707,11 +731,11 @@ fn hit_but_released_long_note_silently_drops_ticks_and_misses_the_tail() {
     // two-source verified: with the head hit but the body not held, tick events are
     // discarded — no MISS, no score — and only the tail records the single body MISS.
     let c = chart(vec![note(0, 0, 1000, 1000, 1, 0, 0x10, 1000)]);
-    let runtime = Runtime::build(&c, 6, 0);
+    let runtime = Runtime::build(&c, 6, 0).expect("synthetic runtime");
     let arrival = runtime.note(0).arrival();
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     while sim.frame() < arrival - 1 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let (x, y) = sim
         .actors()
@@ -719,13 +743,13 @@ fn hit_but_released_long_note_silently_drops_ticks_and_misses_the_tail() {
         .find(|a| a.note_index == 0)
         .map(|a| (a.x, a.y))
         .expect("long actor");
-    sim.step(&[Touch::new_press(x, y)]);
+    sim.step(&[Touch::new_press(x, y)]).expect("press");
     // Hold for 30 frames (the ticks at body frame 15/25 both pass), then release.
     for _ in 0..30 {
-        sim.step(&[Touch::hold(x, y)]);
+        sim.step(&[Touch::hold(x, y)]).expect("hold");
     }
     for _ in 0..80 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let counts: std::collections::HashMap<&str, usize> =
         sim.log().events().iter().filter(|e| e.player == 0).fold(
@@ -755,12 +779,15 @@ fn long_note_pins_at_the_target_after_arrival() {
     // its c0 reaches 0 and stays there — hit or not — until the body ends. The reference
     // implementation (its long-note rendering holds the head at the slot) reads the same rule.
     let c = chart(vec![note(0, 0, 1000, 1000, 1, 0, 0x10, 1000)]);
-    let runtime = Runtime::build(&c, 6, 0);
+    let runtime = Runtime::build(&c, 6, 0).expect("synthetic runtime");
     let arrival = runtime.note(0).arrival();
-    let target = runtime.note(0).target_point();
+    let target = runtime
+        .note(0)
+        .target_point()
+        .expect("source target exists");
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     while sim.frame() < arrival - 2 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let before = sim
         .actors()
@@ -773,7 +800,7 @@ fn long_note_pins_at_the_target_after_arrival() {
     // One local note: never hit, so it lives until the tail MISS (c0 = -(lol + 6)).
     let mut positions = Vec::new();
     for _ in 0..50 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
         if let Some(a) = sim.actors().iter().find(|a| a.note_index == 0 && a.alive) {
             positions.push((a.c0, a.x, a.y, a.pinned));
         }
@@ -791,12 +818,12 @@ fn long_note_pins_at_the_target_after_arrival() {
 fn tap_objects_do_not_pin_after_arrival() {
     // The pin rule is exclusive to long bodies: a missed tap keeps flying past the line until
     // it leaves the field.
-    let runtime = Runtime::build(&tap_chart(), 1, 0);
+    let runtime = Runtime::build(&tap_chart(), 1, 0).expect("synthetic runtime");
     let arrival = runtime.note(0).arrival();
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     let mut ys = Vec::new();
     while sim.frame() < arrival + 30 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
         if let Some(a) = sim.actors().iter().find(|a| a.note_index == 0 && a.alive) {
             ys.push((a.c0, a.y, a.pinned));
         }
@@ -819,11 +846,11 @@ fn tap_objects_do_not_pin_after_arrival() {
 
 #[test]
 fn end_bonus_is_added_once() {
-    let runtime = Runtime::build(&tap_chart(), 7, 0);
+    let runtime = Runtime::build(&tap_chart(), 7, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     assert!(press_at(&mut sim, 0, 120).is_some());
     for _ in 0..300 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let before = sim.players()[0].score;
     assert_eq!(before, 6, "one JUST");
@@ -840,11 +867,11 @@ fn end_bonus_is_added_once() {
 
 #[test]
 fn log_text_is_stable() {
-    let runtime = Runtime::build(&tap_chart(), 4, 0);
+    let runtime = Runtime::build(&tap_chart(), 4, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     press_at(&mut sim, 0, 120);
     for _ in 0..300 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let text = sim.log().to_text();
     let lines: Vec<&str> = text.lines().collect();
@@ -860,10 +887,10 @@ fn log_text_is_stable() {
 
 #[test]
 fn opponent_is_hidden_and_on_time_by_default() {
-    let runtime = Runtime::build(&tap_chart(), 5, 0);
+    let runtime = Runtime::build(&tap_chart(), 5, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     for _ in 0..400 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     // Both sides judged everything: local missed (no input), opponent hit with JUST.
     assert_eq!(sim.players()[0].counters[4], 1);
@@ -906,11 +933,11 @@ fn autoplay_judges_everything_perfectly() {
     ];
     c.numsopoints = 2;
 
-    let runtime = Runtime::build(&c, 11, 0);
+    let runtime = Runtime::build(&c, 11, 0).expect("synthetic runtime");
     assert_eq!(runtime.note(3).judgement_units(), 8);
     let mut sim = Sim::new_autoplay(runtime, -10);
     for _ in 0..600 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
 
     let local = &sim.players()[0];
@@ -952,7 +979,7 @@ fn autoplay_judges_everything_perfectly() {
 fn missed_switch_head_needs_contact_before_a_release_can_light_it() {
     let (mut sim, arrival, points) = switch_sim();
     while sim.frame() < arrival + points[0] + 12 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let state = &sim
         .actors()
@@ -963,7 +990,7 @@ fn missed_switch_head_needs_contact_before_a_release_can_light_it() {
     assert_eq!(state.switch_light_frame, None);
     assert_eq!(state.switch_off_frame, Some(arrival + points[0] + 12));
     while sim.frame() < arrival + points[1] - 1 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     step_switch(&mut sim, Some(true));
     let points: Vec<_> = sim
@@ -982,7 +1009,7 @@ fn missed_switch_head_needs_contact_before_a_release_can_light_it() {
 fn untouched_switch_records_both_missed_points_through_the_last_timeout() {
     let (mut sim, arrival, points) = switch_sim();
     while sim.frame() < arrival + points[1] + 20 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let missed: Vec<_> = sim
         .log()
@@ -1000,14 +1027,14 @@ fn untouched_switch_records_both_missed_points_through_the_last_timeout() {
 fn missed_switch_head_stays_dark_when_a_held_finger_slides_in() {
     let (mut sim, arrival, points) = switch_sim();
     while sim.frame() < arrival + 12 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     while sim.frame() < arrival + points[0] - 1 {
         step_switch(&mut sim, Some(false));
     }
     assert_eq!(sim.actors()[0].long.switch_light_frame, None);
     while sim.frame() < arrival + points[0] + 12 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     assert_eq!(
         sim.log().events().last().unwrap().kind,
@@ -1022,26 +1049,27 @@ fn overlapping_switches_claim_a_new_press_only_once() {
     other.id = 1;
     chart.notes.push(other);
     chart.numnotes += 1;
+    chart.numgeneratednotes += 1;
     for mut point in chart.sopoints.clone() {
         point.noteid = 1;
         chart.sopoints.push(point);
     }
     chart.numsopoints = chart.sopoints.len() as u32;
-    let runtime = Runtime::build(&chart, 8, 0);
+    let runtime = Runtime::build(&chart, 8, 0).expect("synthetic runtime");
     let arrival = runtime.note(0).arrival();
     let due = arrival + runtime.note(0).switch_points[1];
     let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
     while sim.frame() < due - 1 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let touch = actor_touch(&sim, true);
     assert!(sim
         .actors()
         .iter()
         .all(|actor| (actor.x, actor.y) == (touch.x, touch.y)));
-    sim.step(&[touch]);
+    sim.step(&[touch]).expect("switch press");
     while sim.frame() < due + 12 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let final_points: Vec<_> = sim
         .log()
@@ -1063,7 +1091,7 @@ fn overlapping_switches_claim_a_new_press_only_once() {
 fn missed_switch_head_can_recover_the_first_hold_tick() {
     let (mut sim, arrival, _) = switch_sim();
     while sim.frame() < arrival + 12 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     step_switch(&mut sim, Some(true));
     while sim.frame() < arrival + 15 {
@@ -1089,7 +1117,7 @@ fn switch_contact_extinguishes_on_the_sixth_absent_step_and_can_restart() {
     let (mut sim, arrival, points) = switch_sim();
     hit_switch_head(&mut sim, arrival);
     for gap in 1..=6 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
         let state = &sim
             .actors()
             .iter()
@@ -1109,7 +1137,7 @@ fn switch_contact_extinguishes_on_the_sixth_absent_step_and_can_restart() {
     while sim.frame() < arrival + points[0] - 1 {
         step_switch(&mut sim, Some(false));
     }
-    sim.step(&[]);
+    sim.step(&[]).expect("simulation step");
     assert_eq!(
         sim.log().events().last().unwrap().kind,
         EventKind::PointKeep
@@ -1245,10 +1273,11 @@ fn hi_speed_preserves_the_autoplay_log() {
     // HI-SPEED scales the runway. Timing and the local target stay fixed. A source
     // hold judged on c0=1 is still one flight step above the line.
     let run = |speed: f32| {
-        let runtime = Runtime::build_with_speed(&mixed_chart(), 13, 0, speed);
+        let runtime =
+            Runtime::build_with_speed(&mixed_chart(), 13, 0, speed).expect("synthetic runtime");
         let mut sim = Sim::new_autoplay(runtime, -10);
         for _ in 0..600 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         sim.log().events().to_vec()
     };
@@ -1300,10 +1329,11 @@ fn opponent_hit_scheduled_past_the_pass_line_is_cancelled() {
         }
     }
     for speed in [1.0, 2.0] {
-        let runtime = Runtime::build_with_speed(&mixed_chart(), 13, 0, speed);
+        let runtime =
+            Runtime::build_with_speed(&mixed_chart(), 13, 0, speed).expect("synthetic runtime");
         let mut sim = Sim::new(runtime, -10, Box::new(Late { offset: 60 }));
         for _ in 0..600 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         let events: Vec<_> = sim
             .log()
@@ -1325,10 +1355,11 @@ fn opponent_hit_scheduled_past_the_pass_line_is_cancelled() {
     // On time the hit fires at the arrival step, long before the object could reach the pass
     // line, at either speed.
     for speed in [1.0, 2.0] {
-        let runtime = Runtime::build_with_speed(&mixed_chart(), 13, 0, speed);
+        let runtime =
+            Runtime::build_with_speed(&mixed_chart(), 13, 0, speed).expect("synthetic runtime");
         let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
         for _ in 0..600 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         let events: Vec<_> = sim
             .log()
@@ -1357,7 +1388,7 @@ fn result_reflec_limits_count_switch_actions_through_each_sides_file_order_cutof
                     side,
                     if last { 1500 } else { 500 },
                     500,
-                    if i == 0 { 4 } else { 0 },
+                    if side == 1 && i == 0 { 4 } else { 0 },
                     0,
                     flags,
                     0,
@@ -1374,7 +1405,7 @@ fn result_reflec_limits_count_switch_actions_through_each_sides_file_order_cutof
         });
         c.numsopoints = 1;
         for side in 0..2 {
-            let sim = Sim::new_autoplay(Runtime::build(&c, 1, side), 0);
+            let sim = Sim::new_autoplay(Runtime::build(&c, 1, side).expect("synthetic runtime"), 0);
             let limits = sim.players().each_ref().map(|p| p.reflec_limit);
             assert_eq!(
                 limits,
@@ -1408,7 +1439,7 @@ fn result_reflec_limits_count_switch_actions_through_each_sides_file_order_cutof
     c.numsopoints = 1;
     for (time, expected) in [(1500, 1), (1600, 0)] {
         c.sopoints[0].starttime = time;
-        let sim = Sim::new_autoplay(Runtime::build(&c, 1, 0), 0);
+        let sim = Sim::new_autoplay(Runtime::build(&c, 1, 0).expect("synthetic runtime"), 0);
         assert_eq!(sim.players()[0].reflec_limit, expected);
     }
 }
@@ -1418,11 +1449,11 @@ fn the_hard_life_zero_is_pinned_to_the_step_that_drained_it() {
     let notes = (0..60)
         .map(|i| note(i, 0, 1000 + 400 * i32::from(i), 500, 0, 0, 0, 0))
         .collect();
-    let runtime = Runtime::build(&chart(notes), 7, 0);
+    let runtime = Runtime::build(&chart(notes), 7, 0).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -160, Box::new(OnTimeOpponent));
     let mut failed = None;
     for _ in 0..6000 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
         let player = &sim.players()[0];
         if player.life.current == 0 {
             failed = player.failed_frame;
@@ -1432,7 +1463,7 @@ fn the_hard_life_zero_is_pinned_to_the_step_that_drained_it() {
     assert_eq!(failed, Some(sim.frame()), "the drain step is pinned");
     let pinned = failed;
     for _ in 0..5 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     assert_eq!(sim.players()[0].failed_frame, pinned, "the first step wins");
 }
@@ -1455,10 +1486,10 @@ fn dual_play_routes_the_hard_life_by_chart_half() {
             )
         })
         .collect();
-    let runtime = Runtime::build(&chart(notes), 7, 2);
+    let runtime = Runtime::build(&chart(notes), 7, 2).expect("synthetic runtime");
     let mut sim = Sim::new(runtime, -160, Box::new(OnTimeOpponent));
     for _ in 0..2000 {
-        sim.step(&[]);
+        sim.step(&[]).expect("simulation step");
     }
     let players = sim.players();
     assert!(players[0].life.current < 1000, "bottom half drains");
@@ -1476,19 +1507,20 @@ fn judge_area_decides_whether_the_same_press_hits() {
     // misses at 100 % and hits at 150 % (half width 195). Both presses land on the arrival step,
     // so the grade is JUST either way and only the spatial rectangle decides.
     let press = |percent: u16| {
-        let runtime = Runtime::build(&tap_chart(), 1, 0);
+        let runtime = Runtime::build(&tap_chart(), 1, 0).expect("synthetic runtime");
         let arrival = runtime.note(0).arrival();
         let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
         sim.set_judge_area(JudgeArea::from_percent(percent).expect("valid percent"));
         while sim.frame() < arrival - 1 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         let actor = sim
             .actors()
             .iter()
             .find(|actor| actor.note_index == 0 && actor.alive)
             .expect("local tap in flight");
-        sim.step(&[Touch::new_press(actor.x + 140, actor.y)]);
+        sim.step(&[Touch::new_press(actor.x + 140, actor.y)])
+            .expect("press");
         sim.log()
             .events()
             .iter()
@@ -1506,19 +1538,19 @@ fn judge_zones_are_what_a_press_is_judged_in_at_the_arrival_step() {
     // pixel outside any edge misses, at every area scale.
     let chart = chart(vec![note(0, 0, 1000, 1000, 0, 3, 0x10, 0)]);
     let press = |percent: u16, x: i32, y: i32| {
-        let runtime = Runtime::build(&chart, 1, 0);
+        let runtime = Runtime::build(&chart, 1, 0).expect("synthetic runtime");
         let arrival = runtime.note(0).arrival();
         let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
         sim.set_judge_area(JudgeArea::from_percent(percent).expect("valid percent"));
         while sim.frame() < arrival - 1 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         let zone = sim
             .judge_zones()
             .into_iter()
             .find(|zone| !zone.top && (zone.rect.x0 + zone.rect.x1) / 2 == 384)
             .expect("the centre lane zone");
-        sim.step(&[Touch::new_press(x, y)]);
+        sim.step(&[Touch::new_press(x, y)]).expect("press");
         let hit = sim
             .log()
             .events()
@@ -1555,17 +1587,21 @@ fn judge_outlines_are_what_presses_judge_slides_and_long_notes_in() {
     let press = |kind: u8, position: i16, percent: u16, pinned: bool, x: i32, y: i32| {
         let lolength = if kind == 1 { 1000 } else { 0 };
         let chart = chart(vec![note(0, 0, 1000, 1000, kind, position, 0x10, lolength)]);
-        let runtime = Runtime::build(&chart, 1, 0);
+        let runtime = Runtime::build(&chart, 1, 0).expect("synthetic runtime");
         let arrival = runtime.note(0).arrival();
         let mut sim = Sim::new(runtime, -10, Box::new(OnTimeOpponent));
         sim.set_judge_area(JudgeArea::from_percent(percent).expect("valid percent"));
         while sim.frame() < arrival - 1 {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
         if pinned {
-            sim.step(&[]);
+            sim.step(&[]).expect("simulation step");
         }
-        let target = sim.runtime().note(0).target_point();
+        let target = sim
+            .runtime()
+            .note(0)
+            .target_point()
+            .expect("source target exists");
         let shape = if kind == 1 {
             OutlineShape::Long
         } else {
@@ -1580,7 +1616,7 @@ fn judge_outlines_are_what_presses_judge_slides_and_long_notes_in() {
                     && (outline.rect.x0 + outline.rect.x1) / 2 == target.0
             })
             .unwrap_or_else(|| panic!("no {shape:?} outline standing on {target:?}"));
-        sim.step(&[Touch::new_press(x, y)]);
+        sim.step(&[Touch::new_press(x, y)]).expect("press");
         let hit = sim
             .log()
             .events()

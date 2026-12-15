@@ -1,7 +1,7 @@
 //! Built-in ordinary-stage READY lettering.
 use super::primitives::{push_rect, push_sprite_rotated};
 use super::skin::resolve_role_or;
-use super::{Instance, Skin, Sprite};
+use super::{ColorSpace, Instance, Skin, Sprite};
 use rbviewer_core::layout::{PLAY_H, PLAY_W};
 use rustc_hash::FxHashMap;
 
@@ -48,7 +48,10 @@ impl Letters {
     }
 
     /// Crop geometry and UVs together so letters never stretch behind the moving mask.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "READY glyph placement retains independent atlas and geometry inputs."
+    )]
     fn draw(
         &self,
         out: &mut Vec<Instance>,
@@ -73,11 +76,13 @@ impl Letters {
             self.atlas[0],
             self.atlas[1],
             [1.0, 1.0, 1.0, alpha],
-            false,
+            super::ColorSpace::Linear,
             0.0,
             add,
         );
-        let quad = out.last_mut().unwrap();
+        let Some(quad) = out.last_mut() else {
+            return;
+        };
         quad.uv_max[0] = quad.uv_min[0] + (quad.uv_max[0] - quad.uv_min[0]) * reveal;
     }
 }
@@ -155,7 +160,7 @@ pub(super) fn draw(
             PLAY_H,
             0.0,
             [0., 0., 0., (dim * 178.).floor() / 255.],
-            false,
+            ColorSpace::Linear,
         );
     }
     let exit = (tick - 96).clamp(0, 15) as f32;

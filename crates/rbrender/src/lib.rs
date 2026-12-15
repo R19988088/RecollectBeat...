@@ -15,6 +15,120 @@ mod renderer;
 pub use renderer::{MovieSurface, MultiFx, Renderer};
 use std::fmt;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FeatureState {
+    Enabled,
+    Disabled,
+}
+
+impl FeatureState {
+    pub(crate) const fn is_enabled(self) -> bool {
+        matches!(self, Self::Enabled)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HitStyle {
+    Standard,
+    Alternate,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Palette {
+    Red,
+    Blue,
+}
+
+impl Palette {
+    pub(crate) const fn is_red(self) -> bool {
+        matches!(self, Self::Red)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UnbrokenState {
+    Unbroken,
+    Broken,
+}
+
+impl UnbrokenState {
+    pub(crate) const fn is_unbroken(self) -> bool {
+        matches!(self, Self::Unbroken)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum PlayerSlot {
+    Local,
+    Rival,
+}
+
+impl PlayerSlot {
+    pub(crate) const fn is_rival(self) -> bool {
+        matches!(self, Self::Rival)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SwitchState {
+    On,
+    Off,
+}
+
+impl SwitchState {
+    pub(crate) const fn is_on(self) -> bool {
+        matches!(self, Self::On)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ShineState {
+    Shown,
+    Hidden,
+}
+
+impl ShineState {
+    pub(crate) const fn is_shown(self) -> bool {
+        matches!(self, Self::Shown)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum FinishGrade {
+    Excellent,
+    FullCombo,
+}
+
+impl FinishGrade {
+    pub(crate) const fn is_excellent(self) -> bool {
+        matches!(self, Self::Excellent)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OpponentVisibility {
+    Shown,
+    Hidden,
+}
+
+impl OpponentVisibility {
+    pub(crate) const fn is_shown(self) -> bool {
+        matches!(self, Self::Shown)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub enum TextureFilter {
+    Nearest,
+    Linear,
+}
+
+impl TextureFilter {
+    pub(crate) const fn is_linear(self) -> bool {
+        matches!(self, Self::Linear)
+    }
+}
+
 /// Failure of the adapter/device/surface set-up that precedes pipeline construction.
 #[derive(Debug)]
 pub enum RenderInitError {
@@ -24,6 +138,8 @@ pub enum RenderInitError {
     Device(String),
     /// The surface offers no usable configuration.
     Surface(String),
+    /// A renderer-owned texture failed to decode during initialization.
+    Asset(String),
 }
 
 impl fmt::Display for RenderInitError {
@@ -32,6 +148,7 @@ impl fmt::Display for RenderInitError {
             RenderInitError::NoAdapter(message) => write!(f, "no adapter: {message}"),
             RenderInitError::Device(message) => write!(f, "device: {message}"),
             RenderInitError::Surface(message) => write!(f, "surface: {message}"),
+            RenderInitError::Asset(message) => write!(f, "asset: {message}"),
         }
     }
 }

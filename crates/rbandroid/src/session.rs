@@ -8,14 +8,25 @@
 use rbsim::Grade;
 use rbtime::{Anchor, ClockModel, MonotonicNs};
 use rbviewer_core::layout::{playfield_to_logical_fit, Fit};
-use rbviewer_core::playback::{BUILTIN_READY_FRAMES, CHART_PREROLL_FRAMES, STAGE_ENTRY_FRAMES};
+use rbviewer_core::playback::{
+    CollectionDisplay, BUILTIN_READY_FRAMES, CHART_PREROLL_FRAMES, STAGE_ENTRY_FRAMES,
+};
 use rbviewer_core::{
-    time_at_frame, LocalSoundFrames, Mode, Options, Playback, PointerAction, PointerEvent,
-    PointerTracker, Scene, DEFAULT_SEED,
+    time_at_frame, CaptionRows, LocalSoundFrames, Mode, Options, Playback, PointerAction,
+    PointerEvent, PointerTracker, Scene, DEFAULT_SEED,
 };
 
 use crate::input::{RawTouch, TouchAction};
 use crate::song::LoadedSong;
+
+mod sfx;
+mod state;
+
+#[cfg(test)]
+mod tests;
+
+use sfx::{ScheduledSfx, SfxTelemetry};
+pub use sfx::{SoundOutcome, SoundSide};
 
 /// Frames of the failed-play shutter (`gmparts/shutter`) before the result screen.
 /// sets the fail flag and the 120-frame shutter keeps its last pose.
@@ -82,6 +93,45 @@ pub struct SilentSink {
     rate: u32,
 }
 
+/// Presentation toggle of the opponent half. Dual play overrides this at the call site.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpponentVisibility {
+    Shown,
+    Hidden,
+}
+
+impl OpponentVisibility {
+    fn is_shown(self) -> bool {
+        self == Self::Shown
+    }
+}
+
+/// Whether the engine judges chart objects automatically instead of from touch input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoPlay {
+    On,
+    Off,
+}
+
+impl AutoPlay {
+    fn is_on(self) -> bool {
+        self == Self::On
+    }
+}
+
+/// Whether judgement counters are painted inside the playfield instead of the HUD.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HudCounts {
+    InField,
+    InHud,
+}
+
+impl HudCounts {
+    fn in_field(self) -> bool {
+        self == Self::InField
+    }
+}
+
 impl SilentSink {
     pub fn new(rate: u32) -> SilentSink {
         SilentSink { rate }
@@ -127,10 +177,6 @@ pub enum Phase {
     Ended,
 }
 
-/// Gain of the rival half's hit sound relative to the local one. The viewer mixes the
-/// opponent at 0.45 against 0.75 ; the cabinet's own balance is not measured.
-const RIVAL_GAIN: f32 = 0.6;
-
 /// Hit/correct judgement sound configuration, shared with the JNI layer.
 ///
 /// `hit_gain <= 0` mutes the percussive tap sound (hit_just/great/good by grade);
@@ -161,39 +207,6 @@ struct FinishedResult {
     started_ns: MonotonicNs,
     entrance_skipped: bool,
 }
-
-#[derive(Clone, Copy)]
-enum ScheduledLayer {
-    Hit { rival: bool },
-    Correct,
-}
-
-#[derive(Clone)]
-enum ScheduledAction {
-    OneShot {
-        key: &'static str,
-        fallback: Option<&'static str>,
-        layer: ScheduledLayer,
-    },
-    LoopStart {
-        key: &'static str,
-        layer: ScheduledLayer,
-    },
-    LoopEnd,
-}
-
-#[derive(Clone)]
-struct ScheduledSfx {
-    frame: i32,
-    note_index: usize,
-    action: ScheduledAction,
-}
-
-const LOCAL_SFX_JUST: u16 = 1 << 0;
-const LOCAL_SFX_GREAT: u16 = 1 << 1;
-const LOCAL_SFX_GOOD: u16 = 1 << 2;
-const LOCAL_SFX_LONG_ON: u16 = 1 << 3;
-const LOCAL_SFX_LONG_END: u16 = 1 << 4;
 
 // waits for the 40-step transition, then waits 60 more steps.
 pub(crate) const RESULT_ENTRANCE_LEAD: i32 = 40 + 60;
@@ -272,229 +285,6 @@ impl TouchTelemetry {
     }
 }
 
-/// Counts of judgement sounds, logged every 64 local hits. On the device this tells a silent
-/// stretch apart: hits that produced no trigger mean the bank lacks the voice (or sound is
-/// off), while a run without hits means nothing was judged in the first place.
-#[derive(Debug, Default)]
-struct SfxTelemetry {
-    local_hits: u64,
-    local_sounded: u64,
-    rival_hits: u64,
-    rival_sounded: u64,
-}
-
-impl SfxTelemetry {
-    fn record(&mut self, rival: bool, sounded: bool) {
-        if rival {
-            self.rival_hits += 1;
-            self.rival_sounded += u64::from(sounded);
-        } else {
-            self.local_hits += 1;
-            self.local_sounded += u64::from(sounded);
-        }
-        if self.local_hits == 64 {
-            log::info!(
-                target: "rbtelemetry",
-                "sfx over the last 64 local hits: local {}/64 sounded, rival {}/{} sounded",
-                self.local_sounded,
-                self.rival_sounded,
-                self.rival_hits
-            );
-            *self = Self::default();
-        }
-    }
-}
-
-/// Nearest judgement-ring x of the arcade layout. The rings sit at x = 128/384/640 on both
-/// halves (mirrored), so the candidates are the same set on either side of the centre line.
-fn snap_to_judge_ring(x: i32) -> i32 {
-    [128i32, 384, 640]
-        .iter()
-        .min_by_key(|ring| (**ring - x).abs())
-        .copied()
-        .unwrap_or(x)
-}
-
-fn autoplay_hit_key(grade: Grade) -> Option<&'static str> {
-    match grade {
-        Grade::Just => Some("hit_just"),
-        Grade::Great => Some("hit_great"),
-        Grade::Good => Some("hit_good"),
-        _ => None,
-    }
-}
-
-fn local_hit_bit(grade: Grade) -> Option<u16> {
-    match grade {
-        Grade::Just => Some(LOCAL_SFX_JUST),
-        Grade::Great => Some(LOCAL_SFX_GREAT),
-        Grade::Good => Some(LOCAL_SFX_GOOD),
-        _ => None,
-    }
-}
-
-/// Build deterministic AutoPlay and CPU-opponent sound events ahead of the display clock.
-///
-/// AutoPlay has no input, and the CPU opponent is independent of local input, so a core replay
-/// can convert their judgement frames into output sample positions before the first frame.
-///
-/// In manual play the rival's reflection targets are deliberately left out of this static
-/// schedule: they are spawned by the source object's judgement and are triggered from the live
-/// judgement log by [`Session::sound_new_judgements`]. Opponent source objects remain scheduled
-/// here. AutoPlay keeps every event because both halves run through the same deterministic core.
-fn build_scheduled_sfx(
-    source: &Playback,
-    local_frames: Option<&LocalSoundFrames>,
-) -> Vec<ScheduledSfx> {
-    use rbsim::EventKind;
-
-    let mut replay = match Playback::new(source.chart().clone(), source.options()) {
-        Ok(replay) => replay,
-        Err(error) => {
-            log::warn!("cannot precompute autoplay sounds: {error}");
-            return Vec::new();
-        }
-    };
-    let mut schedule = Vec::new();
-    let note_meta = |index: usize| {
-        source
-            .runtime()
-            .notes()
-            .get(index)
-            .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
-    };
-    let mut seen_one_shots = std::collections::HashSet::new();
-    let mut push_one_shot = |schedule: &mut Vec<ScheduledSfx>,
-                             frame: i32,
-                             note_index: usize,
-                             key: &'static str,
-                             fallback: Option<&'static str>,
-                             rival: bool,
-                             layer: ScheduledLayer| {
-        if !seen_one_shots.insert((frame, key, rival)) {
-            return;
-        }
-        schedule.push(ScheduledSfx {
-            frame,
-            note_index,
-            action: ScheduledAction::OneShot {
-                key,
-                fallback,
-                layer,
-            },
-        });
-    };
-    let manual = source.options().mode != Mode::Auto;
-    replay.advance_to(time_at_frame(replay.end_frame()));
-    for event in replay.judgement_events() {
-        let rival = event.player != 0;
-        if !rival && manual {
-            continue;
-        }
-        if rival {
-            if let Some(frames) = local_frames {
-                let note = source.runtime().notes().get(event.note_index);
-                // Manual reflections are spawned when their source is judged; schedule them
-                // from the live judgement log so misses, late touches and long-note sources
-                // all produce the same timeline as the simulation.
-                if note.is_some_and(|note| note.source_index().is_some()) {
-                    continue;
-                }
-                let nominal = match (event.kind, note) {
-                    // A short-flight object can be scheduled at a clamped actor frame, so pair
-                    // the chart's nominal arrival rather than event.frame.
-                    (EventKind::Hit, Some(note)) => note.arrival(),
-                    _ => event.frame,
-                };
-                if frames.has_pair(nominal) {
-                    continue;
-                }
-            }
-        }
-        match event.kind {
-            EventKind::Hit | EventKind::PointKeep => {
-                // The manual CPU replay grades switch points as KEEP, while AutoPlay grades
-                // them JUST; the rival's point voice is the same plain tap in both cases.
-                let grade_key = match event.kind {
-                    EventKind::PointKeep if rival => Some("hit_just"),
-                    _ => autoplay_hit_key(event.grade),
-                };
-                if let Some(grade_key) = grade_key {
-                    let (key, fallback) = if rival {
-                        ("rival", Some(grade_key))
-                    } else {
-                        (grade_key, None)
-                    };
-                    push_one_shot(
-                        &mut schedule,
-                        event.frame,
-                        event.note_index,
-                        key,
-                        fallback,
-                        rival,
-                        ScheduledLayer::Hit { rival },
-                    );
-                    if !rival && event.grade == Grade::Just {
-                        push_one_shot(
-                            &mut schedule,
-                            event.frame,
-                            event.note_index,
-                            "hit_correct",
-                            None,
-                            false,
-                            ScheduledLayer::Correct,
-                        );
-                    }
-                    if !rival
-                        && event.kind == EventKind::Hit
-                        && note_meta(event.note_index).is_some_and(|(long, _)| long)
-                    {
-                        push_one_shot(
-                            &mut schedule,
-                            event.frame,
-                            event.note_index,
-                            "long_on",
-                            None,
-                            false,
-                            ScheduledLayer::Hit { rival: false },
-                        );
-                        schedule.push(ScheduledSfx {
-                            frame: event.frame,
-                            note_index: event.note_index,
-                            action: ScheduledAction::LoopStart {
-                                key: "long_loop",
-                                layer: ScheduledLayer::Hit { rival: false },
-                            },
-                        });
-                    }
-                }
-            }
-            EventKind::TailKeep | EventKind::TailMiss
-                if !rival && note_meta(event.note_index).is_some_and(|(long, _)| long) =>
-            {
-                schedule.push(ScheduledSfx {
-                    frame: event.frame,
-                    note_index: event.note_index,
-                    action: ScheduledAction::LoopEnd,
-                });
-                if event.kind == EventKind::TailKeep {
-                    push_one_shot(
-                        &mut schedule,
-                        event.frame,
-                        event.note_index,
-                        "long_end",
-                        None,
-                        false,
-                        ScheduledLayer::Hit { rival: false },
-                    );
-                }
-            }
-            _ => {}
-        }
-    }
-    schedule
-}
-
 impl Session {
     pub fn new(
         loaded: LoadedSong,
@@ -527,8 +317,8 @@ impl Session {
             player_side,
             hi_speed,
             rbsim::GaugeMode::Standard,
-            true,
-            false,
+            OpponentVisibility::Shown,
+            AutoPlay::Off,
             rbsim::JUDGE_AREA_DEFAULT_PERCENT,
             ready_frames,
             make_audio,
@@ -541,14 +331,17 @@ impl Session {
     /// both halves visible because both are touch-driven. `autoplay` switches the engine to
     /// the all-JUST AutoPlay mode: input is ignored and neither the result nor the Just
     /// Collection record is persisted, since machine play must not write scores.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "JNI play requests carry independent chart, presentation, gauge, and timing options"
+    )]
     pub fn with_audio_gauge(
         loaded: LoadedSong,
         player_side: u8,
         hi_speed: f32,
         gauge_mode: rbsim::GaugeMode,
-        show_opponent: bool,
-        autoplay: bool,
+        opponent: OpponentVisibility,
+        autoplay: AutoPlay,
         judge_area_percent: u16,
         ready_frames: i32,
         make_audio: impl FnOnce(f64) -> Box<dyn AudioSink>,
@@ -565,22 +358,29 @@ impl Session {
         let options = Options {
             seed: DEFAULT_SEED,
             player_side,
-            show_opponent: show_opponent || dual,
-            mode: if autoplay { Mode::Auto } else { Mode::Game },
+            show_opponent: opponent.is_shown() || dual,
+            mode: if autoplay.is_on() {
+                Mode::Auto
+            } else {
+                Mode::Game
+            },
             hi_speed: if dual { 1.0 } else { hi_speed },
             gauge_mode,
             judge_area_percent,
         };
         let mut playback = Playback::new(loaded.chart, options)?;
-        playback.set_ready_frames(ready_frames);
+        playback.set_ready_frames(ready_frames)?;
         if let Some(difficulty) = crate::song::parse_difficulty(&loaded.summary.difficulty) {
             playback.set_difficulty(difficulty);
         }
-        playback.advance_to(playback.first_time());
+        playback.advance_to(playback.first_time())?;
         let lead_s = -playback.first_time();
-        let local_sound_frames =
-            (options.mode != Mode::Auto).then(|| LocalSoundFrames::collect(&playback));
-        let scheduled_sfx = build_scheduled_sfx(&playback, local_sound_frames.as_ref());
+        let local_sound_frames = if options.mode != Mode::Auto {
+            Some(LocalSoundFrames::collect(&playback)?)
+        } else {
+            None
+        };
+        let scheduled_sfx = sfx::build_scheduled_sfx(&playback, local_sound_frames.as_ref())?;
         let local_objects = playback
             .runtime()
             .notes()
@@ -624,11 +424,12 @@ impl Session {
         &mut self,
         path: std::path::PathBuf,
         other: Option<&std::path::Path>,
-        enabled: bool,
+        display: CollectionDisplay,
     ) {
-        match super::collection::SavedCollection::load(path, other, enabled, &self.playback) {
+        match super::collection::SavedCollection::load(path, other, display, &self.playback) {
             Ok(saved) => {
-                self.playback.set_collection_record(&saved.record, enabled);
+                self.playback
+                    .set_collection_record(&saved.record, saved.display);
                 self.collection = Some(saved);
             }
             Err(error) => log::warn!("cannot load Just Collection record: {error}"),
@@ -680,7 +481,7 @@ impl Session {
     }
 
     /// Where object `index` reaches its judge line, in logical pixels.
-    pub fn target_point(&self, index: usize) -> (i32, i32) {
+    pub fn target_point(&self, index: usize) -> Result<(i32, i32), String> {
         self.playback.runtime().note(index).target_point()
     }
 
@@ -690,7 +491,7 @@ impl Session {
     }
 
     /// Start from the beginning (also from `Ended`), or resume from `Paused`.
-    pub fn play(&mut self, now_ns: MonotonicNs) {
+    pub fn play(&mut self, now_ns: MonotonicNs) -> Result<(), String> {
         match self.phase {
             Phase::Paused => self.resume(now_ns),
             Phase::Ready => {
@@ -703,7 +504,7 @@ impl Session {
             }
             Phase::Ended => {
                 self.result = None;
-                self.playback.restart();
+                self.playback.restart()?;
                 self.tracker.reset();
                 self.clock.reset();
                 self.chart_t = None;
@@ -722,6 +523,7 @@ impl Session {
             }
             Phase::Playing => {}
         }
+        Ok(())
     }
 
     pub fn pause(&mut self) {
@@ -750,10 +552,10 @@ impl Session {
     }
 
     /// Back to `Ready` at the first frame; the next `play` starts over.
-    pub fn stop(&mut self) {
+    pub fn stop(&mut self) -> Result<(), String> {
         self.audio.stop();
         self.audio.release_all_sfx_loops();
-        self.playback.restart();
+        self.playback.restart()?;
         self.tracker.reset();
         self.clock.reset();
         self.rebase_clock_on_anchor = false;
@@ -765,6 +567,7 @@ impl Session {
         self.chart_t = None;
         self.phase = Phase::Ready;
         self.result = None;
+        Ok(())
     }
 
     /// Queue a decoded touch. Presses outside the playfield are ignored; releases are always
@@ -821,277 +624,10 @@ impl Session {
         self.clock.set_user_offset_s(f64::from(ms) / 1000.0);
     }
 
-    /// Live-update the judgement sound configuration (volumes double as on/off switches).
-    pub fn set_sfx_config(&mut self, sfx: SfxConfig) {
-        self.sfx = sfx;
-    }
-
-    /// Mark one local one-shot voice in a judgement frame. Chord objects and a long head with
-    /// a same-frame switch point share one voice, matching the viewer's frame-grouped playback.
-    fn allow_local_sfx(&self, frame: i32, bit: u16) -> bool {
-        if self.local_sfx_frame.get() != frame {
-            self.local_sfx_frame.set(frame);
-            self.local_sfx_mask.set(0);
-        }
-        if self.local_sfx_mask.get() & bit != 0 {
-            return false;
-        }
-        self.local_sfx_mask.set(self.local_sfx_mask.get() | bit);
-        true
-    }
-
-    /// Sound a tap or a switch point. The rival half takes the family's `rival` voice when the
-    /// bank has one, else the graded tap, at `RIVAL_GAIN`; the JUST accent stays local.
-    /// Returns whether the bank provided the tap.
-    fn sound_tap(&self, key: &'static str, grade: Grade, rival: bool) -> bool {
-        let sounded = self.sfx.hit_gain > 0.0 && {
-            let gain = self.sfx.hit_gain * if rival { RIVAL_GAIN } else { 1.0 };
-            if rival && self.audio.trigger_sfx("rival", gain) {
-                true
-            } else {
-                self.audio.trigger_sfx(key, gain)
-            }
-        };
-        if !rival && grade == Grade::Just && self.sfx.correct_gain > 0.0 {
-            self.audio.trigger_sfx("hit_correct", self.sfx.correct_gain);
-        }
-        sounded
-    }
-
-    /// Scan new judgement events: trigger sounds for both halves and maintain the local
-    /// active-hold table that drives keep loops and the KEEP caption.
-    ///
-    /// Sound policy (approximations marked, since the original's exact mixing is unknown):
-    /// - tap/slide/head hits: graded one-shot hit_just/great/good, plus hit_correct on JUST;
-    /// - the rival half sounds whether it is drawn or not: its hits take the family's `rival`
-    ///   voice when the bank has one, else the graded tap, at `RIVAL_GAIN`, and never the
-    ///   accent or the long-note voices (the viewer's rule). In manual play a rival hit whose
-    ///   nominal arrival is within the local touch window is silent regardless of lane: the
-    ///   local tap is the player's feedback, and layering the perfectly timed rival tap turns an
-    ///   early/late touch into a flam. AutoPlay keeps both halves because there is no local
-    ///   touch to conflict with;
-    /// - manual-mode rival reflections are spawned by their source's judgement, so they are not
-    ///   in the static schedule; they are queued onto the mixer timeline here, using the same
-    ///   frame and the same pairing window as the scheduled rival voices;
-    /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`
-    ///   voice when the family ships them (exported arcade families do);
-    /// - switch-point keeps replay the graded one-shot (the families ship no point sound);
-    /// - a TickMiss/PointMiss or the tail ends the keep and releases the loop.
-    ///
-    /// Misses themselves stay silent — the absence is the feedback.
-    fn sound_new_judgements(&mut self) {
-        if self.playback.options().mode == Mode::Auto {
-            return;
-        }
-        use rbsim::{EventKind, Grade};
-        let frame_now = self.playback.frame();
-        let note_meta = |index: usize| {
-            self.playback.runtime().notes().get(index).map(|note| {
-                (
-                    note.kind.is_long(),
-                    // body_frames covers both shapes: lol_frames for plain longs, the last
-                    // switch point for switch longs (their lol_frames can be empty).
-                    note.arrival() + note.body_frames() + 4,
-                    note.body_frames(),
-                )
-            })
-        };
-        let events = self.playback.judgement_events();
-        for event in events.iter().skip(self.sfx_cursor) {
-            // Opponent source objects are already on the static schedule. Only reflections are
-            // dynamic, because they exist only after their source has been judged.
-            if event.player != 0 {
-                let Some(note) = self.playback.runtime().notes().get(event.note_index) else {
-                    continue;
-                };
-                if note.source_index().is_some()
-                    && matches!(event.kind, EventKind::Hit | EventKind::PointKeep)
-                {
-                    let sounded = self.rival_reflection_sfx(event, note);
-                    self.sfx_telemetry.record(true, sounded);
-                }
-                continue;
-            }
-            let hit_key = match event.grade {
-                Grade::Just => Some("hit_just"),
-                Grade::Great => Some("hit_great"),
-                Grade::Good => Some("hit_good"),
-                _ => None,
-            };
-            match event.kind {
-                EventKind::Hit => {
-                    if let Some(key) = hit_key {
-                        let sounded = local_hit_bit(event.grade)
-                            .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
-                            && self.sound_tap(key, event.grade, false);
-                        self.sfx_telemetry.record(false, sounded);
-                    }
-                    if hit_key.is_some() {
-                        if let Some((is_long, end_frame, _)) = note_meta(event.note_index) {
-                            if is_long {
-                                let loop_id = format!("keep{}", event.note_index);
-                                if self.sfx.hit_gain > 0.0 {
-                                    if self.allow_local_sfx(event.frame, LOCAL_SFX_LONG_ON) {
-                                        self.audio.trigger_sfx("long_on", self.sfx.hit_gain);
-                                    }
-                                    self.audio.loop_sfx(
-                                        &loop_id,
-                                        "long_loop",
-                                        self.sfx.hit_gain * 0.8,
-                                    );
-                                }
-                                self.active_holds
-                                    .insert(event.note_index, (event.frame, end_frame));
-                            }
-                        }
-                    }
-                }
-                EventKind::PointKeep => {
-                    // Switch points grade with the ordinary hit windows (B table): replay the
-                    // graded one-shot (the families ship no dedicated point sound). The keep
-                    // loop and caption continue; a point never ends them.
-                    if let Some(key) = hit_key {
-                        let sounded = local_hit_bit(event.grade)
-                            .is_some_and(|bit| self.allow_local_sfx(event.frame, bit))
-                            && self.sound_tap(key, event.grade, false);
-                        self.sfx_telemetry.record(false, sounded);
-                    }
-                }
-                EventKind::TickKeep => {
-                    // Extend nothing; the end frame already covers the body. The loop and the
-                    // caption live as long as the entry stays in the table.
-                    let _ = frame_now;
-                }
-                EventKind::TickMiss | EventKind::PointMiss => {
-                    // Neither ends the body: tick misses only occur for a missed head (which
-                    // has no loop), and a missed switch point lets the body continue into its
-                    // next segment. The final point's time-based expiry ends the loop.
-                    let _ = frame_now;
-                }
-                EventKind::TailKeep | EventKind::TailMiss => {
-                    if self.active_holds.remove(&event.note_index).is_some() {
-                        self.audio
-                            .release_sfx_loop(&format!("keep{}", event.note_index));
-                        if event.kind == EventKind::TailKeep
-                            && self.sfx.hit_gain > 0.0
-                            && self.allow_local_sfx(event.frame, LOCAL_SFX_LONG_END)
-                        {
-                            self.audio.trigger_sfx("long_end", self.sfx.hit_gain);
-                        }
-                    }
-                }
-                EventKind::HeadMiss | EventKind::AutoMiss => {
-                    self.active_holds.remove(&event.note_index);
-                }
-            }
-        }
-        self.sfx_cursor = events.len();
-        // Time-based expiry: the tail event can be absent when the keep broke silently, so
-        // entries also die at their body end frame.
-        let expired: Vec<usize> = self
-            .active_holds
-            .iter()
-            .filter(|(_, (_, end))| frame_now > *end)
-            .map(|(index, _)| *index)
-            .collect();
-        for index in expired {
-            self.active_holds.remove(&index);
-            self.audio.release_sfx_loop(&format!("keep{index}"));
-        }
-    }
-
-    /// Queue one dynamic rival reflection tap on the mixer timeline.
-    ///
-    /// Reflections belong to the opponent half, so their one-shots share the mixer timeline with
-    /// the pre-scheduled rival voices and the song instead of using the local SoundPool path.
-    /// The manual pairing window still applies; same-frame reflections share one attack.
-    fn rival_reflection_sfx(
-        &self,
-        event: &rbsim::JudgementEvent,
-        note: &rbsim::RuntimeNote,
-    ) -> bool {
-        if self.sfx.hit_gain <= 0.0 {
-            return false;
-        }
-        let nominal = match event.kind {
-            rbsim::EventKind::Hit => note.arrival(),
-            _ => event.frame,
-        };
-        if self
-            .local_sound_frames
-            .as_ref()
-            .is_some_and(|frames| frames.has_pair(nominal))
-        {
-            return false;
-        }
-        if self.reflection_sfx_frame.get() == event.frame {
-            return false;
-        }
-        let stream_seconds = time_at_frame(event.frame) + self.lead_s;
-        if !stream_seconds.is_finite() || stream_seconds < 0.0 {
-            return false;
-        }
-        self.reflection_sfx_frame.set(event.frame);
-        let stream_frame = (stream_seconds * f64::from(self.audio.sample_rate())).round() as u64;
-        let gain = self.sfx.hit_gain * RIVAL_GAIN;
-        self.audio.schedule_sfx("rival", gain, stream_frame)
-            || self.audio.schedule_sfx("hit_just", gain, stream_frame)
-    }
-
-    fn schedule_autoplay_sfx(&self) {
-        if self.scheduled_sfx.is_empty() {
-            return;
-        }
-        let rate = self.audio.sample_rate();
-        for entry in &self.scheduled_sfx {
-            let stream_seconds = time_at_frame(entry.frame) + self.lead_s;
-            if !stream_seconds.is_finite() || stream_seconds < 0.0 {
-                continue;
-            }
-            let stream_frame = (stream_seconds * f64::from(rate)).round() as u64;
-            match &entry.action {
-                ScheduledAction::OneShot {
-                    key,
-                    fallback,
-                    layer,
-                } => {
-                    let gain = match layer {
-                        ScheduledLayer::Hit { rival } => {
-                            self.sfx.hit_gain * if *rival { RIVAL_GAIN } else { 1.0 }
-                        }
-                        ScheduledLayer::Correct => self.sfx.correct_gain,
-                    };
-                    if gain > 0.0 && !self.audio.schedule_sfx(key, gain, stream_frame) {
-                        if let Some(fallback) = fallback {
-                            self.audio.schedule_sfx(fallback, gain, stream_frame);
-                        }
-                    }
-                }
-                ScheduledAction::LoopStart { key, layer } => {
-                    let loop_id = format!("keep{}", entry.note_index);
-                    let gain = match layer {
-                        ScheduledLayer::Hit { rival } => {
-                            self.sfx.hit_gain * if *rival { RIVAL_GAIN } else { 1.0 } * 0.8
-                        }
-                        ScheduledLayer::Correct => 0.0,
-                    };
-                    if gain > 0.0 {
-                        self.audio
-                            .schedule_loop_sfx(&loop_id, key, gain, stream_frame);
-                    }
-                }
-                ScheduledAction::LoopEnd => {
-                    self.audio
-                        .release_sfx_loop_at(&format!("keep{}", entry.note_index), stream_frame);
-                }
-            }
-        }
-    }
-
     /// Feed new audio anchors, map `now_ns` (CLOCK_MONOTONIC) to chart time and step the simulation.
-    pub fn advance(&mut self, now_ns: MonotonicNs) {
+    pub fn advance(&mut self, now_ns: MonotonicNs) -> Result<(), String> {
         if self.phase != Phase::Playing {
-            return;
+            return Ok(());
         }
         if let Some(anchor) = self.audio.latest_anchor() {
             if self.rebase_clock_on_anchor {
@@ -1101,17 +637,17 @@ impl Session {
             self.clock.anchor(anchor);
         }
         let Some(t) = self.clock.chart_time(now_ns) else {
-            return;
+            return Ok(());
         };
         // A DAC correction or a live offset change can cross a logic-step
         // boundary backwards. Seeking would discard the player's input history.
         // Keep the last presented step until the adjusted clock catches up.
         if self.chart_t.is_some_and(|last| t < last) {
-            return;
+            return Ok(());
         }
         self.chart_t = Some(t);
         self.playback
-            .advance_to_with_input(t, Some(&mut self.tracker));
+            .advance_to_with_input(t, Some(&mut self.tracker))?;
         self.sound_new_judgements();
         let failed_out = self
             .playback
@@ -1142,14 +678,15 @@ impl Session {
                         Err(error) => log::warn!("cannot save Just Collection record: {error}"),
                     }
                     self.playback
-                        .set_collection_record(&saved.record, saved.enabled);
+                        .set_collection_record(&saved.record, saved.display);
                 }
             }
         }
+        Ok(())
     }
 
     pub fn scene(&self) -> Scene {
-        let mut scene = self.playback.scene_with_caption_rows(true);
+        let mut scene = self.playback.scene_with_caption_rows(CaptionRows::Merged);
         if self.phase == Phase::Ready {
             scene.ready_tick = None;
             scene.background_alpha_percent = 100;
@@ -1163,7 +700,7 @@ impl Session {
         let previous = self.render_scene.take();
         let mut scene = self
             .playback
-            .scene_with_caption_rows_reusing_spares(true, previous);
+            .scene_with_caption_rows_reusing_spares(CaptionRows::Merged, previous);
         if self.phase == Phase::Ready {
             scene.ready_tick = None;
             scene.background_alpha_percent = 100;
@@ -1204,284 +741,5 @@ impl Session {
         } else {
             (result_tick - RESULT_ENTRANCE_LEAD).clamp(0, last)
         }
-    }
-
-    /// Full-fidelity snapshot for visual debugging: the playback inputs (they fully determine
-    /// the deterministic scene), the chart time, and every visible object with its runtime
-    /// entry/target points. A host-side replay with the same inputs must reproduce the same
-    /// positions bit for bit; any mismatch means the device is not running the inputs it
-    /// reports, and any match means remaining visual differences are in the renderer alone.
-    pub fn debug_json(&self) -> String {
-        let options = self.playback.options();
-        let scene = self.playback.scene();
-        let notes: Vec<serde_json::Value> = scene
-            .notes
-            .iter()
-            .map(|n| {
-                let runtime = self.playback.runtime().notes().get(n.index as usize);
-                serde_json::json!({
-                    "index": n.index,
-                    "x": n.x,
-                    "y": n.y,
-                    "c0": n.c0,
-                    "top": n.top,
-                    "local": n.local,
-                    "kind": n.kind,
-                    "head_done": n.head_done,
-                    "waiting": n.waiting,
-                    "entry": runtime.map(|note| note.entry),
-                    "target": runtime.map(|note| note.target_point()),
-                    "final_slot": runtime.map(|note| note.final_slot),
-                    "route_side": runtime.map(|note| note.route_side),
-                })
-            })
-            .collect();
-        serde_json::json!({
-            "title": self.title,
-            "artist": self.artist,
-            "difficulty": self.difficulty,
-            "player_side": options.player_side,
-            "seed": options.seed,
-            "hi_speed": options.hi_speed,
-            "mode": options.mode.as_str(),
-            "show_opponent": options.show_opponent,
-            "gauge": options.gauge_mode.as_str(),
-            "chart_time": (self.chart_time() * 1_000_000.0).round() / 1_000_000.0,
-            "playback_frame": self.playback.frame(),
-            "surface": [self.surface.0, self.surface.1],
-            "notes": notes,
-        })
-        .to_string()
-    }
-
-    /// Snapshot for the HUD, in the JSON shape the Kotlin side parses.
-    pub fn state_json(&self) -> String {
-        self.state_json_for_hud(false, |_| false)
-    }
-
-    pub fn state_json_for_hud(
-        &self,
-        counts_in_field: bool,
-        rendered: impl Fn(Grade) -> bool,
-    ) -> String {
-        self.state_json_for_field(0, counts_in_field, (false, false), [false; 4], 0, rendered)
-    }
-
-    /// `session` is the load serial the shell reports with every snapshot.
-    pub(crate) fn state_json_for_field(
-        &self,
-        session: u64,
-        counts_in_field: bool,
-        (score_in_field, combo_in_field): (bool, bool),
-        [rank_art, record_art, title_art, rival_art]: [bool; 4],
-        entrance_frames: usize,
-        rendered: impl Fn(Grade) -> bool,
-    ) -> String {
-        let state = self.playback.game_state();
-        let counters = state.as_ref().map(|s| s.counters[0]).unwrap_or([0; 5]);
-        // One head judgement per object; KEEP counts long-note ticks, not objects.
-        let judged = counters[Grade::Just.index()]
-            + counters[Grade::Great.index()]
-            + counters[Grade::Good.index()]
-            + counters[Grade::Miss.index()];
-        // Every object the local player judges, reflected and generated ones included.
-        let local_objects = self.local_objects;
-        // A caption slot lives on the chart clock for 30 steps.
-        // The presenter draws scored captions. A session without a surface can still report their text.
-        let captions: Vec<_> = self.playback.captions(true).collect();
-        let judgements: Vec<_> = captions
-            .iter()
-            .filter_map(|caption| {
-                let note = self.playback.runtime().note(caption.note);
-                if !note.is_local() || rendered(caption.grade) {
-                    return None;
-                }
-                Some(serde_json::json!({
-                    "frame": caption.frame,
-                    "note": caption.note,
-                    "grade": caption.grade.as_str(),
-                    "x": caption.ring_x(),
-                    "y": note.target_point().1,
-                    "line_y": note.geo.judge_line(note.route_side),
-                    "aux_y": note.geo.aux_line(note.route_side),
-                }))
-            })
-            .collect();
-        // Ordinary KEEP follows contact, which can disappear and restart without a scored
-        // event. The switch's persistent caption spans its alternating press/release phases.
-        let keeps: Vec<serde_json::Value> = self
-            .playback
-            .held_longs()
-            .chain(
-                self.active_holds
-                    .keys()
-                    .map(|&i| self.playback.runtime().note(i))
-                    .filter(|note| note.is_switch_long()),
-            )
-            .filter(|note| {
-                !captions
-                    .iter()
-                    .any(|c| c.grade == Grade::Keep && c.note == note.index)
-            })
-            .map(|note| {
-                let (target_x, target_y) = note.target_point();
-                serde_json::json!({
-                    "note": note.index,
-                    "x": snap_to_judge_ring(target_x),
-                    "y": target_y,
-                    "line_y": note.geo.judge_line(note.route_side),
-                    "aux_y": note.geo.aux_line(note.route_side),
-                })
-            })
-            .collect();
-        // writes two independent result records. Dual play aggregates
-        // both chart halves into player zero and has no separate rival result.
-        let rival = self.result.zip(state.as_ref()).filter(|_| self.player_side() != 2)
-            .map(|(r, s)| serde_json::json!({
-                "score": s.score_target[1], "max_combo": s.max_combo[1],
-                "judgement_units": s.judgement_units[1], "reflec_launches": s.reflec_launches[1],
-                "reflec_limit": s.reflec_limit[1], "counters": s.counters[1],
-                "rate": r.opponent_rate.basis_points(), "rank": r.opponent_rate.rank_name(),
-                "rank_art": rival_art,
-            }));
-        // The serial is written after the literal: one more key in it overflows the
-        // recursion budget of the `json!` macro.
-        let mut state = serde_json::json!({
-            "collection": self.result.and_then(|r| r.collection),
-            "autoplay": self.playback.options().mode == Mode::Auto,
-            "phase": self.phase,
-            "playing": self.phase == Phase::Playing,
-            "ended": self.phase == Phase::Ended,
-            "t": (self.chart_time() * 1000.0).round() / 1000.0,
-            "frame": self.playback.frame(),
-            "score": state.as_ref().map_or(0, |s| s.score_target[0]),
-            "combo": state.as_ref().map(|s| s.combo[0]).unwrap_or(0),
-            "max_combo": state.as_ref().map(|s| s.max_combo[0]).unwrap_or(0),
-            "judgement_units": state.as_ref().map_or(0, |s| s.judgement_units[0]),
-            "reflec_launches": state.as_ref().map_or(0, |s| s.reflec_launches[0]),
-            "reflec_limit": state.as_ref().map_or(0, |s| s.reflec_limit[0]),
-            "gauge": state.as_ref().map(|s| s.gauge[0]).unwrap_or(0),
-            "gauge_max": GAUGE_MAX,
-            "achievement": state.as_ref().map_or(0.0, |s| s.achievement),
-            "result_rate": self.result.map(|r| r.rate.basis_points()),
-            "result_rank": self.result.map(|r| r.rate.rank_name()),
-            "result_rank_art": rank_art,
-            "result_side": self.player_side(),
-            "rival": rival,
-            "result_record_art": record_art,
-            "result_title_art": title_art,
-            "result_start_ns": self.result.map(|r| r.started_ns as u64),
-            "result_entrance_frames": entrance_frames,
-            "result_entrance_lead": RESULT_ENTRANCE_LEAD,
-            "result_entrance_skipped": self.result.is_some_and(|r| r.entrance_skipped),
-            "counts_in_field": counts_in_field,
-            "score_in_field": score_in_field,
-            "combo_in_field": combo_in_field,
-            "display_score": state.as_ref().map_or(0, |s| s.display_score[0]),
-            "normal_clear": state.as_ref().is_some_and(|s| s.normal_clear),
-            "just": counters[Grade::Just.index()],
-            "great": counters[Grade::Great.index()],
-            "good": counters[Grade::Good.index()],
-            "keep": counters[Grade::Keep.index()],
-            "miss": counters[Grade::Miss.index()],
-            // Judged heads so far; reflections the opponent sends back can push this past
-            // `total`, which counts the chart's own local objects.
-            "objects": judged,
-            "total": local_objects,
-            "judgements": judgements,
-            "keeps": keeps,
-        });
-        state["session"] = session.into();
-        state["judge_area_percent"] = self.judge_area_percent.into();
-        state.to_string()
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn chart_with(bpm: f64, note: serde_json::Value) -> rbchart::Chart {
-        let chart = serde_json::json!({
-            "header": 1179009618u32,
-            "type": 20,
-            "startbpm": bpm,
-            "length": 6000,
-            "numnotes": 1,
-            "numbpmchanges": 0,
-            "numgeneratednotes": 1,
-            "numsopoints": 0,
-            "notes": [note],
-            "bpmchanges": [],
-            "sopoints": []
-        });
-        rbchart::Chart::from_json(&chart.to_string()).unwrap()
-    }
-
-    fn note_json(istop: u8, position: i16) -> serde_json::Value {
-        serde_json::json!({
-            "starttime": 0,
-            "flytime": 2300,
-            "id": 0,
-            "source": -1,
-            "numreflectnotes": 0,
-            "reflectnotes": [],
-            "numalsoreflectednotes": 0,
-            "side": 0,
-            "istop": istop,
-            "type": 0,
-            "lolength": 0,
-            "position": position,
-            "isset": 0,
-            "magicnumber": 16,
-            "chainlastid": -1,
-            "chainnextid": -1,
-            "chainid": 0,
-            "chaindeltatime": 0
-        })
-    }
-
-    fn dual_frames(chart: rbchart::Chart, judge_area_percent: u16) -> (LocalSoundFrames, i32) {
-        let options = Options {
-            player_side: 2,
-            show_opponent: true,
-            mode: Mode::Game,
-            judge_area_percent,
-            ..Options::default()
-        };
-        let playback = Playback::new(chart, options).unwrap();
-        assert_eq!(playback.runtime().note(0).route_side, 0);
-        let arrival = playback.runtime().note(0).arrival();
-        (LocalSoundFrames::collect(&playback), arrival)
-    }
-
-    #[test]
-    fn dual_upper_half_lanes_mirror_the_bottom_touch_window() {
-        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(0, 3)), 100);
-        assert_eq!(arrival, 138);
-        assert!(frames.has_pair(arrival - 22));
-        assert!(frames.has_pair(arrival + 19));
-        assert!(!frames.has_pair(arrival - 23));
-        assert!(!frames.has_pair(arrival + 20));
-    }
-
-    #[test]
-    fn dual_upper_half_top_objects_use_the_half_height_window() {
-        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(1, 0)), 100);
-        assert_eq!(arrival, 138);
-        assert!(frames.has_pair(arrival - 23));
-        assert!(frames.has_pair(arrival + 23));
-        assert!(!frames.has_pair(arrival - 24));
-        assert!(!frames.has_pair(arrival + 24));
-    }
-
-    #[test]
-    fn top_guard_window_scales_with_the_judge_area() {
-        let (frames, arrival) = dual_frames(chart_with(120.0, note_json(1, 0)), 150);
-        assert_eq!(arrival, 138);
-        assert!(frames.has_pair(arrival - 32));
-        assert!(frames.has_pair(arrival + 32));
-        assert!(!frames.has_pair(arrival - 33));
-        assert!(!frames.has_pair(arrival + 33));
     }
 }

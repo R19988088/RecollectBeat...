@@ -42,7 +42,7 @@ fn b70(t190: i32) -> i32 {
 /// Slots 25/26/27 are the top object lanes. The disassembly of this function contains 128/72/640,
 /// but the measured positions of 56 top objects of a real song are 128/640/384 for slots
 /// 25/26/27 (ledger ), so the measured table is used.
-pub fn xslot(slot: i32, side: usize, t190: i32) -> i32 {
+pub fn xslot(slot: i32, side: usize, t190: i32) -> Option<i32> {
     let x = match slot {
         s if s < 9 => BORDER_INSET,
         s if (0x10..0x19).contains(&s) => SCREEN_W - BORDER_INSET,
@@ -56,10 +56,10 @@ pub fn xslot(slot: i32, side: usize, t190: i32) -> i32 {
         0x19 => 128,
         0x1a => 640,
         0x1b => 384,
-        _ => panic!("slot {slot} has no pixel position"),
+        _ => return None,
     };
     let x = if side == 1 { SCREEN_W - x } else { x };
-    x.clamp(0, SCREEN_W)
+    Some(x.clamp(0, SCREEN_W))
 }
 
 /// Vertical coefficients of the interpolated slots 0..=8 / 16..=24.
@@ -74,8 +74,12 @@ pub const HI_SPEED_MAX_LEVEL: i32 = 20;
 const TENTH: f64 = 0.1_f32 as f64;
 
 /// ``: pixel x -> bottom lane slot 9..=15. `mirror` is true for side 1.
-pub fn lane_slot_from_x(x: i32, mirror: bool) -> i32 {
-    let x = if mirror { SCREEN_W - x } else { x };
+pub fn lane_slot_from_x(x: i32, half: crate::ScreenHalf) -> i32 {
+    let x = if half == crate::ScreenHalf::Lower {
+        SCREEN_W - x
+    } else {
+        x
+    };
     for k in 0..7 {
         if (x as f64) < (k as f64 + 1.5) * 96.0 {
             return 9 + k;
@@ -117,29 +121,26 @@ pub struct Geo {
 
 impl Geo {
     /// Geometry for a displayed HI-SPEED factor in `1.0..=3.0`. The factor is snapped to the
-    /// arcade's 0.1 grid; panics outside the range, like the slot tables panic on unknown slots.
-    pub fn new(speed: f32) -> Geo {
-        assert!(
-            speed.is_finite() && (1.0..=3.0).contains(&speed),
-            "hi-speed {speed} is not in 1.0..=3.0"
-        );
-        let level = ((f64::from(speed) - 1.0) * 10.0).round();
-        assert!(
-            (level - (f64::from(speed) - 1.0) * 10.0).abs() < 1e-4,
-            "hi-speed {speed} is not on the arcade 0.1 grid"
-        );
-        Geo {
-            level: level as i32,
+    /// arcade's 0.1 grid; values outside the range or grid return an error.
+    pub fn new(speed: f32) -> Result<Geo, String> {
+        if !speed.is_finite() || !(1.0..=3.0).contains(&speed) {
+            return Err(format!("hi-speed {speed} is not in 1.0..=3.0"));
         }
+        let level = ((f64::from(speed) - 1.0) * 10.0).round();
+        if (level - (f64::from(speed) - 1.0) * 10.0).abs() >= 1e-4 {
+            return Err(format!("hi-speed {speed} is not on the arcade 0.1 grid"));
+        }
+        Ok(Geo {
+            level: level as i32,
+        })
     }
 
     /// Geometry from the original raw option value `s` in `0..=20`.
-    pub fn from_level(level: i32) -> Geo {
-        assert!(
-            (HI_SPEED_MIN_LEVEL..=HI_SPEED_MAX_LEVEL).contains(&level),
-            "hi-speed level {level} is not in 0..=20"
-        );
-        Geo { level }
+    pub fn from_level(level: i32) -> Result<Geo, String> {
+        if !(HI_SPEED_MIN_LEVEL..=HI_SPEED_MAX_LEVEL).contains(&level) {
+            return Err(format!("hi-speed level {level} is not in 0..=20"));
+        }
+        Ok(Geo { level })
     }
 
     /// The arcade geometry (`s = 0`, displayed as x1.0).
@@ -234,18 +235,16 @@ impl Geo {
     }
 
     /// Vertical pixel of a slot (after the side flip).
-    pub fn yslot(&self, slot: i32, side: usize) -> i32 {
+    pub fn yslot(&self, slot: i32, side: usize) -> Option<i32> {
         if (9..=15).contains(&slot) {
-            self.judge_line(side)
+            Some(self.judge_line(side))
         } else if (0x19..=0x1b).contains(&slot) {
-            self.aux_line(side)
+            Some(self.aux_line(side))
         } else if (0x1c..=0x22).contains(&slot) {
-            self.border_line(side)
+            Some(self.border_line(side))
         } else {
             let idx = if slot < 9 { slot } else { slot - 0x10 };
-            let coeff = Y_COEF
-                .get(idx as usize)
-                .unwrap_or_else(|| panic!("slot {slot} has no vertical position"));
+            let coeff = *Y_COEF.get(usize::try_from(idx).ok()?)?;
             // : d is converted to f32, multiplied by a double coefficient, stored
             // back as f32, then truncated; the midpoint is an integer average of the two
             // judgement lines.
@@ -254,17 +253,13 @@ impl Geo {
             let d = (low - high) as f32;
             let off = (coeff * f64::from(d)) as f32 as i32;
             let base = (low + high) / 2;
-            if side == 0 {
-                base + off
-            } else {
-                base - off
-            }
+            Some(if side == 0 { base + off } else { base - off })
         }
     }
 
     /// Pixel point of a slot.
-    pub fn slot_point(&self, slot: i32, side: usize, t190: i32) -> (i32, i32) {
-        (xslot(slot, side, t190), self.yslot(slot, side))
+    pub fn slot_point(&self, slot: i32, side: usize, t190: i32) -> Option<(i32, i32)> {
+        Some((xslot(slot, side, t190)?, self.yslot(slot, side)?))
     }
 
     /// Where a source object enters the field: the pixel of its entry lane on the opposing
@@ -277,8 +272,8 @@ impl Geo {
     /// half 0), including the slide remap correction: an entry lane 1 with a slide marker of 1
     /// gives x = 128 instead of 192. Verified against every source object of the two captures:
     /// 226/226 in the 60 Hz run and 476/476 in the uncapped run.
-    pub fn entry_point(&self, lane: i32, route_side: usize, t190: i32) -> (i32, i32) {
-        (xslot(9 + lane, 0, t190), self.entry_line(route_side))
+    pub fn entry_point(&self, lane: i32, route_side: usize, t190: i32) -> Option<(i32, i32)> {
+        Some((xslot(9 + lane, 0, t190)?, self.entry_line(route_side)))
     }
 }
 
@@ -295,39 +290,39 @@ mod tests {
     #[test]
     fn entry_lanes_use_the_slide_correction_unmirrored() {
         let geo = Geo::arcade();
-        assert_eq!(geo.entry_point(1, 1, -1), (192, ENTRY_FROM_TOP));
-        assert_eq!(geo.entry_point(5, 0, -1), (576, ENTRY_FROM_BOTTOM));
-        assert_eq!(geo.entry_point(1, 1, 1), (128, ENTRY_FROM_TOP));
-        assert_eq!(geo.entry_point(5, 1, 1), (640, ENTRY_FROM_TOP));
-        assert_eq!(geo.entry_point(3, 0, 1), (384, ENTRY_FROM_BOTTOM));
+        assert_eq!(geo.entry_point(1, 1, -1), Some((192, ENTRY_FROM_TOP)));
+        assert_eq!(geo.entry_point(5, 0, -1), Some((576, ENTRY_FROM_BOTTOM)));
+        assert_eq!(geo.entry_point(1, 1, 1), Some((128, ENTRY_FROM_TOP)));
+        assert_eq!(geo.entry_point(5, 1, 1), Some((640, ENTRY_FROM_TOP)));
+        assert_eq!(geo.entry_point(3, 0, 1), Some((384, ENTRY_FROM_BOTTOM)));
     }
 
     #[test]
     fn bottom_lanes_are_96_apart_and_mirrored() {
         let geo = Geo::arcade();
-        assert_eq!(xslot(9, 0, -1), 96);
-        assert_eq!(xslot(15, 0, -1), 672);
-        assert_eq!(xslot(9, 1, -1), 672);
-        assert_eq!(xslot(15, 1, -1), 96);
-        assert_eq!(geo.yslot(9, 0), LINE_2P);
-        assert_eq!(geo.yslot(9, 1), LINE_1P);
+        assert_eq!(xslot(9, 0, -1), Some(96));
+        assert_eq!(xslot(15, 0, -1), Some(672));
+        assert_eq!(xslot(9, 1, -1), Some(672));
+        assert_eq!(xslot(15, 1, -1), Some(96));
+        assert_eq!(geo.yslot(9, 0), Some(LINE_2P));
+        assert_eq!(geo.yslot(9, 1), Some(LINE_1P));
     }
 
     #[test]
     fn top_slots_use_the_measured_x() {
         let geo = Geo::arcade();
-        assert_eq!(xslot(25, 0, -1), 128);
-        assert_eq!(xslot(26, 0, -1), 640);
-        assert_eq!(xslot(27, 0, -1), 384);
-        assert_eq!(xslot(27, 1, -1), 384);
-        assert_eq!(geo.yslot(25, 1), AUX_1P);
+        assert_eq!(xslot(25, 0, -1), Some(128));
+        assert_eq!(xslot(26, 0, -1), Some(640));
+        assert_eq!(xslot(27, 0, -1), Some(384));
+        assert_eq!(xslot(27, 1, -1), Some(384));
+        assert_eq!(geo.yslot(25, 1), Some(AUX_1P));
     }
 
     #[test]
     fn slide_remap_shifts_outer_lanes() {
-        assert_eq!(xslot(9, 0, 1), 96 - 64);
-        assert_eq!(xslot(13, 0, 1), 480 + 64);
-        assert_eq!(xslot(11, 0, 0), 288);
+        assert_eq!(xslot(9, 0, 1), Some(96 - 64));
+        assert_eq!(xslot(13, 0, 1), Some(480 + 64));
+        assert_eq!(xslot(11, 0, 0), Some(288));
     }
 
     #[test]
@@ -340,17 +335,17 @@ mod tests {
         assert_eq!(geo.runway_length(), f64::from(RUNWAY_LENGTH));
         assert_eq!(geo.judge_line(0), LINE_2P);
         assert_eq!(geo.judge_line(1), LINE_1P);
-        assert_eq!(geo.yslot(9, 0), LINE_2P);
-        assert_eq!(geo.yslot(9, 1), LINE_1P);
-        assert_eq!(geo.yslot(25, 1), AUX_1P);
-        assert_eq!(geo.yslot(25, 0), AUX_2P);
-        assert_eq!(geo.entry_point(1, 1, -1), (192, ENTRY_FROM_TOP));
-        assert_eq!(geo.entry_point(5, 0, -1), (576, ENTRY_FROM_BOTTOM));
+        assert_eq!(geo.yslot(9, 0), Some(LINE_2P));
+        assert_eq!(geo.yslot(9, 1), Some(LINE_1P));
+        assert_eq!(geo.yslot(25, 1), Some(AUX_1P));
+        assert_eq!(geo.yslot(25, 0), Some(AUX_2P));
+        assert_eq!(geo.entry_point(1, 1, -1), Some((192, ENTRY_FROM_TOP)));
+        assert_eq!(geo.entry_point(5, 0, -1), Some((576, ENTRY_FROM_BOTTOM)));
         // Interpolated sway slots keep the original truncated offsets at speed 1.
-        assert_eq!(geo.yslot(3, 0), 651 + (0.1 * 894.0) as i32);
-        assert_eq!(geo.yslot(3, 1), 651 - (0.1 * 894.0) as i32);
-        assert_eq!(geo.yslot(0x1c, 0), BORDER_BOTTOM);
-        assert_eq!(geo.yslot(0x1c, 1), BORDER_TOP);
+        assert_eq!(geo.yslot(3, 0), Some(651 + (0.1 * 894.0) as i32));
+        assert_eq!(geo.yslot(3, 1), Some(651 - (0.1 * 894.0) as i32));
+        assert_eq!(geo.yslot(0x1c, 0), Some(BORDER_BOTTOM));
+        assert_eq!(geo.yslot(0x1c, 1), Some(BORDER_TOP));
         assert_eq!(geo.border_line(0), BORDER_BOTTOM);
         assert_eq!(geo.border_line(1), BORDER_TOP);
     }
@@ -359,35 +354,35 @@ mod tests {
     fn hi_speed_level_two_matches_the_original_offsets() {
         // The UI value is x1.2; the raw option level is 2. These offsets come from
         // with the f32 0.1 constant promoted to double.
-        let geo = Geo::from_level(2);
+        let geo = Geo::from_level(2).unwrap();
         assert_eq!(geo.speed(), 1.2);
         assert_eq!((geo.e48(), geo.e4c(), geo.e50()), (24, 178, 28));
         assert_eq!(geo.runway_length(), f64::from(822 + 178));
         assert_eq!(geo.judge_line(1), LINE_1P);
         assert_eq!(geo.judge_line(0), LINE_2P - 178);
-        assert_eq!(geo.yslot(9, 1), LINE_1P);
-        assert_eq!(geo.yslot(25, 1), AUX_1P);
+        assert_eq!(geo.yslot(9, 1), Some(LINE_1P));
+        assert_eq!(geo.yslot(25, 1), Some(AUX_1P));
         assert_eq!(geo.aux_line(0), AUX_2P - 178);
-        assert_eq!(geo.yslot(9, 0), LINE_2P - 178);
-        assert_eq!(geo.yslot(25, 0), AUX_2P - 178);
+        assert_eq!(geo.yslot(9, 0), Some(LINE_2P - 178));
+        assert_eq!(geo.yslot(25, 0), Some(AUX_2P - 178));
         assert_eq!(geo.judge_line(0) - geo.aux_line(0), -(AUX_2P - LINE_2P));
         // Entry slots 2/3: the lower entry stays at 1026, the upper entry recedes with e4c.
-        assert_eq!(geo.entry_point(1, 1, -1), (192, 276 - 178));
-        assert_eq!(geo.entry_point(5, 0, -1), (576, 1026));
+        assert_eq!(geo.entry_point(1, 1, -1), Some((192, 276 - 178)));
+        assert_eq!(geo.entry_point(5, 0, -1), Some((576, 1026)));
         assert_eq!(geo.entry_line(1), 276 - 178);
         assert_eq!(geo.entry_line(0), 1026);
         assert_eq!(LINE_1P - geo.entry_line(1), 822 + 178);
         assert_eq!(geo.entry_line(0) - geo.judge_line(0), 822 + 178);
         // Interpolated slots: d = 1098 - (204 - 178) = 1072, midpoint = 562.
         // slot 3 uses 0.1: trunc(0.1 * 1072) = 107.
-        assert_eq!(geo.yslot(3, 0), 562 + 107);
-        assert_eq!(geo.yslot(3, 1), 562 - 107);
+        assert_eq!(geo.yslot(3, 0), Some(562 + 107));
+        assert_eq!(geo.yslot(3, 1), Some(562 - 107));
         // slot 0 uses 0.38: trunc(0.38 * 1072) = 407.
-        assert_eq!(geo.yslot(0, 0), 562 + 407);
-        assert_eq!(geo.yslot(0, 1), 562 - 407);
+        assert_eq!(geo.yslot(0, 0), Some(562 + 407));
+        assert_eq!(geo.yslot(0, 1), Some(562 - 407));
         // The borders move with e48/e4c, and the pass line follows the border.
-        assert_eq!(geo.yslot(0x1c, 0), BORDER_BOTTOM + 24);
-        assert_eq!(geo.yslot(0x1c, 1), BORDER_TOP - 178);
+        assert_eq!(geo.yslot(0x1c, 0), Some(BORDER_BOTTOM + 24));
+        assert_eq!(geo.yslot(0x1c, 1), Some(BORDER_TOP - 178));
         assert_eq!(geo.border_line(0), BORDER_BOTTOM + 24);
         assert_eq!(geo.border_line(1), BORDER_TOP - 178);
         assert_eq!(geo.pass_line(1), BORDER_BOTTOM + 24 - 18);
@@ -396,25 +391,25 @@ mod tests {
         assert!(!geo.passed(1, BORDER_BOTTOM + 24 - 18));
         assert!(geo.passed(0, BORDER_TOP - 178 + 17));
         // The x geometry never moves.
-        assert_eq!(geo.slot_point(9, 0, -1).0, xslot(9, 0, -1));
+        assert_eq!(geo.slot_point(9, 0, -1), Some((96, LINE_2P - 178)));
     }
 
     #[test]
     fn hi_speed_display_values_snap_to_the_arcade_grid() {
-        assert_eq!(Geo::new(1.0).level(), 0);
-        assert_eq!(Geo::new(1.2).level(), 2);
-        assert_eq!(Geo::new(3.0).level(), 20);
-        assert_eq!(Geo::new(2.0).e4c(), 894);
-        assert_eq!(Geo::from_level(20).e48(), 248);
-        assert_eq!(Geo::from_level(20).e4c(), 1788);
-        assert_eq!(Geo::from_level(20).e50(), 140);
+        assert_eq!(Geo::new(1.0).unwrap().level(), 0);
+        assert_eq!(Geo::new(1.2).unwrap().level(), 2);
+        assert_eq!(Geo::new(3.0).unwrap().level(), 20);
+        assert_eq!(Geo::new(2.0).unwrap().e4c(), 894);
+        assert_eq!(Geo::from_level(20).unwrap().e48(), 248);
+        assert_eq!(Geo::from_level(20).unwrap().e4c(), 1788);
+        assert_eq!(Geo::from_level(20).unwrap().e50(), 140);
     }
 
     #[test]
     fn hi_speed_is_bit_identical_at_level_zero() {
         let geo = Geo::arcade();
-        assert_eq!(geo.entry_point(1, 1, -1), (192, ENTRY_FROM_TOP));
-        assert_eq!(geo.entry_point(5, 0, -1), (576, ENTRY_FROM_BOTTOM));
+        assert_eq!(geo.entry_point(1, 1, -1), Some((192, ENTRY_FROM_TOP)));
+        assert_eq!(geo.entry_point(5, 0, -1), Some((576, ENTRY_FROM_BOTTOM)));
         assert_eq!(geo.pass_line(1), 1204);
         assert_eq!(geo.pass_line(0), 98);
         assert_eq!(geo.judge_line(0), LINE_2P);
@@ -422,14 +417,12 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "hi-speed")]
     fn hi_speed_rejects_values_outside_the_range() {
-        let _ = Geo::new(0.5);
+        assert!(Geo::new(0.5).is_err());
     }
 
     #[test]
-    #[should_panic(expected = "hi-speed")]
     fn hi_speed_rejects_above_the_arcade_maximum() {
-        let _ = Geo::new(3.1);
+        assert!(Geo::new(3.1).is_err());
     }
 }

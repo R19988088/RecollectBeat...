@@ -21,13 +21,22 @@ export const EVENT_KIND = Object.freeze({
   autoMiss: 8,
 });
 
+const DEFAULT_ENUMS = Object.freeze({
+  CollectionVisibility: Object.freeze({ Hidden: 0, Shown: 1 }),
+  FeatureToggle: Object.freeze({ Disabled: 0, Enabled: 1 }),
+  HitStyleChoice: Object.freeze({ Standard: 0, Alternate: 1 }),
+  MultiFxChoice: Object.freeze({ Standard: 0, Classic: 1 }),
+  OpponentVisibilityChoice: Object.freeze({ Hidden: 0, Shown: 1 }),
+});
+
 function parseJson(value) {
   return typeof value === 'string' ? JSON.parse(value) : value;
 }
 
 export class ViewerBridge {
-  constructor(raw) {
+  constructor(raw, enums = DEFAULT_ENUMS) {
     this.raw = raw;
+    this.enums = enums;
   }
 
   backend() {
@@ -67,7 +76,13 @@ export class ViewerBridge {
   }
 
   setOptions(seed, side, opponent, mode, hiSpeed) {
-    const loaded = parseJson(this.raw.set_options(seed, side, opponent, mode, hiSpeed));
+    const loaded = parseJson(this.raw.set_options(
+      seed,
+      side,
+      opponent ? this.enums.OpponentVisibilityChoice.Shown : this.enums.OpponentVisibilityChoice.Hidden,
+      mode,
+      hiSpeed,
+    ));
     this.playerSide = side;
     this.loadCollection(this.collectionEnabled);
     return loaded;
@@ -83,11 +98,13 @@ export class ViewerBridge {
     this.collectionEnabled = enabled;
     const generation = this.collectionGeneration = (this.collectionGeneration ?? 0) + 1;
     if (!this.chartKey) return;
-    this.raw.apply_collection('{}', false);
+    this.raw.apply_collection('{}', this.enums.CollectionVisibility.Hidden);
     if (!enabled) return;
     try {
       const row = await collectionRecord(this.recordKey);
-      if (generation === this.collectionGeneration) this.raw.apply_collection(row, true);
+      if (generation === this.collectionGeneration) {
+        this.raw.apply_collection(row, this.enums.CollectionVisibility.Shown);
+      }
     } catch (error) {
       console.warn('Just Collection record unavailable', error);
     }
@@ -135,7 +152,9 @@ export class ViewerBridge {
     }
   }
 
-  enableAnimations(enabled) { this.raw.enable_animations(enabled); }
+  enableAnimations(enabled) {
+    this.raw.enable_animations(enabled ? this.enums.FeatureToggle.Enabled : this.enums.FeatureToggle.Disabled);
+  }
 
   timeline(bins) {
     if (typeof this.raw.timeline_json !== 'function') return null;
@@ -241,7 +260,7 @@ export class ViewerBridge {
   }
 
   setSkinEnabled(enabled) {
-    this.raw.set_skin_enabled(enabled);
+    this.raw.set_skin_enabled(enabled ? this.enums.FeatureToggle.Enabled : this.enums.FeatureToggle.Disabled);
   }
 
   setObjectScale(scale) {
@@ -249,11 +268,16 @@ export class ViewerBridge {
   }
 
   setMultiFxClassic(classic) {
-    this.raw.set_multi_fx_classic(classic);
+    this.raw.set_multi_fx_classic(
+      classic ? this.enums.MultiFxChoice.Classic : this.enums.MultiFxChoice.Standard,
+    );
   }
 
   setHitStyles(alternateLower, alternateUpper) {
-    this.raw.set_hit_styles(alternateLower, alternateUpper);
+    this.raw.set_hit_styles(
+      alternateLower ? this.enums.HitStyleChoice.Alternate : this.enums.HitStyleChoice.Standard,
+      alternateUpper ? this.enums.HitStyleChoice.Alternate : this.enums.HitStyleChoice.Standard,
+    );
   }
 
   // Style -1 is the plain default; `>>> 0` maps it to the renderer's u32::MAX sentinel.
@@ -266,7 +290,9 @@ export class ViewerBridge {
   }
 
   setJudgeAreaOverlay(enabled) {
-    this.raw.set_judge_area_overlay(enabled);
+    this.raw.set_judge_area_overlay(
+      enabled ? this.enums.FeatureToggle.Enabled : this.enums.FeatureToggle.Disabled,
+    );
   }
 
   setRingXs(xs) {

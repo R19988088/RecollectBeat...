@@ -1,8 +1,8 @@
 //! Scene extraction from the playback engine.
 
 use crate::scene::{
-    is_red_chart_side, ImpactKind, Scene, SceneCaption, SceneImpact, StageDamage, TopAssist,
-    WallReflection,
+    is_red_chart_side, CaptionRows, ImpactKind, PlayfieldHalf, Scene, SceneCaption, SceneImpact,
+    StageDamage, TopAssist, WallReflection,
 };
 use rbsim::{Grade, JudgementEvent, Life};
 
@@ -59,7 +59,9 @@ use super::Playback;
 /// visits file records backwards, keeping the first five slots
 /// within one step of the greatest end found so far. supplies
 /// the same offscreen position for every unfilled slot and disables slide offsets.
-pub(super) fn finish_beam_positions(runtime: &rbsim::Runtime) -> [[(i32, i32); 5]; 2] {
+pub(super) fn finish_beam_positions(
+    runtime: &rbsim::Runtime,
+) -> Result<[[(i32, i32); 5]; 2], String> {
     let mut positions = [[(-100, 0); 5]; 2];
     let mut count = [0; 2];
     let mut latest = [-1; 2];
@@ -68,16 +70,18 @@ pub(super) fn finish_beam_positions(runtime: &rbsim::Runtime) -> [[(i32, i32); 5
         let end = note.finish_slot_frame();
         latest[player] = latest[player].max(end);
         if count[player] < 5 && latest[player] - end <= 1 {
-            positions[player][count[player]] =
-                note.geo.slot_point(note.final_slot, note.route_side, -1);
+            positions[player][count[player]] = note
+                .geo
+                .slot_point(note.final_slot, note.route_side, -1)
+                .ok_or_else(|| format!("note {} finish slot has no pixel position", note.index))?;
             count[player] += 1;
         }
     }
-    positions
+    Ok(positions)
 }
 
 impl Playback {
-    pub fn captions(&self, merge_rows: bool) -> impl Iterator<Item = SceneCaption> + '_ {
+    pub fn captions(&self, rows: CaptionRows) -> impl Iterator<Item = SceneCaption> + '_ {
         let frame = self.frame();
         self.impact_pool
             .captions
@@ -87,7 +91,7 @@ impl Playback {
                 slots.iter().enumerate().filter_map(move |(slot, &index)| {
                     // The phone's configurable caption zone puts TOP and ordinary
                     // text on one row. The most recent event owns the shared slot.
-                    if merge_rows && slots[(slot + 3) % 6] > index {
+                    if rows == CaptionRows::Merged && slots[(slot + 3) % 6] > index {
                         return None;
                     }
                     let event = &self.engine.judgement_events()[index?];
@@ -132,39 +136,39 @@ impl Playback {
     /// Current visible scene. In game mode this is the real object list; in preview mode it is the
     /// chart-reader list.
     pub fn scene(&self) -> Scene {
-        self.scene_with_caption_rows(false)
+        self.scene_with_caption_rows(CaptionRows::Separate)
     }
 
     /// The phone maps TOP and ordinary captions to the same three user-positioned slots.
-    pub fn scene_with_caption_rows(&self, merge_rows: bool) -> Scene {
-        self.scene_with_caption_rows_reusing(merge_rows, None)
+    pub fn scene_with_caption_rows(&self, rows: CaptionRows) -> Scene {
+        self.scene_with_caption_rows_reusing(rows, None)
     }
 
     /// Build the next snapshot using the preceding snapshot's vector capacities where possible.
     pub fn scene_with_caption_rows_reusing(
         &self,
-        merge_rows: bool,
+        rows: CaptionRows,
         previous: Option<Scene>,
     ) -> Scene {
         let mut spares = Vec::new();
-        self.scene_with_caption_rows_spares(merge_rows, previous, &mut spares)
+        self.scene_with_caption_rows_spares(rows, previous, &mut spares)
     }
 
     /// Build the next snapshot while retaining truncated note objects for later growth.
     pub fn scene_with_caption_rows_reusing_spares(
         &mut self,
-        merge_rows: bool,
+        rows: CaptionRows,
         previous: Option<Scene>,
     ) -> Scene {
         let mut spares = std::mem::take(&mut self.scene_spares);
-        let scene = self.scene_with_caption_rows_spares(merge_rows, previous, &mut spares);
+        let scene = self.scene_with_caption_rows_spares(rows, previous, &mut spares);
         self.scene_spares = spares;
         scene
     }
 
     fn scene_with_caption_rows_spares(
         &self,
-        merge_rows: bool,
+        rows: CaptionRows,
         previous: Option<Scene>,
         spares: &mut Vec<crate::scene::SceneNote>,
     ) -> Scene {
@@ -360,7 +364,15 @@ impl Playback {
                         due.iter()
                             .enumerate()
                             .filter_map(move |(column, &arrival)| {
-                                TopAssist::from_countdown(arrival? - frame, column, half == 0)
+                                TopAssist::from_countdown(
+                                    arrival? - frame,
+                                    column,
+                                    if half == 0 {
+                                        PlayfieldHalf::Upper
+                                    } else {
+                                        PlayfieldHalf::Lower
+                                    },
+                                )
                             })
                     },
                 ));
@@ -373,7 +385,7 @@ impl Playback {
                         if !note.is_local() && !show_opponent {
                             return None;
                         }
-                        let (x, y) = note.geo.slot_point(slot, side, -1);
+                        let (x, y) = note.geo.slot_point(slot, side, -1)?;
                         let x = match slot {
                             0..=8 | 16..=24 if x < rbsim::SCREEN_W / 2 => 0,
                             0..=8 | 16..=24 => rbsim::SCREEN_W,
@@ -390,7 +402,7 @@ impl Playback {
                 wall_reflections
             },
             captions: {
-                captions.extend(self.captions(merge_rows));
+                captions.extend(self.captions(rows));
                 captions
             },
             stage_damage: self.impact_pool.field_miss.map(|index| {

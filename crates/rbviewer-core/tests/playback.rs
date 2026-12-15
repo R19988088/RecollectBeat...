@@ -5,7 +5,8 @@ use std::path::PathBuf;
 
 use rbchart::Chart;
 use rbviewer_core::{
-    frame_at_time, time_at_frame, Mode, Options, Playback, SceneJudgeZone, LOGIC_HZ,
+    frame_at_time, time_at_frame, CollectionDisplay, Mode, Options, Playback, SceneJudgeZone,
+    LOGIC_HZ,
 };
 
 const FIXTURE: &str = include_str!("../../../viewer/tests/fixtures/synthetic.json");
@@ -17,7 +18,7 @@ const PINNED_HISPEED2: &str =
 fn fixture_hash_matches_the_pinned_native_value() {
     let pinned: serde_json::Value = serde_json::from_str(PINNED).unwrap();
     let mut playback = Playback::new(chart(), Options::default()).unwrap();
-    let hash = playback.run_to_end().expect("game mode hash");
+    let hash = playback.run_to_end().unwrap().expect("game mode hash");
     assert_eq!(
         format!("0x{hash:016x}"),
         pinned["hash"].as_str().unwrap(),
@@ -42,7 +43,7 @@ fn hi_speed2_hash_matches_the_pinned_native_value() {
         },
     )
     .unwrap();
-    let hash = playback.run_to_end().expect("game mode hash");
+    let hash = playback.run_to_end().unwrap().expect("game mode hash");
     assert_eq!(
         format!("0x{hash:016x}"),
         pinned["hash"].as_str().unwrap(),
@@ -166,7 +167,7 @@ fn fixture_is_valid_and_complete() {
     assert_eq!(chart.notes.len(), 20);
     assert_eq!(chart.sopoints.len(), 4);
     assert_eq!(chart.numgeneratednotes, 19);
-    let info = rbviewer_core::ChartInfo::from_chart(&chart);
+    let info = rbviewer_core::ChartInfo::from_chart(&chart).unwrap();
     assert_eq!(info.kinds.tap, 11);
     assert_eq!(info.kinds.long, 4);
     assert_eq!(info.kinds.slide, 3);
@@ -183,7 +184,9 @@ fn scene_preserves_wide_note_width_flags() {
     chart.notes[2].isset = 1;
     chart.notes[4].isset = 2;
     let mut playback = Playback::new(chart, options(Mode::Preview, true)).unwrap();
-    playback.advance_to(time_at_frame(playback.runtime().note(4).start_frames));
+    playback
+        .advance_to(time_at_frame(playback.runtime().note(4).start_frames))
+        .unwrap();
     let notes = playback.scene().notes;
     assert_eq!(notes.iter().find(|note| note.index == 2).unwrap().isset, 1);
     assert_eq!(notes.iter().find(|note| note.index == 4).unwrap().isset, 2);
@@ -212,7 +215,7 @@ fn judge_line_fades_before_ready_then_displays_the_completed_clock_step() {
     }];
     chart.numbpmchanges = 1;
     let mut p = Playback::new(chart, options(Mode::Game, false)).unwrap();
-    p.set_ready_frames(2);
+    p.set_ready_frames(2).unwrap();
     for (time, frame, ready, center, band) in [
         (-226, -150, None, 2, 2),
         (-202, -150, None, 50, 50),
@@ -225,7 +228,7 @@ fn judge_line_fades_before_ready_then_displays_the_completed_clock_step() {
         (66, 66, None, 100, 93),
         (-202, -150, None, 50, 50),
     ] {
-        p.advance_to(time_at_frame(time));
+        p.advance_to(time_at_frame(time)).unwrap();
         let s = p.scene();
         assert_eq!(s.stage_tick, time + 226);
         assert_eq!(s.background_alpha_percent, (time + 227).min(100) as u8);
@@ -248,7 +251,8 @@ fn stage_clock_reaches_205_updates_when_the_chart_starts_at_minus_150() {
     // movie before the song clock leaves -150. The TOP-ring movie advances on
     // this same stage clock, so its phase at chart frame -150 is 205 mod 60.
     let mut p = Playback::new(chart(), options(Mode::Game, false)).unwrap();
-    p.set_ready_frames(rbviewer_core::playback::BUILTIN_READY_FRAMES);
+    p.set_ready_frames(rbviewer_core::playback::BUILTIN_READY_FRAMES)
+        .unwrap();
     // The song clock is parked at -150 through entry and READY; only the stage
     // clock advances. The reported scene frame therefore stays -150 until the
     // movie finishes.
@@ -257,7 +261,7 @@ fn stage_clock_reaches_205_updates_when_the_chart_starts_at_minus_150() {
         (time_at_frame(-150), -150, 205),
         (time_at_frame(-149), -149, 206),
     ] {
-        p.advance_to(time);
+        p.advance_to(time).unwrap();
         let scene = p.scene();
         assert_eq!(scene.frame, frame);
         assert_eq!(scene.stage_tick, tick, "transport time {time}");
@@ -276,10 +280,10 @@ fn judge_line_preserves_the_layer_percent_after_a_pre_roll_slowdown() {
     }];
     chart.numbpmchanges = 1;
     let mut p = Playback::new(chart, options(Mode::Game, false)).unwrap();
-    p.set_ready_frames(2);
+    p.set_ready_frames(2).unwrap();
     // The line updates before the clock, so clock step 1 is displayed at 2.
     for (frame, expected) in [(1, 100), (2, 135), (17, 108), (64, 96), (2, 135)] {
-        p.advance_to(time_at_frame(frame));
+        p.advance_to(time_at_frame(frame)).unwrap();
         let scene = p.scene();
         assert_eq!(scene.judge_line_center_percent, 100);
         assert_eq!(scene.judge_line_glow_percent, expected, "frame {frame}");
@@ -307,15 +311,15 @@ fn source_hold_starts_moving_after_the_rounded_entry_beat() {
     chart.numbpmchanges = 0;
     for mode in [Mode::Game, Mode::Preview] {
         let mut play = Playback::new(chart.clone(), options(mode, true)).unwrap();
-        play.advance_to(time_at_frame(6019));
+        play.advance_to(time_at_frame(6019)).unwrap();
         let waiting = play.scene().notes.remove(0);
         assert!(waiting.waiting);
         assert_eq!(waiting.entry_alpha(), 0.95);
-        play.advance_to(time_at_frame(6020));
+        play.advance_to(time_at_frame(6020)).unwrap();
         let ready = play.scene().notes.remove(0);
         assert!(!ready.waiting);
         assert_eq!((ready.x, ready.y), (waiting.x, waiting.y));
-        play.advance_to(time_at_frame(6021));
+        play.advance_to(time_at_frame(6021)).unwrap();
         let moving = play.scene().notes.remove(0);
         assert_ne!((moving.x, moving.y), (waiting.x, waiting.y));
     }
@@ -324,7 +328,7 @@ fn source_hold_starts_moving_after_the_rounded_entry_beat() {
 #[test]
 fn judgement_events_are_exposed_for_sound() {
     let mut playback = Playback::new(chart(), options(Mode::Auto, true)).unwrap();
-    playback.run_to_end();
+    playback.run_to_end().unwrap();
     let events = playback.judgement_events();
     assert!(!events.is_empty());
     assert!(events.iter().any(|event| event.kind.as_str() == "hit"));
@@ -354,7 +358,7 @@ fn bigbang_hit_age_counts_from_the_latest_local_slide_hit() {
     // counter, and each restarts it.
     let mut playback = Playback::new(chart(), options(Mode::Auto, true)).unwrap();
     assert_eq!(playback.scene().bigbang_hit_age, None);
-    playback.run_to_end();
+    playback.run_to_end().unwrap();
     let hits = slide_hits(&playback, 0);
     assert_eq!(hits.len(), 2);
     let rival_hits = slide_hits(&playback, 1);
@@ -363,7 +367,9 @@ fn bigbang_hit_age_counts_from_the_latest_local_slide_hit() {
     assert!(hits[0] < rival_hits[0] && rival_hits[0] < hits[1]);
     let mut playback = Playback::new(chart(), options(Mode::Auto, true)).unwrap();
     while playback.time_s() < playback.end_time() {
-        playback.advance_to(time_at_frame(playback.frame() + 1));
+        playback
+            .advance_to(time_at_frame(playback.frame() + 1))
+            .unwrap();
         let frame = playback.frame();
         let expected = hits
             .iter()
@@ -374,7 +380,7 @@ fn bigbang_hit_age_counts_from_the_latest_local_slide_hit() {
     }
     // An untouched chart never shakes: misses are not hits.
     let mut playback = Playback::new(chart(), options(Mode::Game, false)).unwrap();
-    playback.run_to_end();
+    playback.run_to_end().unwrap();
     assert!(slide_hits(&playback, 0).is_empty());
     assert_eq!(playback.scene().bigbang_hit_age, None);
 }
@@ -398,10 +404,12 @@ fn timeline_density_covers_every_runtime_note() {
 fn preview_object_reaches_its_target_pixel() {
     let mut playback = Playback::new(chart(), options(Mode::Preview, true)).unwrap();
     let note = playback.runtime().note(1).clone();
-    let (tx, ty) = note.target_point();
+    let (tx, ty) = note.target_point().expect("valid chart target");
     // The arcade tests input before advancing the actor. A reflected tap
     // reaches its target at c0=1 and moves past it on the next step.
-    playback.advance_to(time_at_frame(note.arrival() - 1));
+    playback
+        .advance_to(time_at_frame(note.arrival() - 1))
+        .unwrap();
     let scene = playback.scene();
     let seen = scene
         .notes
@@ -428,10 +436,10 @@ fn sampling_rate_does_not_change_the_result() {
         let mut playback = Playback::new(chart(), options(Mode::Game, false)).unwrap();
         let mut t = playback.first_time();
         while t < end {
-            playback.advance_to(t);
+            playback.advance_to(t).unwrap();
             t += 1.0 / hz;
         }
-        playback.advance_to(end);
+        playback.advance_to(end).unwrap();
         let hash = playback.hash().expect("game mode has a hash");
         assert_eq!(playback.frame(), playback.end_frame());
         hashes.push((hz, hash));
@@ -445,20 +453,20 @@ fn sampling_rate_does_not_change_the_result() {
     }
 
     let mut one_go = Playback::new(chart(), options(Mode::Game, false)).unwrap();
-    assert_eq!(one_go.run_to_end(), Some(first));
+    assert_eq!(one_go.run_to_end().unwrap(), Some(first));
 }
 
 #[test]
 fn seeking_back_rebuilds_the_same_state() {
     let mut playback = Playback::new(chart(), options(Mode::Game, true)).unwrap();
-    playback.advance_to(2.0);
+    playback.advance_to(2.0).unwrap();
     let frame = playback.frame();
     let hash = playback.hash();
     let positions = scene_positions(&playback);
     assert!(!positions.is_empty());
 
-    playback.advance_to(5.0);
-    playback.advance_to(2.0);
+    playback.advance_to(5.0).unwrap();
+    playback.advance_to(2.0).unwrap();
     assert_eq!(playback.frame(), frame);
     assert_eq!(playback.hash(), hash);
     assert_eq!(scene_positions(&playback), positions);
@@ -468,17 +476,17 @@ fn seeking_back_rebuilds_the_same_state() {
 fn preview_shows_both_halves_and_game_hides_the_opponent() {
     let mut preview = Playback::new(chart(), options(Mode::Preview, true)).unwrap();
     // 2.4 s: note 7 (local) is in flight and note 8 (opponent) just spawned.
-    preview.advance_to(2.4);
+    preview.advance_to(2.4).unwrap();
     let scene = preview.scene();
     assert!(scene.notes.iter().any(|n| n.local));
     assert!(scene.notes.iter().any(|n| !n.local));
 
     let mut game = Playback::new(chart(), options(Mode::Game, false)).unwrap();
-    game.advance_to(2.4);
+    game.advance_to(2.4).unwrap();
     assert!(game.scene().notes.iter().all(|n| n.local));
 
     let mut both = Playback::new(chart(), options(Mode::Game, true)).unwrap();
-    both.advance_to(2.4);
+    both.advance_to(2.4).unwrap();
     assert!(both.scene().notes.iter().any(|n| !n.local));
 }
 
@@ -490,9 +498,9 @@ fn ordinary_hold_retracts_towards_the_pinned_head() {
     assert_eq!(note.kind, rbchart::Kind::Long);
     let arrival = note.arrival();
     let lol = note.lol_frames.max(1);
-    let target = note.target_point();
+    let target = note.target_point().expect("valid chart target");
     let at = |pb: &mut Playback, frame: i32| {
-        pb.advance_to(time_at_frame(frame));
+        pb.advance_to(time_at_frame(frame)).unwrap();
         pb.scene()
             .notes
             .iter()
@@ -541,7 +549,7 @@ fn long_body_grows_out_of_the_entry_point_during_the_flight() {
     assert_eq!(note.kind, rbchart::Kind::Long);
     let arrival = note.arrival();
     let at = |pb: &mut Playback, frame: i32| {
-        pb.advance_to(time_at_frame(frame));
+        pb.advance_to(time_at_frame(frame)).unwrap();
         pb.scene()
             .notes
             .iter()
@@ -558,7 +566,7 @@ fn long_body_grows_out_of_the_entry_point_during_the_flight() {
     // At arrival the tail is still back along the short flight path: the body is shorter
     // than the full one-hold width and attached behind the head.
     let (w_arr, tail_arr, x_arr, y_arr) = at(&mut playback, arrival).expect("note 2 at arrival");
-    let target = note.target_point();
+    let target = note.target_point().expect("valid chart target");
     assert_eq!((x_arr as i32, y_arr as i32), target);
     assert!(w_arr > 1.0, "body visible at arrival: {w_arr}");
     assert!(
@@ -593,7 +601,7 @@ fn growing_hold_tail_stays_anchored_between_logic_steps() {
     let note = playback.runtime().note(19).clone();
     let arrival = note.arrival();
     let sample = |pb: &mut Playback, time: f64| {
-        pb.advance_to(time);
+        pb.advance_to(time).unwrap();
         pb.scene()
             .notes
             .iter()
@@ -660,7 +668,7 @@ fn long_body_joins_its_endpoints_on_both_halves() {
     assert!(!longs.is_empty());
     let mut saw_retract = false;
     for frame in playback.first_frame()..playback.end_frame() {
-        playback.advance_to(time_at_frame(frame));
+        playback.advance_to(time_at_frame(frame)).unwrap();
         let scene = playback.scene();
         for note in scene.notes.iter().filter(|n| n.is_long()) {
             assert!(
@@ -766,7 +774,7 @@ fn dual_side_routes_by_chart_half() {
     // The y of the target point must sit on the half's own judgement line, not stacked on the
     // lower one.
     for note in playback.runtime().notes() {
-        let target = note.target_point();
+        let target = note.target_point().expect("valid chart target");
         let line = note.geo.judge_line(note.route_side);
         if !note.top {
             assert_eq!(target.1, line, "note {} target line", note.index);
@@ -785,7 +793,7 @@ fn frame_mapping_is_stable_across_samples() {
 fn exact_step_times_keep_the_arcade_integer_positions() {
     let mut playback = Playback::new(chart(), options(Mode::Preview, true)).unwrap();
     for frame in [100, 200, 300] {
-        playback.advance_to(time_at_frame(frame));
+        playback.advance_to(time_at_frame(frame)).unwrap();
         assert_eq!(
             playback.step_fraction(),
             0.0,
@@ -809,7 +817,7 @@ fn mid_step_positions_interpolate_the_flight() {
     let mut playback = Playback::new(chart(), options(Mode::Preview, true)).unwrap();
     // Note 1 is an opponent tap in free flight around frame 200 of the synthetic chart.
     let frame = 200;
-    playback.advance_to(time_at_frame(frame));
+    playback.advance_to(time_at_frame(frame)).unwrap();
     let scene = playback.scene();
     let flying: Vec<_> = scene
         .notes
@@ -819,7 +827,7 @@ fn mid_step_positions_interpolate_the_flight() {
         .collect();
     assert!(!flying.is_empty(), "frame {frame} needs flying notes");
 
-    playback.advance_to(time_at_frame(frame + 1));
+    playback.advance_to(time_at_frame(frame + 1)).unwrap();
     let next: Vec<_> = playback
         .scene()
         .notes
@@ -827,7 +835,9 @@ fn mid_step_positions_interpolate_the_flight() {
         .map(|n| (n.index, n.x, n.y))
         .collect();
 
-    playback.advance_to(time_at_frame(frame) + 0.5 / 60.0);
+    playback
+        .advance_to(time_at_frame(frame) + 0.5 / 60.0)
+        .unwrap();
     assert!((playback.step_fraction() - 0.5).abs() < 0.01);
     let mid = playback.scene();
     let mut checked = 0;
@@ -867,12 +877,12 @@ fn pinned_hold_retracts_smoothly_while_its_head_stays_put() {
     let mut playback = Playback::new(chart(), options(Mode::Preview, true)).unwrap();
     let note = playback.runtime().note(19).clone();
     let arrival = note.arrival();
-    let target = note.target_point();
+    let target = note.target_point().expect("valid chart target");
     // A few steps into the hold: the tail retracts along a fixed vector, so the
     // mid-step tail must sit on the segment between the two step positions.
     let frame = arrival + note.lol_frames.max(1) / 2;
     let tail_at = |pb: &mut Playback, time: f64| {
-        pb.advance_to(time);
+        pb.advance_to(time).unwrap();
         pb.scene()
             .notes
             .iter()
@@ -921,7 +931,7 @@ fn ordinary_hold_lifecycle_has_no_render_seam() {
     let start = arrival - 12;
     let end = arrival + note.lol_frames.max(1) + 12;
     let sample = |pb: &mut Playback, time: f64| {
-        pb.advance_to(time);
+        pb.advance_to(time).unwrap();
         pb.scene()
             .notes
             .iter()
@@ -1018,7 +1028,9 @@ fn real_charts_load_and_finish() {
         let chart = Chart::from_json(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
         let mut playback = Playback::new(chart, Options::default())
             .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
-        let hash = playback.run_to_end();
+        let hash = playback
+            .run_to_end()
+            .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
         assert!(hash.is_some(), "{}: no hash", file.display());
         eprintln!(
             "{}: {} notes, frame {}, hash {:016x}",
@@ -1044,11 +1056,11 @@ fn collection_record_follows_local_grades_and_switch_boundary_visibility() {
     .unwrap();
     let mut record = CollectionRecord::default();
     assert!(!record.merge_play(&play));
-    play.run_to_end();
+    play.run_to_end().unwrap();
     assert!(record.merge_play(&play));
-    play.restart();
-    play.set_collection_record(&record, true);
-    play.advance_to(time_at_frame(18));
+    play.restart().unwrap();
+    play.set_collection_record(&record, CollectionDisplay::Show);
+    play.advance_to(time_at_frame(18)).unwrap();
     let note = play
         .scene()
         .notes
@@ -1058,10 +1070,10 @@ fn collection_record_follows_local_grades_and_switch_boundary_visibility() {
     assert_eq!(note.collection_head, Some(18));
     let previous: CollectionRecord =
         serde_json::from_str(r#"{"0":[1],"4":[1,4,5,6,1],"6":[6]}"#).unwrap();
-    play.set_collection_record(&previous, true);
+    play.set_collection_record(&previous, CollectionDisplay::Show);
     let mut seen = Vec::new();
     for frame in 18..=180 {
-        play.advance_to(time_at_frame(frame));
+        play.advance_to(time_at_frame(frame)).unwrap();
         for n in play.scene().notes {
             if n.index == 0 || !n.local {
                 assert!(n.collection_head.is_none());
@@ -1078,7 +1090,7 @@ fn collection_record_follows_local_grades_and_switch_boundary_visibility() {
     assert!(seen.len() > 5);
     assert!(seen.iter().all(|(f, age)| f - first.0 == *age));
     let (frame, age) = seen[seen.len() / 2];
-    play.advance_to(time_at_frame(frame));
+    play.advance_to(time_at_frame(frame)).unwrap();
     let switch = play
         .scene()
         .notes
@@ -1088,11 +1100,11 @@ fn collection_record_follows_local_grades_and_switch_boundary_visibility() {
     assert_eq!(switch.collection_points[0].1, age);
     record.merge(&previous);
     // Merging a later miss still preserves the collected head.
-    play.run_to_end();
+    play.run_to_end().unwrap();
     record.merge_play(&play);
-    play.restart();
-    play.set_collection_record(&record, true);
-    play.advance_to(time_at_frame(18));
+    play.restart().unwrap();
+    play.set_collection_record(&record, CollectionDisplay::Show);
+    play.advance_to(time_at_frame(18)).unwrap();
     assert!(play
         .scene()
         .notes
@@ -1151,14 +1163,14 @@ fn hard_failure_pins_the_failed_age_and_clears_the_normal_clear() {
     )
     .unwrap();
     let end = playback.end_time();
-    playback.advance_to(end * 0.5);
+    playback.advance_to(end * 0.5).unwrap();
     let scene = playback.scene();
     let age = scene
         .failed_age
         .expect("the unplayed local life reaches zero");
     assert!(age >= 0);
     assert!(!playback.game_state().unwrap().normal_clear);
-    playback.advance_to(end);
+    playback.advance_to(end).unwrap();
     let later = playback.scene().failed_age.unwrap();
     assert!(later >= age, "the shutter age keeps counting");
 }
@@ -1211,7 +1223,7 @@ fn dual_hard_play_drains_both_lives_and_ends_on_the_first_zero() {
     )
     .unwrap();
     let end = playback.end_time();
-    playback.advance_to(end * 0.5);
+    playback.advance_to(end * 0.5).unwrap();
     let scene = playback.scene();
     assert!(scene.life[0].current < 1000, "bottom life drains");
     assert!(scene.life[1].current < 1000, "top life drains");
@@ -1274,7 +1286,7 @@ fn the_scene_lists_the_judgement_zones_of_the_local_half() {
         .iter()
         .filter(|note| note.is_local() && note.kind == rbchart::Kind::Tap && note.t190 == -1)
     {
-        let target = note.target_point();
+        let target = note.target_point().expect("valid chart target");
         assert!(
             zone_centres(&zones, note.top).contains(&target),
             "local tap {} arrives at {target:?}, outside every zone",

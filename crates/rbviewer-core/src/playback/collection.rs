@@ -6,6 +6,12 @@ use serde::{Deserialize, Serialize};
 
 use super::{Mode, Playback};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CollectionDisplay {
+    Show,
+    Hide,
+}
+
 /// Each vector is in sub-event order. Its key is the chart's object ID.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -103,14 +109,16 @@ impl CollectionRecord {
 
 impl Playback {
     /// The caller supplies the history for this chart, difficulty and play side.
-    pub fn set_collection_record(&mut self, record: &CollectionRecord, enabled: bool) {
+    pub fn set_collection_record(&mut self, record: &CollectionRecord, display: CollectionDisplay) {
         for (visual, note) in self.visuals.iter_mut().zip(self.runtime.notes()) {
-            visual.collection_mask =
-                if enabled && note.is_local() && self.options.mode == Mode::Game {
-                    record.mask(note.id)
-                } else {
-                    0
-                };
+            visual.collection_mask = if display == CollectionDisplay::Show
+                && note.is_local()
+                && self.options.mode == Mode::Game
+            {
+                record.mask(note.id)
+            } else {
+                0
+            };
         }
     }
 }

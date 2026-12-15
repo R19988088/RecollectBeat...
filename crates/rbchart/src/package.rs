@@ -145,8 +145,8 @@ impl SongManifest {
         }
     }
 
-    pub fn to_json(&self) -> String {
-        serde_json::to_string_pretty(self).expect("manifest serialization cannot fail")
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(self)
     }
 
     /// Chart filename for a difficulty, if the package has it.
@@ -202,7 +202,7 @@ mod tests {
         assert_eq!(manifest.bpm, Some(148.28));
         assert_eq!(manifest.preview_start, Some(55.258));
         assert_eq!(manifest.tags, ["REFLEC BEAT", "原创", "动画导入"]);
-        let serialized = manifest.to_json();
+        let serialized = manifest.to_json().unwrap();
         assert!(!serialized.contains("\"genre\""));
         assert!(!serialized.contains("\"version_name\""));
         assert_eq!(Difficulty::Special.file_name(), "notes_special.json");
@@ -273,7 +273,7 @@ mod tests {
         let manifest = SongManifest::from_json(&stripped).unwrap();
         assert_eq!(manifest.preview_start, None);
         assert!(manifest.tags.is_empty());
-        let serialized = manifest.to_json();
+        let serialized = manifest.to_json().unwrap();
         assert!(!serialized.contains("\"preview_start\""));
         assert!(!serialized.contains("\"tags\""));
     }

@@ -31,12 +31,12 @@ pub mod scene;
 
 pub use info::{ChartInfo, KindCounts};
 pub use playback::{
-    automatic_sfx_schedule, AutomaticSfx, CaptureObs, CaptureReport, CollectionRecord,
-    LocalSoundFrames, Mode, Options, OptionsSnapshot, Playback, PointerAction, PointerEvent,
-    PointerTracker, SfxGate, DEFAULT_SEED,
+    automatic_sfx_schedule, AutomaticSfx, CaptureObs, CaptureReport, CollectionDisplay,
+    CollectionRecord, LocalSoundFrames, Mode, Options, OptionsSnapshot, Playback, PointerAction,
+    PointerEvent, PointerTracker, SfxGate, DEFAULT_SEED,
 };
 pub use rbchart::Difficulty;
-pub use scene::{Scene, SceneGeo, SceneJudgeOutline, SceneJudgeZone, SceneNote};
+pub use scene::{CaptionRows, Scene, SceneGeo, SceneJudgeOutline, SceneJudgeZone, SceneNote};
 
 /// The arcade game's logic rate. Every step is 1/60 s of chart time.
 pub const LOGIC_HZ: f64 = 60.0;

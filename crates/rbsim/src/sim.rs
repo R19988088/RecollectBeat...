@@ -78,7 +78,12 @@ impl Sim {
     /// Chart start times can lie in the pre-roll (the loader clamps them to -150), so a caller
     /// that wants to see everything starts at or before the earliest start.
     pub fn new(runtime: Runtime, first_frame: i32, opponent: Box<dyn OpponentPolicy>) -> Sim {
-        Sim::build(runtime, first_frame, opponent, false)
+        Sim::build(
+            runtime,
+            first_frame,
+            opponent,
+            crate::SimulationMode::Standard,
+        )
     }
 
     /// Create an AutoPlay simulation: every object of both halves is judged at its arrival with
@@ -89,14 +94,19 @@ impl Sim {
     /// comparable with a perfect on-time play. This is the mode the web viewer uses for chart
     /// inspection and for arcade comparisons that must not depend on local input.
     pub fn new_autoplay(runtime: Runtime, first_frame: i32) -> Sim {
-        Sim::build(runtime, first_frame, Box::new(OnTimeOpponent), true)
+        Sim::build(
+            runtime,
+            first_frame,
+            Box::new(OnTimeOpponent),
+            crate::SimulationMode::AutoPlay,
+        )
     }
 
     fn build(
         runtime: Runtime,
         first_frame: i32,
         opponent: Box<dyn OpponentPolicy>,
-        autoplay: bool,
+        mode: crate::SimulationMode,
     ) -> Sim {
         let n = runtime.len();
         let mut units = [0u32; 2];
@@ -130,7 +140,7 @@ impl Sim {
             opponent,
             schedule: JudgementSchedule::default(),
             used_touches: Vec::new(),
-            autoplay,
+            autoplay: mode == crate::SimulationMode::AutoPlay,
             spawn_order,
             spawn_cursor: 0,
             frame: first_frame - 1,
@@ -219,7 +229,7 @@ impl Sim {
     }
 
     /// One logic step. `touches` is the complete set of contacts during this step.
-    pub fn step(&mut self, touches: &[Touch]) -> StepReport {
+    pub fn step(&mut self, touches: &[Touch]) -> Result<StepReport, String> {
         self.frame += 1;
         let frame = self.frame;
         let mut report = StepReport::default();
@@ -235,7 +245,7 @@ impl Sim {
             used.resize(touches.len(), false);
             for i in 0..count {
                 if self.actors[i].alive {
-                    report.events += self.judge_actor(i, frame, touches, &mut used);
+                    report.events += self.judge_actor(i, frame, touches, &mut used)?;
                 }
             }
             self.used_touches = used;
@@ -250,7 +260,7 @@ impl Sim {
             // scheduled hit to the queue. The schedule keeps those new entries ahead of the
             // carried-over future entries when this frame finishes.
             for entry in &scheduled {
-                report.events += self.scheduled_judge(entry.note_index, entry.grade);
+                report.events += self.scheduled_judge(entry.note_index, entry.grade)?;
             }
             self.schedule.finish_frame(scheduled, carried);
         }
@@ -268,7 +278,7 @@ impl Sim {
             let note = &self.runtime.notes()[actor.note_index];
             if self.players[0].gauge >= 100 {
                 if let Some((route, right)) = actor.reflec_swipe(frame, touches) {
-                    actor.start_reflec(note, frame, route, right);
+                    actor.start_reflec(note, frame, route, right)?;
                     self.players[0].gauge -= 100;
                     self.players[0].reflec_launches += 1;
                     self.players[0].score = (self.players[0].score + 10).min(9999);
@@ -280,7 +290,7 @@ impl Sim {
             } else {
                 0.0
             };
-            actor.advance(frame, wait_bpm, note.is_source);
+            actor.advance(frame, wait_bpm)?;
         }
 
         // --- 3. spawn -------------------------------------------------------------------
@@ -292,7 +302,7 @@ impl Sim {
                 break;
             }
             if !self.spawned[index] && self.runtime.note(index).source_index().is_none() {
-                self.spawn_note(index, frame);
+                self.spawn_note(index, frame)?;
                 report.spawned += 1;
             }
             self.spawn_cursor += 1;
@@ -317,14 +327,14 @@ impl Sim {
                 player.failed_frame = Some(frame);
             }
         }
-        report
+        Ok(report)
     }
 
     /// Spawn the actor of `note_index` now, and schedule the automatic judgement if this is an
     /// AutoPlay run (both halves) or an opponent object in normal play.
-    fn spawn_note(&mut self, note_index: usize, frame: i32) {
+    fn spawn_note(&mut self, note_index: usize, frame: i32) -> Result<(), String> {
         let note = self.runtime.note(note_index);
-        let actor = Actor::spawn(note, frame);
+        let actor = Actor::spawn(note, frame)?;
         let arrival = frame + actor.c0;
         self.spawned[note_index] = true;
         self.actors.push(actor);
@@ -336,34 +346,41 @@ impl Sim {
         } else if !note.is_local() {
             self.opponent.decide(note)
         } else {
-            return;
+            return Ok(());
         };
         if let OpponentOutcome::Hit { grade, offset } = outcome {
             self.schedule
                 .push((arrival + offset).max(frame), note_index, grade);
         }
+        Ok(())
     }
 
     /// Spawn the reflection targets of a judged object.
-    fn spawn_reflections(&mut self, note_index: usize, frame: i32, contact: Option<u64>) {
+    fn spawn_reflections(
+        &mut self,
+        note_index: usize,
+        frame: i32,
+        contact: Option<u64>,
+    ) -> Result<(), String> {
         let target_count = self.runtime.note(note_index).reflect_notes.len();
         for target_index in 0..target_count {
             let t = self.runtime.note(note_index).reflect_notes[target_index] as usize;
             if t < self.spawned.len() && !self.spawned[t] {
-                self.spawn_note(t, frame);
+                self.spawn_note(t, frame)?;
                 let note = self.runtime.note(t);
                 if let Some(id) = contact.filter(|_| {
                     !note.is_local() && note.also_reflected == 0 && !note.is_chain_member()
                 }) {
                     self.actors
                         .last_mut()
-                        .expect("just spawned")
+                        .ok_or_else(|| format!("reflection note {t} was not spawned"))?
                         .track_reflec_press(id);
                 }
                 // Reflections are not spawned by the spawn loop, so the hint may have passed
                 // their chart start already; that is fine, `spawn_note` uses `frame`.
             }
         }
+        Ok(())
     }
 
     /// Apply the end-of-song combo bonus once.

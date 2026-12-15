@@ -5,7 +5,7 @@ use rbviewer_core::SceneGeo;
 
 use super::primitives::{push_rect, push_rotated_rect, push_sprite};
 use super::skin::HotRole;
-use super::{Instance, Skin};
+use super::{ColorSpace, Instance, Skin};
 
 ///, /. Both sides share the clock-driven band
 /// opacity. The thin foreground is drawn over it at full strength.
@@ -13,12 +13,12 @@ pub(super) fn draw_judge_line(
     out: &mut Vec<Instance>,
     skin: Option<&Skin>,
     y: f32,
-    red: bool,
+    red: crate::Palette,
     [line, glow]: [f32; 2],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
 ) {
     // Historical atlas names: local is pink, opponent is blue.
-    let (band, centre, rgb) = if red {
+    let (band, centre, rgb) = if red.is_red() {
         (
             HotRole::JudgeBgLocal,
             HotRole::JudgeLineLocal,
@@ -71,7 +71,9 @@ pub(super) fn draw_judge_line(
                     surface_srgb,
                     rotation,
                 );
-                out.last_mut().unwrap().flags = 2;
+                if let Some(instance) = out.last_mut() {
+                    instance.flags = 2;
+                }
             }
         } else {
             push_rect(out, x, y, width, 12.0, 0.0, [r, g, b, line], surface_srgb);
@@ -99,11 +101,11 @@ pub(super) fn draw_judge_line(
 /// entry lines. The base panel is not decor — hiding it would leave a hole.
 pub(super) fn build_background(
     out: &mut Vec<Instance>,
-    show_opponent: bool,
+    show_opponent: crate::OpponentVisibility,
     geo: SceneGeo,
-    surface_srgb: bool,
-    skin_enabled: bool,
-    decor: bool,
+    surface_srgb: ColorSpace,
+    skin_enabled: crate::FeatureState,
+    decor: crate::FeatureState,
 ) {
     // Every gameplay line comes from the scene's HI-SPEED geometry: the in-field lines are the
     // fixed arcade constants at every factor, only the entry bands recede with the speed.
@@ -123,7 +125,7 @@ pub(super) fn build_background(
         surface_srgb,
     );
 
-    if decor {
+    if decor.is_enabled() {
         // Lane guides: seven 96 px lanes from x=96 to x=672.
         for k in 0..=7 {
             let x = 96.0 + 96.0 * k as f32;
@@ -154,7 +156,7 @@ pub(super) fn build_background(
         }
     }
 
-    if decor && !skin_enabled {
+    if decor.is_enabled() && !skin_enabled.is_enabled() {
         push_rect(
             out,
             PLAY_W / 2.0,
@@ -167,7 +169,7 @@ pub(super) fn build_background(
         );
     }
 
-    if decor {
+    if decor.is_enabled() {
         push_rect(
             out,
             PLAY_W / 2.0,
@@ -179,7 +181,7 @@ pub(super) fn build_background(
             surface_srgb,
         );
     }
-    if decor && show_opponent {
+    if decor.is_enabled() && show_opponent.is_shown() {
         push_rect(
             out,
             PLAY_W / 2.0,
@@ -197,6 +199,7 @@ pub(super) fn build_background(
 mod tests {
     use super::*;
     use crate::renderer::Sprite;
+    use crate::Palette;
 
     #[test]
     fn partial_atlas_keeps_both_judge_line_layers() {
@@ -232,7 +235,14 @@ mod tests {
         };
         for glow in [1.0, 0.3] {
             let mut red = Vec::new();
-            draw_judge_line(&mut red, Some(&skin), 500.0, true, [1.0, glow], false);
+            draw_judge_line(
+                &mut red,
+                Some(&skin),
+                500.0,
+                Palette::Red,
+                [1.0, glow],
+                ColorSpace::Linear,
+            );
             assert_eq!(red.len(), 3);
             assert_eq!([red[0].center[1], red[1].center[1]], [473.0, 527.0]);
             assert_eq!([red[0].half, red[1].half], [[399.0, 9.0]; 2]);
@@ -240,7 +250,14 @@ mod tests {
             assert_eq!((red[2].flags, red[2].color[3]), (1 | 32, 1.0));
 
             let mut blue = Vec::new();
-            draw_judge_line(&mut blue, Some(&skin), 200.0, false, [1.0, glow], false);
+            draw_judge_line(
+                &mut blue,
+                Some(&skin),
+                200.0,
+                Palette::Blue,
+                [1.0, glow],
+                ColorSpace::Linear,
+            );
             assert_eq!(blue.len(), 3);
             assert_eq!((blue[0].flags, blue[0].color[3]), (1 | 8 | 32, glow));
             assert_eq!((blue[1].flags, blue[1].center[1]), (0, 200.0));

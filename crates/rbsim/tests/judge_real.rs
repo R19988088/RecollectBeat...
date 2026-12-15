@@ -51,7 +51,7 @@ fn run_with_schedule(
                 touches.push(Touch::hold(tap.game_x, tap.game_y));
             }
         }
-        sim.step(&touches);
+        sim.step(&touches).expect("fixture replay step");
         frame += 1;
     }
 
@@ -112,7 +112,8 @@ fn judgement_matches_the_probe() {
         .find(|s| s.key == "run4")
         .expect("run4 fixture");
     let chart = common::chart(&dir, &song.chart);
-    let runtime = Runtime::build(&chart, song.seed.expect("run4 seed"), song.player_side);
+    let runtime = Runtime::build(&chart, song.seed.expect("run4 seed"), song.player_side)
+        .expect("fixture chart is valid");
     let taps = common::taps(&dir, "run4");
     assert!(!taps.is_empty(), "no taps");
 

@@ -101,7 +101,7 @@ impl Engine {
         runtime: &Runtime,
         trails: &mut MotionHistory,
         mut input: Option<&mut PointerTracker>,
-    ) {
+    ) -> Result<(), String> {
         match self {
             Engine::Game(sim) => {
                 while sim.frame() < target {
@@ -109,19 +109,20 @@ impl Engine {
                         Some(tracker) if !sim.autoplay() => tracker.step_touches(sim.frame() + 1),
                         _ => &[],
                     };
-                    sim.step(touches);
-                    trails.record(sim.frame(), sim.actors(), runtime);
+                    sim.step(touches)?;
+                    trails.record(sim.frame(), sim.actors(), runtime)?;
                     sim.compact_dead_actors();
                 }
             }
             Engine::Preview(preview) => {
                 while preview.frame < target {
-                    preview.step(runtime);
-                    trails.record(preview.frame, &preview.actors, runtime);
+                    preview.step(runtime)?;
+                    trails.record(preview.frame, &preview.actors, runtime)?;
                     preview.actors.retain(|actor| actor.alive);
                 }
             }
         }
+        Ok(())
     }
 }
 
@@ -145,12 +146,12 @@ impl PreviewEngine {
         }
     }
 
-    fn step(&mut self, runtime: &Runtime) {
+    fn step(&mut self, runtime: &Runtime) -> Result<(), String> {
         self.frame += 1;
         let frame = self.frame;
         for actor in &mut self.actors {
             let note = runtime.note(actor.note_index);
-            actor.advance(frame, runtime.bpm_at(note.arrival()), note.is_source);
+            actor.advance(frame, runtime.bpm_at(note.arrival()))?;
             actor.alive = !super::scene_render::preview_finished(actor, note);
         }
         while self.cursor < self.spawn_order.len() {
@@ -159,8 +160,9 @@ impl PreviewEngine {
             if note.start_frames > frame {
                 break;
             }
-            self.actors.push(Actor::spawn(note, frame));
+            self.actors.push(Actor::spawn(note, frame)?);
             self.cursor += 1;
         }
+        Ok(())
     }
 }

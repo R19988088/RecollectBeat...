@@ -263,20 +263,20 @@ impl Chart {
         }
     }
 
-    pub fn to_json(&self) -> String {
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
         // The community files are pretty-printed with two spaces; output the same shape.
-        serde_json::to_string_pretty(self).expect("chart serialisation cannot fail")
+        serde_json::to_string_pretty(self)
     }
 
     /// Notes sorted by arrival time (stable by id), as the runtime consumes them.
-    pub fn ordered_views(&self) -> Vec<NoteView> {
+    pub fn ordered_views(&self) -> Result<Vec<NoteView>, String> {
         let mut v: Vec<NoteView> = self
             .notes
             .iter()
             .enumerate()
             .map(|(i, n)| NoteView::from_note(i, n))
-            .collect();
+            .collect::<Result<_, _>>()?;
         v.sort_by_key(|n| (n.arrival_ms, n.id));
-        v
+        Ok(v)
     }
 }

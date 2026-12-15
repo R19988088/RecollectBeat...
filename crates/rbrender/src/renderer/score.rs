@@ -63,7 +63,10 @@ impl Digits {
         Some(Self { digits, label })
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Digit rendering keeps layout and atlas data explicit."
+    )]
     fn draw(
         &self,
         out: &mut Vec<Instance>,
@@ -72,7 +75,7 @@ impl Digits {
         center_x: f32,
         [y, label_y]: [f32; 2],
         advance: f32,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         let mut draw = |glyph: &Glyph, x, y| {
             push_sprite(
@@ -145,10 +148,14 @@ impl ScorePanel {
         }
     }
 
-    pub(super) fn local_rows(&self, red: bool, unbroken: bool) -> (bool, bool) {
+    pub(super) fn local_rows(
+        &self,
+        red: crate::Palette,
+        unbroken: crate::UnbrokenState,
+    ) -> (bool, bool) {
         (
-            self.score[0][usize::from(red)].is_some(),
-            self.combo[0][usize::from(unbroken)].is_some(),
+            self.score[0][usize::from(red.is_red())].is_some(),
+            self.combo[0][usize::from(unbroken.is_unbroken())].is_some(),
         )
     }
 
@@ -159,7 +166,7 @@ impl ScorePanel {
         skin: &Skin,
         colors: (bool, bool),
         hud_x: f32,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         for (side, readout) in scene.score_readouts.iter().enumerate() {
             let Some(values) = readout else { continue };
@@ -197,6 +204,7 @@ impl ScorePanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
 
     #[test]
     fn builtin_score_and_combo_keep_the_arcade_digit_centres_and_colour_rows() {
@@ -213,11 +221,27 @@ mod tests {
                     (combo, 2 + variant, combo_width, [106., 36.][side]),
                 ] {
                     let mut out = Vec::new();
-                    digits.draw(&mut out, &skin, 0, 384., [320., 380.], width, false);
+                    digits.draw(
+                        &mut out,
+                        &skin,
+                        0,
+                        384.,
+                        [320., 380.],
+                        width,
+                        ColorSpace::Linear,
+                    );
                     assert_eq!(out.len(), 2);
                     assert_eq!(out[1].center, [384., 320.]);
                     out.clear();
-                    digits.draw(&mut out, &skin, 1207, 384., [320., 380.], width, false);
+                    digits.draw(
+                        &mut out,
+                        &skin,
+                        1207,
+                        384.,
+                        [320., 380.],
+                        width,
+                        ColorSpace::Linear,
+                    );
                     assert_eq!(out.len(), 5);
                     for (i, digit) in [7, 0, 2, 1].into_iter().enumerate() {
                         let glyph = &out[i + 1];

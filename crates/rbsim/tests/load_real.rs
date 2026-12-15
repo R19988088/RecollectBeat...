@@ -27,7 +27,7 @@ fn check_song(dir: &std::path::Path, song: &common::SongInfo) {
             0x6b04_d9dc
         }
     };
-    let runtime = Runtime::build(&chart, seed, song.player_side);
+    let runtime = Runtime::build(&chart, seed, song.player_side).expect("fixture chart is valid");
     assert_eq!(runtime.len(), rows.len());
 
     let mut failures: Vec<String> = Vec::new();

@@ -5,43 +5,64 @@
 //! scene and returns JSON snapshots for the DOM overlay and the browser tests.
 
 use log::{Level, LevelFilter, Metadata, Record};
-use rbrender::Renderer;
-use rbviewer_core::automatic_sfx_schedule;
+use rbrender::{FeatureState, HitStyle, MultiFx, OpponentVisibility, Renderer};
 use rbviewer_core::layout::playfield_to_logical;
 use rbviewer_core::{
-    CaptureObs, Mode, Options, Playback, PointerAction, PointerEvent, PointerTracker, Scene,
-    SfxGate,
+    CaptionRows, CollectionDisplay, Mode, Options, Playback, PointerAction, PointerEvent,
+    PointerTracker, Scene, SfxGate,
 };
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
+use crate::wire;
+
+mod telemetry;
+
 pub(crate) fn js_error(message: impl Into<String>) -> JsValue {
     JsValue::from_str(&message.into())
 }
 
-/// Packed judgement-event wire format:
-/// `[total, row_count, (frame, player, note_index, kind_code, grade, x, y, sfx) * row_count]`.
-const PACKED_EVENTS_HEADER: usize = 2;
-const PACKED_EVENT_STRIDE: usize = 8;
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum FeatureToggle {
+    Disabled,
+    Enabled,
+}
 
-/// Packed automatic-SFX schedule:
-/// `[row_count, (frame, player, sound_key, is_hit) * row_count]`.
-const PACKED_SFX_STRIDE: usize = 4;
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum CollectionVisibility {
+    Hidden,
+    Shown,
+}
 
-fn packed_event_kind(kind: &str) -> u8 {
-    match kind {
-        "hit" => 0,
-        "head-miss" => 1,
-        "tick-keep" => 2,
-        "tick-miss" => 3,
-        "tail-keep" => 4,
-        "tail-miss" => 5,
-        "point-keep" => 6,
-        "point-miss" => 7,
-        "auto-miss" => 8,
-        other => unreachable!("unknown judgement event kind: {other}"),
-    }
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum OpponentVisibilityChoice {
+    Hidden,
+    Shown,
+}
+
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum TextureSampling {
+    Nearest,
+    Linear,
+}
+
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum HitStyleChoice {
+    Standard,
+    Alternate,
+}
+
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub enum MultiFxChoice {
+    Standard,
+    Classic,
 }
 
 /// Forwards `log` records from `rbrender` (surface errors, device loss) to the browser console.
@@ -90,48 +111,6 @@ async fn create_renderer(canvas: HtmlCanvasElement) -> Result<Renderer, JsValue>
     Ok(renderer)
 }
 
-#[derive(Clone, Copy)]
-enum CaptureCoordinates {
-    /// The frame-level capture already contains integer pixel coordinates.
-    Pixel,
-    /// The route-level capture carries float positions and needs pixel rounding for `x`/`y`.
-    Float,
-}
-
-impl CaptureCoordinates {
-    fn pixels(self, row: &[f64; 7]) -> (i32, i32) {
-        match self {
-            CaptureCoordinates::Pixel => (row[2] as i32, row[3] as i32),
-            CaptureCoordinates::Float => (row[2].round() as i32, row[3].round() as i32),
-        }
-    }
-}
-
-fn parse_capture_rows(
-    observations_json: &str,
-    coordinates: CaptureCoordinates,
-) -> Result<Vec<CaptureObs>, JsValue> {
-    let rows: Vec<[f64; 7]> = serde_json::from_str(observations_json)
-        .map_err(|e| js_error(format!("invalid capture rows: {e}")))?;
-    Ok(rows
-        .iter()
-        .map(|row| {
-            let (x, y) = coordinates.pixels(row);
-            CaptureObs {
-                frame: row[0] as i32,
-                note: row[1] as u32,
-                x,
-                y,
-                ax: row[2] as f32,
-                ay: row[3] as f32,
-                c0m: row[4],
-                counter: row[5] as i32,
-                judged: row[6] != 0.0,
-            }
-        })
-        .collect())
-}
-
 #[wasm_bindgen]
 pub struct Viewer {
     renderer: Renderer,
@@ -151,7 +130,8 @@ pub struct Viewer {
 
 #[wasm_bindgen]
 pub fn builtin_card_touch() -> String {
-    serde_json::to_string(&rbrender::animation::builtin_card_touch()).unwrap()
+    serde_json::to_string(&rbrender::animation::builtin_card_touch())
+        .unwrap_or_else(|_| "null".to_owned())
 }
 
 #[wasm_bindgen]
@@ -203,7 +183,7 @@ impl Viewer {
     }
     /// Translation of the dynamic card contents and opacity of the stationary shadow.
     pub fn card_touch_frames(&self) -> String {
-        serde_json::to_string(&self.card_touch).unwrap()
+        serde_json::to_string(&self.card_touch).unwrap_or_else(|_| "null".to_owned())
     }
 
     pub fn card_pitch(&self) -> Vec<f32> {
@@ -217,7 +197,7 @@ impl Viewer {
         let count = import.finish(&mut self.renderer)?;
         self.card_touch = touch;
         self.card_pitch = pitch;
-        self.sync_ready_duration();
+        self.sync_ready_duration()?;
         self.render();
         Ok(count)
     }
@@ -239,8 +219,12 @@ impl Viewer {
         self.preview_import.image(name, width, height, bytes)
     }
 
-    pub fn preview_install(&mut self, linear: bool) -> Result<String, JsValue> {
-        self.preview_import.finish(&mut self.renderer, linear)
+    pub fn preview_install(&mut self, filter: TextureSampling) -> Result<String, JsValue> {
+        let filter = match filter {
+            TextureSampling::Nearest => rbrender::TextureFilter::Nearest,
+            TextureSampling::Linear => rbrender::TextureFilter::Linear,
+        };
+        self.preview_import.finish(&mut self.renderer, filter)
     }
 
     pub fn preview_cancel(&mut self) {
@@ -261,10 +245,16 @@ impl Viewer {
         self.renderer.resize(width, height);
         self.renderer.render_card_selection(tick).map_err(js_error)
     }
-    pub fn enable_animations(&mut self, enabled: bool) {
-        self.renderer.set_animations_enabled(enabled);
-        self.sync_ready_duration();
+    pub fn enable_animations(&mut self, enabled: FeatureToggle) -> Result<(), JsValue> {
+        self.renderer
+            .set_animations_enabled(if matches!(enabled, FeatureToggle::Enabled) {
+                FeatureState::Enabled
+            } else {
+                FeatureState::Disabled
+            });
+        self.sync_ready_duration()?;
         self.render();
+        Ok(())
     }
     /// Adapter/backend description, shown in the sidebar and used by the smoke test.
     pub fn backend(&self) -> String {
@@ -279,7 +269,9 @@ impl Viewer {
     /// Parse, validate and load a community JSON chart. Returns the loaded-state JSON.
     pub fn set_chart(&mut self, text: &str, name: &str) -> Result<String, JsValue> {
         let mut playback = Playback::from_json(text, self.options).map_err(js_error)?;
-        playback.set_ready_frames(self.renderer.ready_frames());
+        playback
+            .set_ready_frames(self.renderer.ready_frames())
+            .map_err(js_error)?;
         if let Some(difficulty) = rbviewer_core::Difficulty::ALL
             .into_iter()
             .find(|diff| diff.file_name() == name)
@@ -287,7 +279,7 @@ impl Viewer {
             playback.set_difficulty(difficulty);
         }
         self.input.reset();
-        self.sfx_gate = SfxGate::from_playback(&playback);
+        self.sfx_gate = SfxGate::from_playback(&playback).map_err(js_error)?;
         self.sfx_schedule = None;
         self.playback = Some(playback);
         self.chart_name = name.to_owned();
@@ -299,11 +291,22 @@ impl Viewer {
         rbviewer_core::CollectionRecord::chart_key(song, chart.as_bytes())
     }
 
-    pub fn apply_collection(&mut self, json: &str, enabled: bool) -> Result<(), JsValue> {
+    pub fn apply_collection(
+        &mut self,
+        json: &str,
+        visibility: CollectionVisibility,
+    ) -> Result<(), JsValue> {
         if let Some(play) = &mut self.playback {
             let record =
                 serde_json::from_str(json).map_err(|e| js_error(format!("collection: {e}")))?;
-            play.set_collection_record(&record, enabled);
+            play.set_collection_record(
+                &record,
+                if matches!(visibility, CollectionVisibility::Shown) {
+                    CollectionDisplay::Show
+                } else {
+                    CollectionDisplay::Hide
+                },
+            );
             self.render();
         }
         Ok(())
@@ -311,9 +314,10 @@ impl Viewer {
 
     pub fn completed_collection(&self) -> Option<String> {
         let mut result = rbviewer_core::CollectionRecord::default();
-        result
-            .merge_play(self.playback.as_ref()?)
-            .then(|| serde_json::to_string(&result).unwrap())
+        if !result.merge_play(self.playback.as_ref()?) {
+            return None;
+        }
+        wire::to_json(&result).ok()
     }
 
     pub fn merge_collections(&self, previous: &str, incoming: &str) -> Result<String, JsValue> {
@@ -323,7 +327,7 @@ impl Viewer {
         };
         let mut record = parse(previous)?;
         record.merge(&parse(incoming)?);
-        Ok(serde_json::to_string(&record).unwrap())
+        wire::to_json(&record)
     }
 
     pub fn clear_chart(&mut self) {
@@ -343,7 +347,7 @@ impl Viewer {
         &mut self,
         seed: u32,
         player_side: u8,
-        show_opponent: bool,
+        show_opponent: OpponentVisibilityChoice,
         mode: &str,
         hi_speed: f32,
     ) -> Result<String, JsValue> {
@@ -351,7 +355,7 @@ impl Viewer {
         let options = Options {
             seed,
             player_side,
-            show_opponent,
+            show_opponent: matches!(show_opponent, OpponentVisibilityChoice::Shown),
             mode,
             hi_speed,
             gauge_mode: self.options.gauge_mode,
@@ -361,7 +365,13 @@ impl Viewer {
         if let Some(playback) = &mut self.playback {
             playback.rebuild(options).map_err(js_error)?;
         }
-        self.sfx_gate = self.playback.as_ref().and_then(SfxGate::from_playback);
+        self.sfx_gate = self
+            .playback
+            .as_ref()
+            .map(SfxGate::from_playback)
+            .transpose()
+            .map_err(js_error)?
+            .flatten();
         self.sfx_schedule = None;
         self.input.reset();
         self.options = options;
@@ -384,7 +394,13 @@ impl Viewer {
             if let Some(playback) = &mut self.playback {
                 playback.rebuild(options).map_err(js_error)?;
             }
-            self.sfx_gate = self.playback.as_ref().and_then(SfxGate::from_playback);
+            self.sfx_gate = self
+                .playback
+                .as_ref()
+                .map(SfxGate::from_playback)
+                .transpose()
+                .map_err(js_error)?
+                .flatten();
             self.sfx_schedule = None;
             self.render();
         }
@@ -432,23 +448,26 @@ impl Viewer {
     }
 
     /// Set the authoritative play time and draw. The caller may pass the same time while paused.
-    pub fn advance(&mut self, time_s: f64) {
-        self.step(time_s);
+    pub fn advance(&mut self, time_s: f64) -> Result<(), JsValue> {
+        self.step(time_s)?;
         self.draw_pending();
+        Ok(())
     }
 
-    pub fn step(&mut self, time_s: f64) -> u32 {
+    pub fn step(&mut self, time_s: f64) -> Result<u32, JsValue> {
         if let Some(playback) = &mut self.playback {
             let previous = playback.time_s();
-            playback.advance_to_with_input(time_s, Some(&mut self.input));
+            playback
+                .advance_to_with_input(time_s, Some(&mut self.input))
+                .map_err(js_error)?;
             // The scene interpolates object positions inside a logic step, so any
             // clock movement is visible on a display faster than 60 Hz. Rendering
             // only at step crossings would freeze the interpolation two frames
             // out of three at 165 Hz.
             self.render_dirty |= playback.time_s() != previous;
-            return playback.judgement_events().len() as u32;
+            return Ok(playback.judgement_events().len() as u32);
         }
-        0
+        Ok(0)
     }
 
     pub fn draw_pending(&mut self) {
@@ -465,13 +484,13 @@ impl Viewer {
         self.render();
     }
 
-    pub fn restart(&mut self) -> f64 {
+    pub fn restart(&mut self) -> Result<f64, JsValue> {
         self.input.reset();
         if let Some(playback) = &mut self.playback {
-            playback.restart();
+            playback.restart().map_err(js_error)?;
         }
         self.render();
-        self.playback.as_ref().map(|p| p.time_s()).unwrap_or(0.0)
+        Ok(self.playback.as_ref().map(|p| p.time_s()).unwrap_or(0.0))
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -503,8 +522,13 @@ impl Viewer {
         Ok(report)
     }
 
-    pub fn set_skin_enabled(&mut self, enabled: bool) {
-        self.renderer.set_skin_enabled(enabled);
+    pub fn set_skin_enabled(&mut self, enabled: FeatureToggle) {
+        self.renderer
+            .set_skin_enabled(if matches!(enabled, FeatureToggle::Enabled) {
+                FeatureState::Enabled
+            } else {
+                FeatureState::Disabled
+            });
         self.render();
     }
 
@@ -515,9 +539,19 @@ impl Viewer {
         self.render();
     }
 
-    pub fn set_hit_styles(&mut self, alternate_lower: bool, alternate_upper: bool) {
-        self.renderer
-            .set_hit_styles(alternate_lower, alternate_upper);
+    pub fn set_hit_styles(&mut self, lower: HitStyleChoice, upper: HitStyleChoice) {
+        self.renderer.set_hit_styles(
+            if matches!(lower, HitStyleChoice::Alternate) {
+                HitStyle::Alternate
+            } else {
+                HitStyle::Standard
+            },
+            if matches!(upper, HitStyleChoice::Alternate) {
+                HitStyle::Alternate
+            } else {
+                HitStyle::Standard
+            },
+        );
         self.render();
     }
 
@@ -532,15 +566,25 @@ impl Viewer {
     }
 
     /// Judgement-area overlay (corner brackets on the judgement zones); default off.
-    pub fn set_judge_area_overlay(&mut self, enabled: bool) {
-        self.renderer.set_judge_area_overlay(enabled);
+    pub fn set_judge_area_overlay(&mut self, enabled: FeatureToggle) {
+        self.renderer
+            .set_judge_area_overlay(if matches!(enabled, FeatureToggle::Enabled) {
+                FeatureState::Enabled
+            } else {
+                FeatureState::Disabled
+            });
         self.render();
     }
 
     /// Simultaneous-hit ring style (同時押しエフェクト): false is the flat gold ring
     /// (スタンダード), true the radiating flare ring (クラシック).
-    pub fn set_multi_fx_classic(&mut self, classic: bool) {
-        self.renderer.set_multi_fx_classic(classic);
+    pub fn set_multi_fx_classic(&mut self, style: MultiFxChoice) {
+        self.renderer
+            .set_multi_fx(if matches!(style, MultiFxChoice::Classic) {
+                MultiFx::Classic
+            } else {
+                MultiFx::Standard
+            });
         self.render();
     }
 
@@ -553,6 +597,7 @@ impl Viewer {
             .ok_or_else(|| js_error("no chart loaded"))?;
         let hash = playback
             .run_to_end()
+            .map_err(js_error)?
             .ok_or_else(|| js_error("judgement hash is only available in game mode"))?;
         let events = playback.game_state().map(|s| s.events).unwrap_or(0);
         let frame = playback.frame();
@@ -567,189 +612,9 @@ impl Viewer {
         .to_string())
     }
 
-    /// Onset counts for the transport timeline, computed from the same runtime table the renderer
-    /// and judgement use. `bins` is clamped to 1..=4096.
-    pub fn timeline_json(&self, bins: u32) -> String {
-        let bins = bins.clamp(1, 4096) as usize;
-        match &self.playback {
-            Some(playback) => json!({
-                "bins": bins,
-                "first_time": playback.first_time(),
-                "end_time": playback.end_time(),
-                "counts": playback.note_density(bins),
-            })
-            .to_string(),
-            None => json!({
-                "bins": bins,
-                "first_time": 0.0,
-                "end_time": 0.0,
-                "counts": [],
-            })
-            .to_string(),
-        }
-    }
-
-    /// Judgement events from `since` (an index into the append-only log) as compact rows:
-    /// `[frame, player, note_index, kind, grade, x, y, sfx]`. `sfx` is 0 when the chart-aware
-    /// sound policy makes a manual-play rival one-shot yield to a local object. The front end
-    /// polls this each frame and resets `since` after a seek/rebuild.
-    pub fn events_json(&self, since: u32) -> String {
-        let Some(playback) = &self.playback else {
-            return json!({"total": 0, "events": []}).to_string();
-        };
-        let events = playback.judgement_events();
-        let start = (since as usize).min(events.len());
-        let rows: Vec<Value> = events[start..]
-            .iter()
-            .map(|event| {
-                let sfx = self
-                    .sfx_gate
-                    .as_ref()
-                    .is_none_or(|gate| gate.audible(playback, event));
-                json!([
-                    event.frame,
-                    event.player,
-                    event.note_index,
-                    event.kind.as_str(),
-                    event.grade.index(),
-                    event.x,
-                    event.y,
-                    u8::from(sfx),
-                ])
-            })
-            .collect();
-        json!({"total": events.len(), "events": rows}).to_string()
-    }
-
-    /// Judgement events from `since` as a `Float64Array` in the packed layout documented by
-    /// `PACKED_EVENTS_HEADER`/`PACKED_EVENT_STRIDE`. The numeric kind codes are stable:
-    /// 0 hit, 1 head-miss, 2 tick-keep, 3 tick-miss, 4 tail-keep, 5 tail-miss, 6 point-keep,
-    /// 7 point-miss, 8 auto-miss. The final row value is the one-shot sound flag (0/1).
-    pub fn events_packed(&self, since: u32) -> Vec<f64> {
-        let Some(playback) = &self.playback else {
-            return vec![0.0, 0.0];
-        };
-        let events = playback.judgement_events();
-        let start = (since as usize).min(events.len());
-        let count = events.len() - start;
-        let mut packed = Vec::with_capacity(PACKED_EVENTS_HEADER + count * PACKED_EVENT_STRIDE);
-        packed.push(events.len() as f64);
-        packed.push(count as f64);
-        for event in &events[start..] {
-            let sfx = self
-                .sfx_gate
-                .as_ref()
-                .is_none_or(|gate| gate.audible(playback, event));
-            packed.push(f64::from(event.frame));
-            packed.push(f64::from(event.player));
-            packed.push(event.note_index as f64);
-            packed.push(f64::from(packed_event_kind(event.kind.as_str())));
-            packed.push(event.grade.index() as f64);
-            packed.push(f64::from(event.x));
-            packed.push(f64::from(event.y));
-            packed.push(f64::from(u8::from(sfx)));
-        }
-        packed
-    }
-
-    /// Automatic one-shots (rival in manual play, both halves in AutoPlay) as a schedule the
-    /// browser can submit to WebAudio ahead of the render loop. The schedule is generated by a
-    /// detached deterministic AutoPlay run and cached until the playback configuration changes.
-    pub fn sfx_schedule_packed(&mut self) -> Vec<f64> {
-        if let Some(schedule) = &self.sfx_schedule {
-            return schedule.clone();
-        }
-        let schedule = self
-            .playback
-            .as_ref()
-            .map(automatic_sfx_schedule)
-            .unwrap_or_default();
-        let mut packed = Vec::with_capacity(1 + schedule.len() * PACKED_SFX_STRIDE);
-        packed.push(schedule.len() as f64);
-        for event in schedule {
-            packed.push(f64::from(event.frame));
-            packed.push(f64::from(event.player));
-            packed.push(f64::from(event.key));
-            packed.push(f64::from(u8::from(event.hit)));
-        }
-        self.sfx_schedule = Some(packed.clone());
-        packed
-    }
-
     /// Small snapshot for the HUD (called about ten times per second).
     pub fn state_json(&self) -> String {
         self.state_value().to_string()
-    }
-
-    /// Lightweight HUD snapshot: only the values the status readout uses, without the full
-    /// option set or `game_state` arrays.
-    pub fn hud_json(&self) -> String {
-        let loaded = self.playback.is_some();
-        let mode = self.options.mode.as_str();
-        let Some(playback) = &self.playback else {
-            return json!({ "loaded": false, "options": { "mode": mode } }).to_string();
-        };
-        let local = self
-            .last_scene
-            .as_ref()
-            .map(|s| s.notes.iter().filter(|n| n.local).count())
-            .unwrap_or(0);
-        let total = self.last_scene.as_ref().map(|s| s.notes.len()).unwrap_or(0);
-        let bpm = self
-            .last_scene
-            .as_ref()
-            .map(|s| s.bpm)
-            .unwrap_or_else(|| playback.runtime().field_bpm_at(playback.frame()));
-        let hash = match playback.hash() {
-            Some(hash) => json!(format!("0x{hash:016x}")),
-            None => Value::Null,
-        };
-        let game = playback
-            .game_state()
-            .map(|state| json!({ "events": state.events }));
-        json!({
-            "loaded": loaded,
-            "frame": playback.frame(),
-            "bpm": bpm,
-            "hash": hash,
-            "visible": { "local": local, "opponent": total - local },
-            "game": game,
-            "options": { "mode": mode },
-        })
-        .to_string()
-    }
-
-    /// Compare the current chart with an arcade capture supplied as a JSON array of
-    /// `[frame, note, x, y, c0m, counter, judged]` rows. Runs the same model/frame checks as the native
-    /// `arcade` test; used by the browser verification.
-    pub fn validate_capture(
-        &mut self,
-        observations_json: &str,
-        frame_offset: i32,
-    ) -> Result<String, JsValue> {
-        let playback = self
-            .playback
-            .as_mut()
-            .ok_or_else(|| js_error("no chart loaded"))?;
-        let observations = parse_capture_rows(observations_json, CaptureCoordinates::Pixel)?;
-        let report = playback.compare_capture(&observations, frame_offset);
-        self.render();
-        serde_json::to_string(&report).map_err(|e| js_error(e.to_string()))
-    }
-
-    /// Compare the current chart with an arcade capture supplied as a JSON array of
-    /// `[frame, note, ax, ay, c0m, counter, judged]` rows, using the game's float position and the
-    /// route-level lag window. This is the run1a check (an uncapped capture, where frame numbers are
-    /// not comparable); the native `arcade_run1` test runs the same method.
-    pub fn validate_route_capture(&mut self, observations_json: &str) -> Result<String, JsValue> {
-        let playback = self
-            .playback
-            .as_mut()
-            .ok_or_else(|| js_error("no chart loaded"))?;
-        let observations = parse_capture_rows(observations_json, CaptureCoordinates::Float)?;
-        let report = playback.compare_route_float(&observations);
-        self.render();
-        serde_json::to_string(&report).map_err(|e| js_error(e.to_string()))
     }
 
     /// Full state plus the visible scene; used by the browser smoke test and for debugging.
@@ -815,24 +680,28 @@ impl Viewer {
         value
     }
 
-    fn sync_ready_duration(&mut self) {
+    fn sync_ready_duration(&mut self) -> Result<(), JsValue> {
         if let Some(playback) = &mut self.playback {
-            playback.set_ready_frames(self.renderer.ready_frames());
+            playback
+                .set_ready_frames(self.renderer.ready_frames())
+                .map_err(js_error)?;
         }
+        Ok(())
     }
 
     fn render(&mut self) {
         let previous = self.last_scene.take();
-        self.last_scene = self
-            .playback
-            .as_mut()
-            .map(|playback| playback.scene_with_caption_rows_reusing_spares(false, previous));
+        self.last_scene = self.playback.as_mut().map(|playback| {
+            playback.scene_with_caption_rows_reusing_spares(CaptionRows::Separate, previous)
+        });
         // Preview mode always shows both halves, so both judgement lines are visible even though
         // the "show opponent" product option is off.
-        let show_opponent = self.options.shows_opponent();
-        self.render_dirty = !self
-            .renderer
-            .render(self.last_scene.as_ref(), show_opponent);
+        let opponent = if self.options.shows_opponent() {
+            OpponentVisibility::Shown
+        } else {
+            OpponentVisibility::Hidden
+        };
+        self.render_dirty = !self.renderer.render(self.last_scene.as_ref(), opponent);
     }
 }
 

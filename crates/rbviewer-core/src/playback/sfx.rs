@@ -60,7 +60,7 @@ pub struct LocalSoundFrames {
 
 impl LocalSoundFrames {
     /// Collect the frame spans in which a local attack can sound.
-    pub fn collect(source: &Playback) -> Self {
+    pub fn collect(source: &Playback) -> Result<Self, String> {
         use rbsim::judge::SWITCH_POINT_WINDOW;
 
         let judge_area = source.options().judge_area();
@@ -71,7 +71,7 @@ impl LocalSoundFrames {
             }
             let arrival = note.arrival();
             let bpm = source.runtime().bpm_at(arrival);
-            let (early, late) = local_touch_reach(note, bpm, judge_area);
+            let (early, late) = local_touch_reach(note, bpm, judge_area)?;
             windows.push((
                 arrival.saturating_sub(early + RIVAL_PAIR_AUDIO_PAD_STEPS),
                 arrival.saturating_add(late + RIVAL_PAIR_AUDIO_PAD_STEPS),
@@ -84,9 +84,9 @@ impl LocalSoundFrames {
                 ));
             }
         }
-        Self {
+        Ok(Self {
             windows: merge_windows(windows),
-        }
+        })
     }
 
     /// True when a rival voice at `frame` can interleave with a local attack. Simultaneous chart
@@ -115,13 +115,22 @@ fn local_touch_reach(
     note: &rbsim::RuntimeNote,
     arrival_bpm: f64,
     judge_area: rbsim::JudgeArea,
-) -> (i32, i32) {
+) -> Result<(i32, i32), String> {
     use rbsim::geometry::{LINE_1P, LINE_2P};
     use rbsim::judge::{judge_rect, LONG_HEAD_MISS_C0, MIN_BOTTOM_HIT_Y};
 
     let (early_px, late_px) = if note.top {
-        let reach = judge_rect(note.kind, true, note.t190, note.isset, 0, 0, 0, judge_area)
-            .map_or(0, |rect| rect.y1);
+        let reach = judge_rect(
+            note.kind,
+            rbsim::ObjectPosition::Top,
+            note.t190,
+            note.isset,
+            0,
+            0,
+            0,
+            judge_area,
+        )
+        .map_or(0, |rect| rect.y1);
         (reach, reach)
     } else {
         let line = note.geo.judge_line(note.route_side);
@@ -134,7 +143,7 @@ fn local_touch_reach(
         ((line - gate).abs(), (pass - line).abs())
     };
 
-    let (points, cmds) = rbsim::actor::note_route_points(note);
+    let (points, cmds) = rbsim::actor::note_route_points(note)?;
     let mut total = 0.0_f64;
     let mut prev = points[0];
     let mut dir_y = 0.0_f64;
@@ -174,7 +183,7 @@ fn local_touch_reach(
         f64::from(note.fly_frames)
     };
     if total <= 0.0 || note.fly_frames <= 0 {
-        return (0, 0);
+        return Ok((0, 0));
     }
     let speed = total / flight_frames;
     let vy = (dir_y.abs() * speed).max(f64::EPSILON);
@@ -186,7 +195,7 @@ fn local_touch_reach(
     } else {
         frames(late_px)
     };
-    (early, late)
+    Ok((early, late))
 }
 
 fn merge_windows(mut windows: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
@@ -214,13 +223,13 @@ pub struct SfxGate {
 impl SfxGate {
     /// Build the gate for manual play only. AutoPlay and Preview return `None`, so every event is
     /// audible.
-    pub fn from_playback(playback: &Playback) -> Option<Self> {
+    pub fn from_playback(playback: &Playback) -> Result<Option<Self>, String> {
         if playback.options().mode != Mode::Game {
-            return None;
+            return Ok(None);
         }
-        Some(Self {
-            local_frames: LocalSoundFrames::collect(playback),
-        })
+        Ok(Some(Self {
+            local_frames: LocalSoundFrames::collect(playback)?,
+        }))
     }
 
     /// Whether a live judgement event should request its one-shot sound.
@@ -277,18 +286,18 @@ impl SfxGate {
 /// rival in manual play. AutoPlay keeps both halves; manual play keeps only unpaired opponent
 /// source objects, so local touch feedback remains the only local one-shot source and reflection
 /// targets stay on the live judgement path.
-pub fn automatic_sfx_schedule(playback: &Playback) -> Vec<AutomaticSfx> {
+pub fn automatic_sfx_schedule(playback: &Playback) -> Result<Vec<AutomaticSfx>, String> {
     let mode = playback.options().mode;
     if mode == Mode::Preview {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let gate = SfxGate::from_playback(playback);
+    let gate = SfxGate::from_playback(playback)?;
     let mut sim = Sim::new_autoplay(playback.runtime().clone(), playback.first_frame());
     let mut schedule = Vec::new();
     let mut seen = HashSet::new();
     let mut previous = 0;
     while sim.frame() < playback.end_frame() {
-        sim.step(&[]);
+        sim.step(&[])?;
         sim.compact_dead_actors();
         for event in &sim.log().events()[previous..] {
             let Some((key, hit)) = automatic_key(event) else {
@@ -317,7 +326,7 @@ pub fn automatic_sfx_schedule(playback: &Playback) -> Vec<AutomaticSfx> {
         }
         previous = sim.log().events().len();
     }
-    schedule
+    Ok(schedule)
 }
 
 fn automatic_key(event: &JudgementEvent) -> Option<(u8, bool)> {
@@ -337,7 +346,7 @@ mod tests {
 
     use rbsim::{EventKind, Grade, JudgementEvent, OnTimeOpponent, Sim};
 
-    use super::{automatic_key, automatic_sfx_schedule, AutomaticSfx, SfxGate};
+    use super::{automatic_key, automatic_sfx_schedule as schedule_result, AutomaticSfx, SfxGate};
     use crate::playback::{Mode, Options, Playback};
 
     fn tap(id: u8, side: u8, position: i16) -> serde_json::Value {
@@ -447,6 +456,10 @@ mod tests {
         .unwrap()
     }
 
+    fn automatic_sfx_schedule(playback: &Playback) -> Vec<AutomaticSfx> {
+        schedule_result(playback).expect("synthetic playback has a valid sound schedule")
+    }
+
     fn one_shots(
         sim: &mut Sim,
         end_frame: i32,
@@ -458,7 +471,8 @@ mod tests {
         let mut seen = HashSet::new();
         let mut previous = 0;
         while sim.frame() < end_frame {
-            sim.step(&[]);
+            sim.step(&[])
+                .expect("synthetic playback produces valid simulation steps");
             sim.compact_dead_actors();
             for event in &sim.log().events()[previous..] {
                 let Some((key, hit)) = automatic_key(event) else {
@@ -504,7 +518,9 @@ mod tests {
     #[test]
     fn manual_rival_source_is_scheduled_and_yields_to_a_local_object() {
         let playback = playback(&chart(true, true), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
+        let gate = SfxGate::from_playback(&playback)
+            .unwrap()
+            .expect("game playback has a sound gate");
         let rival = playback
             .runtime()
             .notes()
@@ -531,7 +547,9 @@ mod tests {
     #[test]
     fn manual_rival_source_keeps_its_voice_in_the_static_schedule_only() {
         let playback = playback(&chart(false, true), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
+        let gate = SfxGate::from_playback(&playback)
+            .unwrap()
+            .expect("game playback has a sound gate");
         let rival = playback
             .runtime()
             .notes()
@@ -547,7 +565,9 @@ mod tests {
     #[test]
     fn flam_guard_window_covers_adjacent_rounding_but_not_independent_hits() {
         let playback = playback(&chart(true, true), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
+        let gate = SfxGate::from_playback(&playback)
+            .unwrap()
+            .expect("game playback has a sound gate");
         let rival = playback
             .runtime()
             .notes()
@@ -565,39 +585,33 @@ mod tests {
     }
 
     #[test]
-    fn late_good_touch_window_mutes_a_rival_at_250ms() {
-        let playback = playback(&chart_with_rival_offset(0, 250), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
-        let rival = playback
-            .runtime()
-            .notes()
-            .iter()
-            .position(|note| !note.is_local())
-            .unwrap();
-        let rival_arrival = playback.runtime().note(rival).arrival();
-        assert!(!gate.scheduled_audible(&playback, &event(&playback, rival, rival_arrival)));
-        assert!(automatic_sfx_schedule(&playback).is_empty());
-    }
-
-    #[test]
-    fn early_good_touch_window_mutes_a_rival_at_250ms() {
-        let playback = playback(&chart_with_rival_offset(250, 0), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
-        let rival = playback
-            .runtime()
-            .notes()
-            .iter()
-            .position(|note| !note.is_local())
-            .unwrap();
-        let rival_arrival = playback.runtime().note(rival).arrival();
-        assert!(!gate.scheduled_audible(&playback, &event(&playback, rival, rival_arrival)));
-        assert!(automatic_sfx_schedule(&playback).is_empty());
+    fn early_and_late_good_touch_windows_mute_a_rival_at_250ms() {
+        for (local_start, rival_start) in [(0, 250), (250, 0)] {
+            let playback = playback(
+                &chart_with_rival_offset(local_start, rival_start),
+                Mode::Game,
+            );
+            let gate = SfxGate::from_playback(&playback)
+                .unwrap()
+                .expect("game playback has a sound gate");
+            let rival = playback
+                .runtime()
+                .notes()
+                .iter()
+                .position(|note| !note.is_local())
+                .unwrap();
+            let rival_arrival = playback.runtime().note(rival).arrival();
+            assert!(!gate.scheduled_audible(&playback, &event(&playback, rival, rival_arrival)));
+            assert!(automatic_sfx_schedule(&playback).is_empty());
+        }
     }
 
     #[test]
     fn manual_reflections_are_live_only_when_unpaired() {
         let unpaired = playback(&reflection_chart(false), Mode::Game);
-        let gate = SfxGate::from_playback(&unpaired).unwrap();
+        let gate = SfxGate::from_playback(&unpaired)
+            .unwrap()
+            .expect("unpaired game playback has a sound gate");
         let source_event = event(&unpaired, 0, unpaired.runtime().note(0).arrival());
         let target_arrival = unpaired.runtime().note(1).arrival();
         let target_event = event(&unpaired, 1, target_arrival);
@@ -610,7 +624,9 @@ mod tests {
         );
 
         let paired = playback(&reflection_chart(true), Mode::Game);
-        let gate = SfxGate::from_playback(&paired).unwrap();
+        let gate = SfxGate::from_playback(&paired)
+            .unwrap()
+            .expect("paired game playback has a sound gate");
         let target_arrival = paired.runtime().note(1).arrival();
         assert!(!gate.audible(&paired, &event(&paired, 1, target_arrival)));
         let mut point = event(&paired, 1, target_arrival);
@@ -623,7 +639,9 @@ mod tests {
     #[test]
     fn manual_rival_long_tails_never_use_the_live_path() {
         let playback = playback(&reflection_chart(false), Mode::Game);
-        let gate = SfxGate::from_playback(&playback).unwrap();
+        let gate = SfxGate::from_playback(&playback)
+            .unwrap()
+            .expect("game playback has a sound gate");
         let mut tail = event(&playback, 1, playback.runtime().note(1).arrival());
         tail.kind = EventKind::TailKeep;
         assert!(!gate.audible(&playback, &tail));
@@ -632,7 +650,7 @@ mod tests {
     #[test]
     fn autoplay_keeps_both_halves() {
         let playback = playback(&chart(true, true), Mode::Auto);
-        assert!(SfxGate::from_playback(&playback).is_none());
+        assert!(SfxGate::from_playback(&playback).unwrap().is_none());
     }
 
     #[test]
@@ -740,7 +758,9 @@ mod tests {
         ));
 
         let manual = playback(text, Mode::Game);
-        let gate = SfxGate::from_playback(&manual).unwrap();
+        let gate = SfxGate::from_playback(&manual)
+            .unwrap()
+            .expect("manual playback has a sound gate");
         let mut manual_sim = Sim::new(
             manual.runtime().clone(),
             manual.first_frame(),

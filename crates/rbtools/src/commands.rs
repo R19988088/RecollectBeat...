@@ -61,7 +61,10 @@ pub fn stats(src: &Path) -> Result<(), String> {
             }
         };
         *versions.entry(c.format_type).or_insert(0usize) += 1;
-        for n in c.ordered_views() {
+        for n in c
+            .ordered_views()
+            .map_err(|error| format!("{}: {error}", f.display()))?
+        {
             notes_total += 1;
             *kinds.entry(n.kind.code()).or_insert(0usize) += 1;
             *sides.entry(n.side.index() as u8).or_insert(0usize) += 1;

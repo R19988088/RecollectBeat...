@@ -26,7 +26,7 @@ impl Runtime {
     /// `player_side` is the chart half played by the local player (`request.player_side` in the
     /// game). In the arcade data both values occur: the verified 60 Hz run used 0, the verified
     /// uncapped run used 1. `seed` is the loader's 32-bit seed (`sheet+0xa4`).
-    pub fn build(chart: &Chart, seed: u32, player_side: u8) -> Runtime {
+    pub fn build(chart: &Chart, seed: u32, player_side: u8) -> Result<Runtime, String> {
         Runtime::build_with_speed(chart, seed, player_side, 1.0)
     }
 
@@ -38,16 +38,29 @@ impl Runtime {
     /// of both halves becomes `is_local`, so both judgement lines are touch-driven and the
     /// opponent policy never fires. Score and gauge merge into player 0 in this mode — a
     /// deliberate single-player approximation, since per-half scoring is a separate feature.
-    pub fn build_with_speed(chart: &Chart, seed: u32, player_side: u8, speed: f32) -> Runtime {
-        assert!(player_side <= 2, "player_side must be 0, 1 or 2 (dual)");
-        let geo = Geo::new(speed);
+    pub fn build_with_speed(
+        chart: &Chart,
+        seed: u32,
+        player_side: u8,
+        speed: f32,
+    ) -> Result<Runtime, String> {
+        let problems = chart.validate();
+        if !problems.is_empty() {
+            return Err(problems.to_string());
+        }
+        if player_side > 2 {
+            return Err(format!(
+                "player_side {player_side} must be 0, 1 or 2 (dual)"
+            ));
+        }
+        let geo = Geo::new(speed)?;
         let n = chart.notes.len();
         let mut notes: Vec<RuntimeNote> = Vec::with_capacity(n);
 
         // ---- parse: frames, +0x15c, +0x160, slide remap, +0x148 --------------------------------
         for (index, chart_note) in chart.notes.iter().enumerate() {
             let kind = Kind::from_code(chart_note.kind)
-                .unwrap_or_else(|| panic!("note {index}: unknown kind {}", chart_note.kind));
+                .ok_or_else(|| format!("note {index}: unknown kind {}", chart_note.kind))?;
             let top = chart_note.is_top();
             let mut start_frames = frames_from_millis(i64::from(chart_note.starttime));
             start_frames = start_frames.max(-150);
@@ -121,9 +134,9 @@ impl Runtime {
             }
         }
         for i in 0..n {
-            let (kind, top) = (notes[i].kind, notes[i].top);
+            let (kind, position) = (notes[i].kind, notes[i].object_position());
             let dur = match kind {
-                Kind::Long => notes[i].lol_frames + conflict_tail_offset(top),
+                Kind::Long => notes[i].lol_frames + conflict_tail_offset(position),
                 Kind::SwitchLong => {
                     let points = &so_by_note[i];
                     let base = if points.is_empty() {
@@ -134,14 +147,14 @@ impl Runtime {
                             .iter()
                             .copied()
                             .max_by_key(|&k| chart.sopoints[k].id)
-                            .expect("non-empty");
+                            .ok_or_else(|| format!("note {i}: missing switch point"))?;
                         let last = &chart.sopoints[last];
                         frames_from_millis(i64::from(
                             (last.starttime + last.flytime)
                                 - (chart.notes[i].starttime + chart.notes[i].flytime),
                         ))
                     };
-                    base + conflict_tail_offset(top)
+                    base + conflict_tail_offset(position)
                 }
                 _ => {
                     if !notes[i].is_chained() {
@@ -161,7 +174,7 @@ impl Runtime {
                             + notes[cur].start_frames
                             - notes[i].start_frames;
                         if notes[cur].kind == Kind::Long {
-                            delta + notes[cur].lol_frames + conflict_tail_offset(top)
+                            delta + notes[cur].lol_frames + conflict_tail_offset(position)
                         } else {
                             delta + 7
                         }
@@ -264,7 +277,7 @@ impl Runtime {
             if notes[i].is_chain_member() {
                 let root = notes[i]
                     .chain_last_index()
-                    .expect("chain member without a preceding note");
+                    .ok_or_else(|| format!("note {i}: chain member without a preceding note"))?;
                 notes[i].final_slot = notes[root].final_slot;
                 continue;
             }
@@ -278,7 +291,13 @@ impl Runtime {
                 };
                 if (0..=2).contains(&p) {
                     let arrival = notes[i].arrival();
-                    maker.reserve(p, arrival, notes[i].dur154, notes[i].player_index(), false);
+                    maker.reserve(
+                        p,
+                        arrival,
+                        notes[i].dur154,
+                        notes[i].player_index(),
+                        crate::LaneReservation::LaneOnly,
+                    );
                 }
                 continue;
             }
@@ -310,7 +329,7 @@ impl Runtime {
                             arrival,
                             notes[i].dur154,
                             notes[i].player_index(),
-                            true,
+                            crate::LaneReservation::Adjacent,
                         );
                     }
                 }
@@ -319,7 +338,7 @@ impl Runtime {
                 notes[i].dur154,
                 arrival,
                 notes[i].player_index(),
-                false,
+                crate::ObjectPosition::Bottom,
                 &notes[i].mask,
             );
             notes[i].final_slot = if lane >= 0 { lane + 9 } else { 8 };
@@ -406,13 +425,15 @@ impl Runtime {
             .iter()
             .enumerate()
             .map(|(i, note)| {
-                if let Some(source) = note.source_index() {
-                    notes[source].target_point()
+                let entry = if let Some(source) = note.source_index() {
+                    notes[source].target_point()?
                 } else {
                     geo.entry_point(root_lane[i], note.route_side, note.t190)
-                }
+                        .ok_or_else(|| format!("note {i}: invalid entry lane {}", root_lane[i]))?
+                };
+                Ok(entry)
             })
-            .collect();
+            .collect::<Result<_, String>>()?;
         for (note, entry) in notes.iter_mut().zip(entries) {
             note.entry = entry;
         }
@@ -421,7 +442,7 @@ impl Runtime {
         let (note_tempos, field_tempos) = load_tempos(chart);
         let (base_objects, reflec_limits) = result_counts(&notes, chart);
 
-        Runtime {
+        Ok(Runtime {
             notes,
             base_objects,
             reflec_limits,
@@ -430,7 +451,7 @@ impl Runtime {
             note_tempos,
             field_tempos,
             geo,
-        }
+        })
     }
 }
 
@@ -517,8 +538,8 @@ fn normalized_slot(position: i16) -> i32 {
 }
 
 /// Tail offset included in the conflict window (`+0x154`) for the two route families.
-pub(super) fn conflict_tail_offset(top: bool) -> i32 {
-    if top {
+pub(super) fn conflict_tail_offset(position: crate::ObjectPosition) -> i32 {
+    if position == crate::ObjectPosition::Top {
         7
     } else {
         9
@@ -623,7 +644,7 @@ mod tests {
 
     #[test]
     fn conflict_tail_offset_is_canonical() {
-        assert_eq!(conflict_tail_offset(true), 7);
-        assert_eq!(conflict_tail_offset(false), 9);
+        assert_eq!(conflict_tail_offset(crate::ObjectPosition::Top), 7);
+        assert_eq!(conflict_tail_offset(crate::ObjectPosition::Bottom), 9);
     }
 }

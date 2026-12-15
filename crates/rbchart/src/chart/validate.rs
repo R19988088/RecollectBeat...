@@ -124,7 +124,7 @@ impl Chart {
             // The loader resolves entries and route templates in array order: a reflection
             // source and a chain predecessor must already have their final slot, and a chain
             // successor must still be ahead of the current note. Forward or cyclic links leave
-            // final_slot at -1 and panic inside the slot geometry.
+            // final_slot at -1 without a pixel position in the slot geometry.
             if n.source_index().is_some_and(|source| source >= i) {
                 p.push(at(
                     "source",

@@ -45,6 +45,54 @@ pub mod runtime;
 pub mod score;
 pub mod sim;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ObjectPosition {
+    Bottom,
+    Top,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ScreenHalf {
+    Upper,
+    Lower,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RouteHand {
+    Left,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaneReservation {
+    LaneOnly,
+    Adjacent,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoteDuration {
+    Brief,
+    Long,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContactState {
+    Held,
+    Released,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SimulationMode {
+    Standard,
+    AutoPlay,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchPointOrder {
+    Intermediate,
+    Last,
+}
+
 pub use actor::Actor;
 pub use geometry::{lane_slot_from_x, xslot, Geo, LINE_1P, LINE_2P, SCREEN_H, SCREEN_W};
 pub use judge::{

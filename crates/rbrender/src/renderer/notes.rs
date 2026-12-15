@@ -19,7 +19,7 @@ use crate::animation::Role;
 pub(super) fn push_chain_links(
     out: &mut Vec<Instance>,
     scene: &Scene,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
     skin: Option<&Skin>,
     visible: &FxHashMap<u32, usize>,
     blue_indices: &[usize],
@@ -42,7 +42,7 @@ fn push_chain_link(
     note: &SceneNote,
     next: &SceneNote,
     skin: Option<&Skin>,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
 ) {
     //, /. The belt uses the two integer head
     // positions. It is suppressed below half an orb diameter.
@@ -90,7 +90,9 @@ fn push_chain_link(
             sin,
             cos,
         );
-        out.last_mut().unwrap().flags |= 8;
+        if let Some(instance) = out.last_mut() {
+            instance.flags |= 8;
+        }
     }
 }
 
@@ -98,7 +100,7 @@ fn push_textured_note(
     out: &mut Vec<Instance>,
     note: &SceneNote,
     skin: &Skin,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
     scale: f32,
 ) -> bool {
     let (note_x, note_y) = note_position(note);
@@ -147,7 +149,7 @@ pub(super) fn push_douji_rings(
     out: &mut Vec<Instance>,
     note: &SceneNote,
     skin: Option<&Skin>,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
     scale: f32,
     style: MultiFx,
 ) {
@@ -235,7 +237,7 @@ pub(super) fn push_collection_marks(
     clips: NoteClips,
     skin: Option<&Skin>,
     object_scale: f32,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
 ) {
     // /: the history marker has its own effect pool and follows the
     // head or SO action point. A partial imported package can replace any one.
@@ -338,7 +340,7 @@ fn draw_slide(
     skin: Option<&Skin>,
     clips: NoteClips,
     scale: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) -> bool {
     let (movie, role, glow_x_scale) = match (note.slide_variant, note.red) {
         (0, true) => (Role::SlideBigRed, HotRole::WideBigLocal, 2.6992188),
@@ -391,7 +393,7 @@ fn draw_slide(
 pub(super) fn push_note(
     out: &mut Vec<Instance>,
     note: &SceneNote,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
     skin: Option<&Skin>,
     scale: f32,
     clips: NoteClips,
@@ -424,11 +426,11 @@ pub(super) fn fallback_head(
     out: &mut Vec<Instance>,
     note: &SceneNote,
     scale: f32,
-    surface_srgb: bool,
+    surface_srgb: super::ColorSpace,
 ) {
     let kind = note.head_kind;
     let alpha = note.opacity();
-    let mut color = note_color(kind, note.top, note.red);
+    let mut color = note_color(kind, note);
     color[3] *= alpha;
     // The exported arcade heads are 72x72 for taps, slides, long notes and switch notes. The
     // slide's wider judgement rectangle is an input rule, so it does not widen the sprite;
@@ -470,13 +472,14 @@ pub(super) fn fallback_head(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
     use crate::renderer::Sprite;
     use rbviewer_core::{time_at_frame, Mode, Options, Playback};
 
     fn synthetic_note() -> SceneNote {
         let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
         let mut play = Playback::from_json(chart, Options::default()).unwrap();
-        play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
+        let _ = play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
         play.scene().notes.remove(0)
     }
 
@@ -496,7 +499,14 @@ mod tests {
         for age in [0, 5, 10, 19, 20] {
             note.age = age;
             let mut out = Vec::new();
-            push_note(&mut out, &note, false, Some(&skin), 1.0, NoteClips(None));
+            push_note(
+                &mut out,
+                &note,
+                ColorSpace::Linear,
+                Some(&skin),
+                1.0,
+                NoteClips(None),
+            );
             let progress = age as f32 / 20.0;
             let scale = 0.7 + 0.3 * progress;
             assert_eq!(out.len(), 1);
@@ -509,7 +519,14 @@ mod tests {
         note.waiting = false;
         note.age = 21;
         let mut out = Vec::new();
-        push_note(&mut out, &note, false, Some(&skin), 1.0, NoteClips(None));
+        push_note(
+            &mut out,
+            &note,
+            ColorSpace::Linear,
+            Some(&skin),
+            1.0,
+            NoteClips(None),
+        );
         assert_eq!(out[0].half, [sprite.w as f32 * 0.5, sprite.h as f32 * 0.5]);
         assert_eq!(out[0].color[3], 1.0);
     }
@@ -533,7 +550,14 @@ mod tests {
         for age in [0, 5, 10, 20] {
             note.age = age;
             let mut out = Vec::new();
-            push_note(&mut out, &note, false, Some(&skin), 1.0, NoteClips(None));
+            push_note(
+                &mut out,
+                &note,
+                ColorSpace::Linear,
+                Some(&skin),
+                1.0,
+                NoteClips(None),
+            );
             let progress = age as f32 / 20.0;
             let scale = 0.7 + 0.3 * progress;
             assert_eq!(out.len(), 2);
@@ -576,7 +600,7 @@ mod tests {
     fn collection_marks_keep_their_own_loop_at_a_switch_boundary() {
         let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
         let mut play = Playback::from_json(chart, Options::default()).unwrap();
-        play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
+        let _ = play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
         let mut note = play.scene().notes.remove(0);
         let skin = Skin::builtin();
         for (variant, width) in [(0, 400.), (1, 280.)] {
@@ -587,7 +611,14 @@ mod tests {
                 note.collection_points =
                     vec![((300., 400.), 60), ((310., 440.), 61), ((320., 480.), 62)];
                 let mut out = vec![];
-                push_collection_marks(&mut out, &note, NoteClips(None), Some(&skin), 1., false);
+                push_collection_marks(
+                    &mut out,
+                    &note,
+                    NoteClips(None),
+                    Some(&skin),
+                    1.,
+                    ColorSpace::Linear,
+                );
                 assert_eq!(out.len(), 4);
                 let size = if variant == 0 { "big" } else { "small" };
                 let sprite = skin
@@ -609,7 +640,7 @@ mod tests {
     fn slide_plate_and_two_step_glints_follow_the_playable_variant() {
         let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
         let mut play = Playback::from_json(chart, Options::default()).unwrap();
-        play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
+        let _ = play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
         let mut note = play.scene().notes.into_iter().next().unwrap();
         note.kind = Kind::Slide.code();
         note.head_kind = Kind::Slide;
@@ -640,7 +671,14 @@ mod tests {
         };
         let draw = |note: &SceneNote| {
             let mut out = vec![];
-            push_note(&mut out, note, false, Some(&skin), 1.0, NoteClips(None));
+            push_note(
+                &mut out,
+                note,
+                ColorSpace::Linear,
+                Some(&skin),
+                1.0,
+                NoteClips(None),
+            );
             out
         };
         for (variant, red, w) in [(0, true, 360.0), (1, false, 240.0)] {
@@ -686,7 +724,7 @@ mod tests {
             },
         )
         .unwrap();
-        play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
+        let _ = play.advance_to(time_at_frame(play.runtime().note(0).arrival() - 3));
         let mut head = play.scene().notes.into_iter().next().unwrap();
         head.kind = Kind::Tap.code();
         head.x = 200.0;
@@ -720,13 +758,13 @@ mod tests {
         for distance in [0.0, 35.0, 36.0] {
             next.y = head.y - distance;
             out.clear();
-            push_chain_link(&mut out, &head, &next, Some(&skin), false);
+            push_chain_link(&mut out, &head, &next, Some(&skin), ColorSpace::Linear);
             assert_eq!(out.len(), usize::from(distance >= 36.0));
         }
         next.x = head.x + 60.0;
         next.y = head.y - 80.0;
         out.clear();
-        push_chain_link(&mut out, &head, &next, Some(&skin), false);
+        push_chain_link(&mut out, &head, &next, Some(&skin), ColorSpace::Linear);
         let belt = &out[0];
         assert_eq!(belt.flags, 9);
         assert_eq!(belt.color[3], 0.125);

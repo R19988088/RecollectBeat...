@@ -23,13 +23,13 @@ pub struct SkinSource {
 }
 
 pub fn decode_skin(source: &SkinSource) -> Result<DecodedSkin, String> {
-    decode_png_rgba(&source.png, source.manifest_json.clone())
+    decode_png_rgba(&source.png, &source.manifest_json)
 }
 
 /// Decodes a PNG into RGBA8. The atlas must already be 8-bit RGBA; anything else is rejected
 /// rather than silently converted, because `pack.py` output is deterministic RGBA and a
 /// mismatch means the wrong file was bundled.
-pub fn decode_png_rgba(bytes: &[u8], manifest_json: String) -> Result<DecodedSkin, String> {
+pub fn decode_png_rgba(bytes: &[u8], manifest_json: &str) -> Result<DecodedSkin, String> {
     let (info, pixels) = read_png(bytes, png::Transformations::IDENTITY)?;
     if info.color_type != png::ColorType::Rgba || info.bit_depth != png::BitDepth::Eight {
         return Err(format!(
@@ -41,7 +41,7 @@ pub fn decode_png_rgba(bytes: &[u8], manifest_json: String) -> Result<DecodedSki
         pixels,
         width: info.width,
         height: info.height,
-        manifest_json,
+        manifest_json: manifest_json.to_owned(),
     })
 }
 
@@ -199,7 +199,7 @@ pub fn decode_archive_assets(
                         animation_png(bytes)
                             .map_err(|error| format!("{}: {name}: {error}", archive.archive))?,
                     );
-                    decoded.insert(name.clone(), Arc::clone(&image));
+                    decoded.insert(name.to_owned(), Arc::clone(&image));
                     Ok(image)
                 }
             })
@@ -245,16 +245,6 @@ pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, 
         touch = touch.or(compiled.card_touch);
         pitch = pitch.or(compiled.card_pitch);
         result_layouts.extend(compiled.result_layouts);
-        let archive_hud_swing = compiled.hud_swing.clone();
-        let archive_hard_hud_swing = compiled.hard_hud_swing.clone();
-        let archive_hard_bar_swing = compiled.hard_bar_swing.clone();
-        if archive_hud_swing.is_some() {
-            hud_swing = archive_hud_swing.clone();
-        }
-        if archive_hard_hud_swing.is_some() {
-            hard_hud_swing = archive_hard_hud_swing.clone();
-            hard_bar_swing = archive_hard_bar_swing.clone();
-        }
         let mut clips = Vec::new();
         for (role, animation) in compiled.clips {
             let images = animation
@@ -264,7 +254,7 @@ pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, 
                 .map(|(index, name)| {
                     if let Some(bytes) = cache.get(name) {
                         return Ok(AnimationImageSource::Png {
-                            name: name.clone(),
+                            name: name.to_owned(),
                             bytes: std::sync::Arc::clone(bytes),
                         });
                     }
@@ -281,9 +271,9 @@ pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, 
                         }
                     };
                     let bytes: std::sync::Arc<[u8]> = bytes.into();
-                    cache.insert(name.clone(), std::sync::Arc::clone(&bytes));
+                    cache.insert(name.to_owned(), std::sync::Arc::clone(&bytes));
                     Ok(AnimationImageSource::Png {
-                        name: name.clone(),
+                        name: name.to_owned(),
                         bytes,
                     })
                 })
@@ -294,12 +284,19 @@ pub fn load_animations(directory: &std::path::Path) -> Result<LoadedAnimations, 
                 images,
             });
         }
+        if compiled.hud_swing.is_some() {
+            hud_swing = compiled.hud_swing.clone();
+        }
+        if compiled.hard_hud_swing.is_some() {
+            hard_hud_swing = compiled.hard_hud_swing.clone();
+            hard_bar_swing = compiled.hard_bar_swing.clone();
+        }
         sources.push(AnimationArchiveSource {
             archive,
             clips,
-            hud_swing: archive_hud_swing,
-            hard_hud_swing: archive_hard_hud_swing,
-            hard_bar_swing: archive_hard_bar_swing,
+            hud_swing: compiled.hud_swing,
+            hard_hud_swing: compiled.hard_hud_swing,
+            hard_bar_swing: compiled.hard_bar_swing,
         });
     }
     Ok(LoadedAnimations {
@@ -457,7 +454,7 @@ mod tests {
                 .write_image_data(&[255u8, 0, 0, 255].repeat(8))
                 .expect("pixels");
         }
-        let skin = decode_png_rgba(&encoded, "{}".to_owned()).expect("decode");
+        let skin = decode_png_rgba(&encoded, "{}").expect("decode");
         assert_eq!((skin.width, skin.height), (4, 2));
         assert_eq!(skin.pixels.len(), 4 * 2 * 4);
         assert_eq!(&skin.pixels[..4], &[255, 0, 0, 255]);
@@ -484,7 +481,7 @@ mod tests {
                 .write_image_data(&[0u8, 0, 0].repeat(4))
                 .expect("pixels");
         }
-        let error = match decode_png_rgba(&encoded, "{}".to_owned()) {
+        let error = match decode_png_rgba(&encoded, "{}") {
             Ok(_) => panic!("rgb input must be rejected"),
             Err(error) => error,
         };
@@ -493,6 +490,6 @@ mod tests {
 
     #[test]
     fn rejects_garbage() {
-        assert!(decode_png_rgba(b"not a png", "{}".to_owned()).is_err());
+        assert!(decode_png_rgba(b"not a png", "{}").is_err());
     }
 }

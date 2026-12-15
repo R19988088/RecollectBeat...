@@ -2,7 +2,7 @@
 //! ). Each imported clip overrides its own fallback.
 use super::primitives::{push_rect, push_rotated_rect, push_sprite_rotated};
 use super::skin::HotRole;
-use super::{Instance, Skin};
+use super::{ColorSpace, Instance, Skin};
 use crate::animation::Role;
 use rbviewer_core::layout::{PLAY_H, PLAY_W};
 
@@ -31,9 +31,11 @@ pub(super) fn backdrop(out: &mut Vec<Instance>, age: i32) {
         PLAY_H,
         0.0,
         [0.0, 0.0, 0.0, byte as f32 / 255.0],
-        false,
+        ColorSpace::Linear,
     );
-    out.last_mut().unwrap().flags = 64;
+    if let Some(instance) = out.last_mut() {
+        instance.flags = 64;
+    }
 }
 
 pub(super) struct Beam {
@@ -76,9 +78,9 @@ impl Beam {
         out: &mut Vec<Instance>,
         (x, y): (i32, i32),
         age: i32,
-        upper: bool,
+        half: super::Half,
         skin: Option<&Skin>,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         // AFP stores scale in units of 1/1024. Step 10 holds the ninth pose.
         let (sx, sy) = match age {
@@ -88,8 +90,12 @@ impl Beam {
         };
         let w = 72.0 * sx as f32 / 1024.0;
         let h = 720.0 * sy as f32 / 1024.0;
-        let cy = y as f32 + if upper { h / 2.0 } else { -h / 2.0 };
-        let rotation = if upper { std::f32::consts::PI } else { 0.0 };
+        let cy = y as f32 + if half.is_upper() { h / 2.0 } else { -h / 2.0 };
+        let rotation = if half.is_upper() {
+            std::f32::consts::PI
+        } else {
+            0.0
+        };
         if let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hot(self.hot)?))) {
             push_sprite_rotated(
                 out, x as f32, cy, w, h, sprite, sk.atlas_w, sk.atlas_h, [1.0; 4], srgb, rotation,
@@ -98,7 +104,9 @@ impl Beam {
         } else {
             let [r, g, b] = self.rgb.map(|n| f32::from(n) / 255.0);
             push_rotated_rect(out, x as f32, cy, w, h, 0.0, [r, g, b, 1.0], srgb, rotation);
-            out.last_mut().unwrap().flags = 256 | 8;
+            if let Some(instance) = out.last_mut() {
+                instance.flags = 256 | 8;
+            }
         }
     }
 }
@@ -106,6 +114,7 @@ impl Beam {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::{ColorSpace, Half};
 
     #[test]
     fn second_finish_restarts_the_scrim_only_after_it_ends() {
@@ -126,7 +135,14 @@ mod tests {
                 (59, 20, 1124),
             ] {
                 let mut out = Vec::new();
-                BEAMS[1].draw(&mut out, (380, 600), age, upper, None, false);
+                BEAMS[1].draw(
+                    &mut out,
+                    (380, 600),
+                    age,
+                    if upper { Half::Upper } else { Half::Lower },
+                    None,
+                    ColorSpace::Linear,
+                );
                 let beam = &out[0];
                 assert_eq!(
                     beam.half,
@@ -140,7 +156,14 @@ mod tests {
         }
         let mut out = Vec::new();
         for age in [0, 60, 119, 120] {
-            BEAMS[3].draw(&mut out, (20, 30), age, false, None, false);
+            BEAMS[3].draw(
+                &mut out,
+                (20, 30),
+                age,
+                Half::Lower,
+                None,
+                ColorSpace::Linear,
+            );
         }
         assert!(out.is_empty());
     }

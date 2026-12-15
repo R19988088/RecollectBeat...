@@ -118,9 +118,11 @@ pub struct NoteView {
 
 impl NoteView {
     /// Build the view of the note at `index`.
-    pub fn from_note(index: usize, n: &Note) -> NoteView {
-        let kind = Kind::from_code(n.kind).expect("validated chart");
-        let side = Side::from_code(n.side).expect("validated chart");
+    pub fn from_note(index: usize, n: &Note) -> Result<NoteView, String> {
+        let kind = Kind::from_code(n.kind)
+            .ok_or_else(|| format!("note {index}: unknown kind {}", n.kind))?;
+        let side = Side::from_code(n.side)
+            .ok_or_else(|| format!("note {index}: unknown side {}", n.side))?;
         let top = n.is_top();
         // Bottom: `position` 0..=6 counts from the right, so the lane is 6 - position (the reflec
         // simulator's mapping and the arcade data agree). Top: position 0..=2 selects the slot.
@@ -131,7 +133,7 @@ impl NoteView {
         } else {
             (Some((6 - n.position).clamp(0, 6) as u8), None)
         };
-        NoteView {
+        Ok(NoteView {
             index,
             id: n.id,
             kind,
@@ -146,6 +148,6 @@ impl NoteView {
             reflected_from: n.source_index().map(|index| index as u16),
             chained: n.is_chained(),
             chain_next: n.chain_next_index().map(|index| index as u16),
-        }
+        })
     }
 }

@@ -52,7 +52,7 @@ impl PreviewImport {
     pub fn finish(
         &mut self,
         renderer: &mut rbrender::Renderer,
-        linear: bool,
+        filter: rbrender::TextureFilter,
     ) -> Result<String, JsValue> {
         let animation = self
             .animation
@@ -69,7 +69,7 @@ impl PreviewImport {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let (frames, size, origin) = renderer
-            .install_preview(animation, images, linear)
+            .install_preview(animation, images, filter)
             .map_err(js_error)?;
         self.images.clear();
         Ok(serde_json::json!({

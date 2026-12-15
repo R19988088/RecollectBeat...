@@ -8,9 +8,10 @@ pub(super) fn draw(
     out: &mut Vec<Instance>,
     impact: &SceneImpact,
     skin: &Skin,
-    alternate: bool,
-    srgb: bool,
+    style: crate::HitStyle,
+    srgb: super::ColorSpace,
 ) -> bool {
+    let alternate = style == crate::HitStyle::Alternate;
     let (x, y) = (impact.x as f32, impact.y as f32);
     let age = impact.age as u32;
     let mut draw = |sprite: &Sprite, cy, w, h| {
@@ -59,6 +60,7 @@ pub(super) fn draw(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
     use rustc_hash::FxHashMap;
 
     #[test]
@@ -109,7 +111,17 @@ mod tests {
                     age,
                     kind,
                 };
-                draw(&mut out, &e, &skin, alternate, false);
+                draw(
+                    &mut out,
+                    &e,
+                    &skin,
+                    if alternate {
+                        crate::HitStyle::Alternate
+                    } else {
+                        crate::HitStyle::Standard
+                    },
+                    ColorSpace::Linear,
+                );
                 out
             };
             for age in 0..40 {

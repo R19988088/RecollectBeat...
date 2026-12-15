@@ -136,13 +136,18 @@ fn draw_fill(
         false,
         true,
     );
-    let fill = out.last_mut().unwrap();
+    let Some(fill) = out.last_mut() else {
+        return;
+    };
     let fraction = width / (2.0 * fill.half[0]);
     fill.uv_max[0] = fill.uv_min[0] + (fill.uv_max[0] - fill.uv_min[0]) * fraction;
     fill.half[0] = width * 0.5;
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Gauge sprite placement retains independent layout and atlas inputs."
+)]
 fn draw_sprite(
     out: &mut Vec<Instance>,
     skin: Option<&Skin>,
@@ -150,7 +155,7 @@ fn draw_sprite(
     x: f32,
     y: f32,
     alpha: f32,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) -> bool {
     let (Some(skin), Some(sprite)) = (skin, sprite) else {
         return false;
@@ -175,16 +180,19 @@ pub(super) fn has_counter_row(skin: &Skin) -> bool {
 }
 
 impl NoteClips<'_> {
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Gauge rendering keeps scene, palette, and layout inputs explicit."
+    )]
     pub fn gauges(
         self,
         out: &mut Vec<Instance>,
         scene: &Scene,
         skin: Option<&Skin>,
         colors: (bool, bool),
-        show_rival: bool,
+        show_rival: crate::OpponentVisibility,
         hud_x: f32,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         let Some(charge) = scene.display_gauges else {
             return;
@@ -193,14 +201,38 @@ impl NoteClips<'_> {
         if let Some(hud) = hud {
             draw_sprite(out, skin, hud.base_you.as_ref(), hud_x, 968.0, 1.0, srgb);
         }
-        self.jr_gauge(out, skin, charge[0], hud_x, 947.0, colors.1, srgb);
+        self.jr_gauge(
+            out,
+            skin,
+            charge[0],
+            hud_x,
+            947.0,
+            if colors.1 {
+                crate::Palette::Red
+            } else {
+                crate::Palette::Blue
+            },
+            srgb,
+        );
         self.clear_gauge(out, skin, hud_x, scene.clear_display);
-        if show_rival {
+        if show_rival.is_shown() {
             let y = scene.geo.line_opponent as f32 + 156.0;
             if let Some(hud) = hud {
                 draw_sprite(out, skin, hud.base_rival.as_ref(), hud_x, y, 1.0, srgb);
             }
-            self.jr_gauge(out, skin, charge[1], hud_x, y - 6.0, colors.0, srgb);
+            self.jr_gauge(
+                out,
+                skin,
+                charge[1],
+                hud_x,
+                y - 6.0,
+                if colors.0 {
+                    crate::Palette::Red
+                } else {
+                    crate::Palette::Blue
+                },
+                srgb,
+            );
         }
         if let Some(hud) = hud.filter(|hud| hud.counter_row) {
             let anchors = [
@@ -272,408 +304,10 @@ impl NoteClips<'_> {
         }
     }
 
-    /// HARD/HP HUD from `gmparts/gmbase_01`.
-    ///
-    /// The layout is the original's HP presentation: the versus bar at y=615 (frame
-    /// `reflesia_life_gauge_line`, fills anchored on the centre), the two Just Reflec
-    /// panels at y=360/956, YOUR/RIVAL HP digits at y=711/518, combos at y=783/300 and
-    /// the HARD judge row at y=973. The body shakes with `gmbase_01`; the bar rides its
-    /// own curve, 0.35/0.65/0.95 px right of the body on frames 5-7.
-    #[allow(clippy::too_many_arguments)]
-    pub fn hard_hud(
-        self,
-        out: &mut Vec<Instance>,
-        scene: &Scene,
-        skin: Option<&Skin>,
-        colors: (bool, bool),
-        show_rival: bool,
-        hud_x: f32,
-        bar_x: f32,
-        srgb: bool,
-    ) {
-        let hud = skin.map(Skin::hud);
-        // Versus HP bar: the frame carries the baked YOUR/RIVAL HP letters.
-        if !draw_sprite(
-            out,
-            skin,
-            hud.and_then(|hud| hud.life_line.as_ref()),
-            bar_x,
-            615.0,
-            1.0,
-            srgb,
-        ) {
-            builtin_life_bar(out, bar_x, srgb);
-        }
-        self.life_gauge(out, skin, scene.life[1], hud_x + 140.0, 615.0, true, srgb);
-        self.life_gauge(out, skin, scene.life[0], hud_x - 140.0, 615.0, false, srgb);
-        // Just Reflec panels. The HARD judge row lives inside the lower panel.
-        if let Some(charge) = scene.display_gauges {
-            if show_rival {
-                draw_sprite(
-                    out,
-                    skin,
-                    hud.and_then(|hud| hud.base_rival.as_ref()),
-                    hud_x,
-                    360.0,
-                    1.0,
-                    srgb,
-                );
-                self.jr_gauge(out, skin, charge[1], hud_x, 354.0, colors.0, srgb);
-            }
-            draw_sprite(
-                out,
-                skin,
-                hud.and_then(|hud| hud.hard_base_you.as_ref()),
-                hud_x,
-                956.0,
-                1.0,
-                srgb,
-            );
-            self.jr_gauge(out, skin, charge[0], hud_x, 947.0, colors.1, srgb);
-        }
-        // HP labels and digits.
-        let you_label = hud.and_then(|hud| hud.life_side_labels[usize::from(!colors.1)].as_ref());
-        let rival_label =
-            hud.and_then(|hud| hud.life_side_labels[2 + usize::from(!colors.0)].as_ref());
-        // The built-in skin packs the two words as `life_labels` cells 0..3
-        // (YOU red/blue, RIVAL red/blue); a reference atlas carries them per side.
-        let label = |out: &mut Vec<_>, sprite: Option<&Sprite>, cell: u32, x, y| {
-            if draw_sprite(out, skin, sprite, x, y, 1.0, srgb) {
-                return;
-            }
-            if let Some((sk, sprite)) = skin
-                .zip(hud)
-                .and_then(|(sk, hud)| Some((sk, hud.life_labels.as_ref()?.cell(cell, 4, 1)?)))
-            {
-                push_sprite(
-                    out,
-                    x,
-                    y,
-                    sprite.w as f32,
-                    sprite.h as f32,
-                    &sprite,
-                    sk.atlas_w,
-                    sk.atlas_h,
-                    [1.0; 4],
-                    srgb,
-                );
-            }
-        };
-        label(out, rival_label, if colors.0 { 2 } else { 3 }, hud_x, 580.0);
-        self.life_digits(out, skin, scene.life[1], hud_x, 518.0, srgb);
-        label(out, you_label, if colors.1 { 0 } else { 1 }, hud_x, 651.0);
-        self.life_digits(out, skin, scene.life[0], hud_x, 711.0, srgb);
-        // Combos: the label is always visible, the digits only while the combo runs.
-        let rival_unbroken = scene.score_readouts[1].is_some_and(|readout| readout.unbroken);
-        let you_unbroken = scene.score_readouts[0].is_some_and(|readout| readout.unbroken);
-        if show_rival {
-            self.combo_row(
-                out,
-                skin,
-                scene.score_readouts[1].map_or(0, |readout| readout.combo),
-                hud_x,
-                300.0,
-                269.0,
-                rival_unbroken,
-                srgb,
-            );
-        }
-        self.combo_row(
-            out,
-            skin,
-            scene.score_readouts[0].map_or(0, |readout| readout.combo),
-            hud_x,
-            783.0,
-            815.0,
-            you_unbroken,
-            srgb,
-        );
-        // HARD judge row: the lower panel's own anchors (reflesia_gauge_you).
-        if let Some(hud) = hud.filter(|hud| hud.counter_row) {
-            let anchors = [
-                (488, 973, 540),
-                (405, 973, 459),
-                (322, 973, 375),
-                (238, 973, 292),
-                (156, 973, 208),
-            ];
-            for ((label, (x, y, right)), mut value) in
-                hud.count_labels.iter().zip(anchors).zip(scene.judge_counts)
-            {
-                let alpha = if value == 0 { 0.5 } else { 1.0 };
-                draw_sprite(
-                    out,
-                    skin,
-                    label.as_ref(),
-                    hud_x - 257.0 + x as f32,
-                    y as f32,
-                    alpha,
-                    srgb,
-                );
-                for digit in 0..4 {
-                    draw_sprite(
-                        out,
-                        skin,
-                        hud.count_digits[(value % 10) as usize].as_ref(),
-                        hud_x - 257.0 + (right - 9 * digit) as f32,
-                        972.0,
-                        alpha,
-                        srgb,
-                    );
-                    value /= 10;
-                }
-            }
-            // The HARD scene places the AR digits to the left of its decimal point.
-            let mut rate = scene.achievement_tenths;
-            for (i, x) in [473, 464, 456, 447].into_iter().enumerate() {
-                if i > 1 && rate == 0 {
-                    break;
-                }
-                let table = if i == 0 {
-                    &hud.ars_digits
-                } else {
-                    &hud.ar_digits
-                };
-                draw_sprite(
-                    out,
-                    skin,
-                    table[(rate % 10) as usize].as_ref(),
-                    hud_x - 257.0 + x as f32,
-                    972.0,
-                    1.0,
-                    srgb,
-                );
-                rate /= 10;
-            }
-            // The authored panel also carries the "AR" word, which the digit pass
-            // does not cover (reflesia_gauge_you, 436,48).
-            draw_sprite(
-                out,
-                skin,
-                hud.judge_ar.as_ref(),
-                hud_x - 257.0 + 436.0,
-                972.0,
-                1.0,
-                srgb,
-            );
-            draw_sprite(
-                out,
-                skin,
-                hud.ar_per_white.as_ref(),
-                hud_x + 233.0,
-                972.0,
-                1.0,
-                srgb,
-            );
-        }
-    }
-
-    /// One side of the versus bar. The scene reveals one pixel per life point; a skin
-    /// without the movie falls back to clipping the flat texture from the centre end.
-    #[allow(clippy::too_many_arguments)]
-    fn life_gauge(
-        self,
-        out: &mut Vec<Instance>,
-        skin: Option<&Skin>,
-        life: Life,
-        center_x: f32,
-        y: f32,
-        rival: bool,
-        srgb: bool,
-    ) {
-        let role = if rival {
-            Role::LifeGaugeRival
-        } else {
-            Role::LifeGaugeYou
-        };
-        let tick = (life.fraction() * 240.0).round() as i32;
-        if self.sprite(out, role, (center_x, y), tick, 1.0, 0.0, 1.0) {
-            return;
-        }
-        let Some((sk, sprite)) = skin.and_then(|sk| {
-            let hud = sk.hud();
-            let sprite = if rival {
-                hud.life_rival.as_ref()?
-            } else {
-                hud.life_you.as_ref()?
-            };
-            Some((sk, sprite))
-        }) else {
-            builtin_life_fill(out, center_x, y, life, rival, srgb);
-            return;
-        };
-        let full = sprite.w as f32;
-        let width = (life.fraction() * full).round().max(0.0);
-        if width <= 0.0 {
-            return;
-        }
-        let center = if rival {
-            center_x - 120.0 + width * 0.5
-        } else {
-            center_x + 120.0 - width * 0.5
-        };
-        push_sprite(
-            out,
-            center,
-            y,
-            full,
-            sprite.h as f32,
-            sprite,
-            sk.atlas_w,
-            sk.atlas_h,
-            [1.0; 4],
-            srgb,
-        );
-        let quad = out.last_mut().unwrap();
-        let coverage = width / full;
-        if rival {
-            quad.uv_max[0] = quad.uv_min[0] + (quad.uv_max[0] - quad.uv_min[0]) * coverage;
-        } else {
-            quad.uv_min[0] = quad.uv_max[0] - (quad.uv_max[0] - quad.uv_min[0]) * coverage;
-        }
-        quad.half[0] = width * 0.5;
-    }
-
-    /// HP digits at the 74 px authored cell. picks the red family when the
-    /// value is at most one third of the maximum; a skin without it tints the yellow one.
-    fn life_digits(
-        self,
-        out: &mut Vec<Instance>,
-        skin: Option<&Skin>,
-        life: Life,
-        center_x: f32,
-        y: f32,
-        srgb: bool,
-    ) {
-        let hud = skin.map(Skin::hud);
-        let red = life.low();
-        let has_red = hud.and_then(|hud| hud.life_digits[0][0].as_ref()).is_some();
-        let (family, tint) = if red && has_red {
-            (0, [1.0; 4])
-        } else if red {
-            (1, [1.0, 0.24, 0.24, 1.0])
-        } else {
-            (1, [1.0; 4])
-        };
-        // The built-in skin has no life glyphs; its shared digit sheet carries white,
-        // red and yellow rows (0 red, 2 white, 3 yellow).
-        let sheet_row = if red { 0 } else { 3 };
-        let mut value = life.display().max(0);
-        let width = 74.0;
-        let shift = if value >= 1000 {
-            width * 1.5
-        } else if value >= 100 {
-            width
-        } else if value >= 10 {
-            width * 0.5
-        } else {
-            0.0
-        };
-        let mut x = center_x + shift;
-        loop {
-            let digit = (value % 10) as u32;
-            let glyph = skin.zip(hud).and_then(|(sk, hud)| {
-                let sprite = hud.life_digits[family][digit as usize].as_ref()?;
-                Some((sk, *sprite, [sprite.w as f32, sprite.h as f32]))
-            });
-            let (sk, sprite, size) = match glyph {
-                Some(found) => found,
-                None => {
-                    let Some((sk, hud)) = skin.zip(hud) else {
-                        return;
-                    };
-                    let Some(sprite) = hud
-                        .hud_digits
-                        .as_ref()
-                        .and_then(|sheet| sheet.cell(sheet_row * 10 + digit, 10, 4))
-                    else {
-                        return;
-                    };
-                    (sk, sprite, [width, 92.0])
-                }
-            };
-            push_sprite(
-                out, x, y, size[0], size[1], &sprite, sk.atlas_w, sk.atlas_h, tint, srgb,
-            );
-            x -= width;
-            value /= 10;
-            if value == 0 {
-                break;
-            }
-        }
-    }
-
-    /// Combo digits and label, white when the player has no miss yet, else yellow
-    ///. The digits hide at combo 0; the label stays.
-    #[allow(clippy::too_many_arguments)]
-    fn combo_row(
-        self,
-        out: &mut Vec<Instance>,
-        skin: Option<&Skin>,
-        value: u32,
-        center_x: f32,
-        digits_y: f32,
-        label_y: f32,
-        unbroken: bool,
-        srgb: bool,
-    ) {
-        let hud = skin.map(Skin::hud);
-        let family = usize::from(unbroken);
-        if value > 0 {
-            let mut rest = value;
-            let width = 28.0;
-            let shift = match value {
-                1000.. => width * 1.5,
-                100..=999 => width,
-                10..=99 => width * 0.5,
-                _ => 0.0,
-            };
-            let mut x = center_x + shift;
-            while rest > 0 {
-                let Some((sk, sprite)) = skin.zip(hud).and_then(|(sk, hud)| {
-                    Some((sk, hud.combo_digits[family][rest as usize % 10].as_ref()?))
-                }) else {
-                    break;
-                };
-                push_sprite(
-                    out,
-                    x,
-                    digits_y,
-                    sprite.w as f32,
-                    sprite.h as f32,
-                    sprite,
-                    sk.atlas_w,
-                    sk.atlas_h,
-                    [1.0; 4],
-                    srgb,
-                );
-                x -= width;
-                rest /= 10;
-            }
-        }
-        if let Some((sk, sprite)) = skin
-            .zip(hud)
-            .and_then(|(sk, hud)| Some((sk, hud.combo_labels[family].as_ref()?)))
-        {
-            push_sprite(
-                out,
-                center_x,
-                label_y,
-                sprite.w as f32,
-                sprite.h as f32,
-                sprite,
-                sk.atlas_w,
-                sk.atlas_h,
-                [1.0; 4],
-                srgb,
-            );
-        }
-    }
-
     /// Failed-play shutter (`gmparts/shutter`, 120 frames). The authored movie slides the
     /// two `failed_base_*` wooden panels over the field; a skin without it closes two plain
     /// panels over the first 60 frames.
-    pub fn failed_shutter(self, out: &mut Vec<Instance>, tick: i32, srgb: bool) {
+    pub fn failed_shutter(self, out: &mut Vec<Instance>, tick: i32, srgb: super::ColorSpace) {
         // The authored 120-frame movie ends closed; its FrameTrack loops, which would
         // reopen the field. Hold the last authored pose like the arcade does.
         let tick = tick.clamp(0, 118);
@@ -717,7 +351,7 @@ impl NoteClips<'_> {
 
     /// Builtin `danger_eff` stand-in: a red wash and the two band highlights. Used only
     /// when the skin has no `danger_eff` movie; the authored layer provides its own pulse.
-    pub fn danger_wash(self, out: &mut Vec<Instance>, alpha: f32, srgb: bool) {
+    pub fn danger_wash(self, out: &mut Vec<Instance>, alpha: f32, srgb: super::ColorSpace) {
         if alpha <= 0.0 {
             return;
         }
@@ -755,7 +389,7 @@ impl NoteClips<'_> {
         skin: Option<&Skin>,
         tick: i32,
         alpha: f32,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         let Some((sk, sprite)) = skin.and_then(|sk| Some((sk, sk.hud().danger_font.as_ref()?)))
         else {
@@ -824,7 +458,10 @@ impl NoteClips<'_> {
     }
 
     /// : five independently frame-selected segments, each with a 100-point target.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Gauge rendering keeps independent layout and palette inputs explicit."
+    )]
     fn jr_gauge(
         self,
         out: &mut Vec<Instance>,
@@ -832,9 +469,10 @@ impl NoteClips<'_> {
         charge: i32,
         center_x: f32,
         y: f32,
-        red: bool,
-        srgb: bool,
+        red: crate::Palette,
+        srgb: super::ColorSpace,
     ) {
+        let red = red.is_red();
         let role = if red { Role::GaugeRed } else { Role::GaugeBlue };
         for i in 0..5 {
             let x = center_x - 200.0 + 100.0 * i as f32;
@@ -859,409 +497,7 @@ impl NoteClips<'_> {
     }
 }
 
-/// Built-in versus-bar frame: used when the skin carries no `reflesia_life_gauge_line`.
-fn builtin_life_bar(out: &mut Vec<Instance>, center_x: f32, srgb: bool) {
-    use super::primitives::push_rotated_rect;
-    push_rect(
-        out,
-        center_x,
-        615.0,
-        532.0,
-        20.0,
-        9.0,
-        [0.58, 0.47, 0.24, 1.0],
-        srgb,
-    );
-    push_rect(
-        out,
-        center_x,
-        615.0,
-        524.0,
-        12.0,
-        5.0,
-        [0.04, 0.05, 0.06, 1.0],
-        srgb,
-    );
-    for side in [-1.0f32, 1.0] {
-        push_rotated_rect(
-            out,
-            center_x + side * 260.0,
-            615.0,
-            14.0,
-            22.0,
-            4.0,
-            [0.62, 0.50, 0.26, 1.0],
-            srgb,
-            std::f32::consts::FRAC_PI_4,
-        );
-    }
-    push_rotated_rect(
-        out,
-        center_x,
-        615.0,
-        30.0,
-        30.0,
-        5.0,
-        [0.62, 0.50, 0.26, 1.0],
-        srgb,
-        std::f32::consts::FRAC_PI_4,
-    );
-    push_rect(
-        out,
-        center_x,
-        615.0,
-        20.0,
-        20.0,
-        10.0,
-        [0.05, 0.06, 0.08, 1.0],
-        srgb,
-    );
-}
-
-/// Built-in HP fill: red for the local side, amber for the rival, anchored on the centre.
-fn builtin_life_fill(
-    out: &mut Vec<Instance>,
-    center_x: f32,
-    y: f32,
-    life: Life,
-    rival: bool,
-    srgb: bool,
-) {
-    let width = (life.fraction() * 240.0).round().max(0.0);
-    if width <= 0.0 {
-        return;
-    }
-    // `center_x` is the centre of the half bar: the inner end sits 120 px towards the emblem.
-    let (center, color) = if rival {
-        (center_x - 120.0 + width * 0.5, [0.94, 0.70, 0.12, 1.0])
-    } else {
-        (center_x + 120.0 - width * 0.5, [0.85, 0.18, 0.14, 1.0])
-    };
-    push_rect(out, center, y, width, 12.0, 3.0, color, srgb);
-    push_rect(
-        out,
-        center,
-        y - 3.0,
-        width,
-        3.0,
-        1.5,
-        [1.0, 1.0, 1.0, 0.18],
-        srgb,
-    );
-}
+mod hard;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::renderer::Sprite;
-
-    #[test]
-    fn clear_mask_clips_the_texture_and_keeps_the_outline_fixed() {
-        let mut skin = Skin::builtin();
-        skin.sprites.insert(
-            "cl_gauge".into(),
-            Sprite {
-                x: 25,
-                y: 30,
-                w: 840,
-                h: 40,
-            },
-        );
-        for (value, width) in [(0, 0.0), (500, 210.0), (1000, 420.0), (500, 210.0)] {
-            let mut out = vec![];
-            NoteClips(None).clear_gauge(&mut out, Some(&skin), 384., value);
-            let outline = out.pop().unwrap();
-            assert_eq!(outline.center, [384., 973.]);
-            assert_eq!(outline.half, [251., 10.]);
-            assert_ne!(outline.flags & 512, 0);
-            if width == 0. {
-                assert!(out.is_empty());
-                continue;
-            }
-            let fill = out[0];
-            assert_eq!(fill.center, [134. + width / 2., 973.]);
-            assert_eq!(fill.half, [width / 2., 10.]);
-            assert_eq!(fill.flags & 512, 0);
-            assert_eq!(fill.uv_max[0], (25. + width * 2.) / skin.atlas_w as f32);
-        }
-    }
-
-    #[test]
-    fn jr_segments_reveal_in_order_for_both_colors() {
-        for red in [false, true] {
-            let mut out = vec![];
-            NoteClips(None).jr_gauge(&mut out, None, 150, 384., 947., red, false);
-            let fills: Vec<_> = out.iter().filter(|part| part.flags & 1 != 0).collect();
-            assert_eq!(fills.len(), 2);
-            assert_eq!(fills[0].center, [135. + 48.5, 947.]);
-            assert_eq!(fills[0].half, [48.5, 8.]);
-            assert_eq!(fills[1].center, [235. + 26.5, 947.]);
-            assert_eq!(fills[1].half, [26.5, 8.]);
-            let x = if red { 1. } else { 102. };
-            assert_eq!(fills[1].uv_min[0], x / 1024.);
-            assert_eq!(fills[1].uv_max[0], (x + 53.) / 1024.);
-        }
-    }
-
-    #[test]
-    fn hud_swing_translates_the_complete_local_gauge() {
-        let mut skin = Skin::builtin();
-        skin.sprites.insert(
-            "cl_gauge".into(),
-            Sprite {
-                x: 25,
-                y: 30,
-                w: 840,
-                h: 40,
-            },
-        );
-        let mut out = vec![];
-        NoteClips(None).clear_gauge(&mut out, Some(&skin), 381.55, 500);
-        assert_eq!(out[0].center, [381.55 - 250. + 105., 973.]);
-        assert_eq!(out[1].center, [381.55, 973.]);
-
-        out.clear();
-        NoteClips(None).jr_gauge(&mut out, None, 150, 381.55, 947., false, false);
-        assert!((out[1].center[0] - 181.05).abs() < 1e-4);
-        assert!((out[3].center[0] - 259.05).abs() < 1e-4);
-    }
-
-    /// HARD HUD scene: the synthetic chart drives a real stage clock; the life values and
-    /// the readouts are then pinned to the values the arcade HUD shows.
-    fn hard_scene() -> Scene {
-        use rbviewer_core::scene::{GaugeMode, ScoreReadout};
-        let chart = include_str!("../../../../viewer/tests/fixtures/synthetic.json");
-        let options = rbviewer_core::Options {
-            gauge_mode: GaugeMode::Hard,
-            ..rbviewer_core::Options::default()
-        };
-        let mut play = rbviewer_core::Playback::from_json(chart, options).unwrap();
-        play.advance_to(play.first_time());
-        let mut scene = play.scene();
-        scene.gauge_mode = GaugeMode::Hard;
-        scene.life = [
-            Life {
-                current: 150,
-                max: 1000,
-            },
-            Life {
-                current: 1000,
-                max: 1000,
-            },
-        ];
-        scene.display_gauges = Some([0, 0]);
-        scene.score_readouts = [
-            Some(ScoreReadout {
-                score: 0,
-                combo: 0,
-                unbroken: false,
-            }),
-            Some(ScoreReadout {
-                score: 0,
-                combo: 10,
-                unbroken: false,
-            }),
-        ];
-        scene
-    }
-
-    fn hard_skin() -> Skin {
-        let mut skin = Skin::builtin();
-        for (name, w, h) in [
-            ("reflesia_life_gauge_line", 532, 54),
-            ("reflesia_life_gauge_you", 240, 18),
-            ("reflesia_life_gauge_rival", 240, 18),
-            ("reflesia_gauge_base_you", 514, 64),
-            ("cl_gauge_base_rival", 514, 36),
-            ("life_you_blue", 100, 14),
-            ("life_rival_red", 100, 14),
-            ("combo_small_white", 70, 14),
-        ] {
-            skin.sprites
-                .insert(name.into(), Sprite { x: 0, y: 0, w, h });
-        }
-        for name in digits!("combo_small_as_white_") {
-            skin.sprites.insert(
-                name.into(),
-                Sprite {
-                    x: 0,
-                    y: 0,
-                    w: 28,
-                    h: 36,
-                },
-            );
-        }
-        for name in digits!("life_as_red_")
-            .into_iter()
-            .chain(digits!("life_as_yellow_"))
-        {
-            skin.sprites.insert(
-                name.into(),
-                Sprite {
-                    x: 0,
-                    y: 0,
-                    w: 74,
-                    h: 92,
-                },
-            );
-        }
-        skin
-    }
-
-    #[test]
-    fn hard_hud_places_the_versus_bar_life_digits_and_combo_rows() {
-        let scene = hard_scene();
-        let skin = hard_skin();
-        let mut out = Vec::new();
-        NoteClips(None).hard_hud(
-            &mut out,
-            &scene,
-            Some(&skin),
-            (true, false),
-            true,
-            384.0,
-            384.0,
-            false,
-        );
-        // 0: versus bar frame, 1: rival fill, 2: local fill.
-        assert_eq!(out[0].center, [384.0, 615.0]);
-        assert_eq!(out[0].half, [266.0, 27.0]);
-        let rival = out[1];
-        assert_eq!(rival.center, [524.0, 615.0]);
-        assert_eq!(rival.half, [120.0, 9.0]);
-        let local = out[2];
-        // 15% of the 240 px strip, anchored on the centre end.
-        assert_eq!(local.center, [346.0, 615.0]);
-        assert_eq!(local.half, [18.0, 9.0]);
-        assert!(
-            local.uv_min[0] > local.uv_max[0] - 0.05,
-            "the local fill shows the right end of the gradient"
-        );
-        assert_eq!(rival.uv_min[0], 0.0);
-        // The two JR panels and the HP labels.
-        let has = |center: [f32; 2], half: [f32; 2]| {
-            out.iter()
-                .any(|part| part.center == center && part.half == half)
-        };
-        assert!(has([384.0, 360.0], [257.0, 18.0]), "rival JR panel");
-        assert!(has([384.0, 956.0], [257.0, 32.0]), "local JR panel");
-        assert!(has([384.0, 651.0], [50.0, 7.0]), "YOUR HP label");
-        assert!(has([384.0, 580.0], [50.0, 7.0]), "RIVAL HP label");
-        // Digits: 15 at 74 px cells right of centre, 100 for the rival.
-        let digits = |y: f32| {
-            out.iter()
-                .filter(|part| part.center[1] == y && part.half[0] == 37.0)
-                .map(|part| part.center[0])
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(digits(711.0), [421.0, 347.0]);
-        assert_eq!(digits(518.0), [458.0, 384.0, 310.0]);
-        // Rival combo 10 at (398, 370); the local combo has no digits at 0.
-        assert!(has([398.0, 300.0], [14.0, 18.0]));
-        assert!(has([370.0, 300.0], [14.0, 18.0]));
-        assert!(!out
-            .iter()
-            .any(|part| part.center[1] == 783.0 && part.half[0] == 14.0));
-        // Combo labels stay visible even at combo 0.
-        assert!(has([384.0, 815.0], [35.0, 7.0]));
-        assert!(has([384.0, 269.0], [35.0, 7.0]));
-    }
-
-    #[test]
-    fn hard_hud_draws_the_builtin_bar_digits_and_labels_without_arcade_art() {
-        let scene = hard_scene();
-        let skin = Skin::builtin();
-        assert!(skin
-            .role_or("reflesia_life_gauge_line", "reflesia_life_gauge_line")
-            .is_none());
-        let mut out = Vec::new();
-        NoteClips(None).hard_hud(
-            &mut out,
-            &scene,
-            Some(&skin),
-            (true, false),
-            true,
-            384.0,
-            384.0,
-            false,
-        );
-        // Frame trough, then the clipped local fill (15% of 240 px at the centre end).
-        assert!(out
-            .iter()
-            .any(|part| part.center == [384.0, 615.0] && part.half == [266.0, 10.0]));
-        assert!(out
-            .iter()
-            .any(|part| { part.center == [346.0, 615.0] && (part.half[0] - 18.0).abs() < 1e-4 }));
-        // The shared digit sheet provides 74x92 HP cells and 100x14 labels.
-        assert!(out
-            .iter()
-            .any(|part| part.center == [421.0, 711.0] && part.half == [37.0, 46.0]));
-        assert!(out
-            .iter()
-            .any(|part| part.center == [384.0, 580.0] && part.half == [50.0, 7.0]));
-        assert!(out
-            .iter()
-            .any(|part| part.center == [384.0, 651.0] && part.half == [50.0, 7.0]));
-    }
-
-    #[test]
-    fn the_builtin_danger_effect_washes_the_field_and_both_bands() {
-        let mut out = Vec::new();
-        NoteClips(None).danger_wash(&mut out, 1.0, false);
-        assert_eq!(out.len(), 3);
-        assert_eq!(out[0].center, [384.0, 680.0]);
-        assert_eq!(out[0].half, [384.0, 680.0]);
-        assert!((out[0].color[3] - 0.05).abs() < 1e-6);
-        for (band, part) in [126.0, 1176.0].into_iter().zip(&out[1..]) {
-            assert_eq!(part.center, [384.0, band]);
-            assert_eq!(part.half, [384.0, 32.0]);
-            assert!((part.color[3] - 0.18).abs() < 1e-6);
-        }
-        out.clear();
-        NoteClips(None).danger_wash(&mut out, 0.0, false);
-        assert!(out.is_empty(), "no wash while the layer is hidden");
-    }
-
-    #[test]
-    fn the_failed_shutter_holds_its_closed_pose() {
-        let mut out = Vec::new();
-        NoteClips(None).failed_shutter(&mut out, 200, false);
-        assert_eq!(out.len(), 2, "two builtin panels cover the field");
-        assert_eq!(out[0].center, [192.0, 680.0]);
-        assert_eq!(out[1].center, [576.0, 680.0]);
-        for panel in &out {
-            assert_eq!(panel.half, [192.0, 680.0], "each panel covers one half");
-        }
-    }
-
-    #[test]
-    fn hard_hud_tints_yellow_digits_when_the_red_family_is_missing() {
-        let scene = hard_scene();
-        let mut skin = hard_skin();
-        for name in digits!("life_as_red_") {
-            skin.sprites.remove(name);
-        }
-        let mut out = Vec::new();
-        NoteClips(None).hard_hud(
-            &mut out,
-            &scene,
-            Some(&skin),
-            (true, false),
-            false,
-            384.0,
-            384.0,
-            false,
-        );
-        let low_digit = out
-            .iter()
-            .find(|part| part.center == [421.0, 711.0])
-            .expect("low life digit");
-        assert!(low_digit.color[1] < 0.5, "the fallback tints yellow red");
-        // The rival stays yellow without a tint.
-        let rival_digit = out
-            .iter()
-            .find(|part| part.center == [458.0, 518.0])
-            .expect("rival digit");
-        assert_eq!(rival_digit.color, [1.0, 1.0, 1.0, 1.0]);
-    }
-}
+mod tests;

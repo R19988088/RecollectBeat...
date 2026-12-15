@@ -87,7 +87,10 @@ fn main() {
         std::process::exit(1);
     });
     let chart_time = session["chart_time"].as_f64().unwrap_or(0.0);
-    playback.advance_to(chart_time);
+    playback.advance_to(chart_time).unwrap_or_else(|error| {
+        eprintln!("{error}");
+        std::process::exit(1);
+    });
 
     // Per-index runtime facts the dump carries alongside the scene position.
     let dump_notes = session["notes"].as_array().cloned().unwrap_or_default();

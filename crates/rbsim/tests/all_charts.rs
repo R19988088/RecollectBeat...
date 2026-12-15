@@ -4,7 +4,6 @@
 //! `rbtools batch`). Every file must parse, validate and build a `Runtime` for both player sides;
 //! this is the full-corpus "the simulator core reads what the converter writes" check.
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 
 use rbchart::{Chart, Kind};
@@ -34,7 +33,7 @@ fn original_tempo_change_matches_the_sampled_ring_pulse() {
         return;
     }
     let chart = Chart::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let runtime = Runtime::build(&chart, 7, 0);
+    let runtime = Runtime::build(&chart, 7, 0).expect("fixture chart is valid");
     // Each frame and value were read from the same clock structure.
     for (frame, expected) in [
         (2825, 0.9772186),
@@ -94,12 +93,9 @@ fn every_converted_chart_loads() {
             type4_charts += 1;
         }
         for side in [0u8, 1] {
-            let built = catch_unwind(AssertUnwindSafe(|| {
-                let _ = Runtime::build(&chart, seed, side);
-            }));
-            if built.is_err() {
+            if let Err(error) = Runtime::build(&chart, seed, side) {
                 failures.push(format!(
-                    "{}: runtime build panicked for player_side {side}",
+                    "{}: runtime build failed for player_side {side}: {error}",
                     f.display()
                 ));
             }

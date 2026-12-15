@@ -8,23 +8,23 @@
 //! This is a development tool, not part of the simulation contract.
 
 use std::collections::HashMap;
+use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use rbchart::Kind;
 use rbsim::judge::point_in_rect;
 use rbsim::sim::{OnTimeOpponent, Sim, Touch};
 use rbsim::Runtime;
 
-fn table(path: &Path) -> Vec<HashMap<String, String>> {
-    let text = std::fs::read_to_string(path).expect("read tsv");
+fn table(path: &Path) -> Result<Vec<HashMap<String, String>>, Box<dyn Error>> {
+    let text = std::fs::read_to_string(path)?;
     let mut lines = text.lines();
     let header: Vec<String> = lines
         .next()
-        .expect("header")
+        .ok_or("missing TSV header")?
         .split('\t')
         .map(|s| s.to_string())
         .collect();
-    lines
+    Ok(lines
         .filter(|l| !l.is_empty())
         .map(|line| {
             line.split('\t')
@@ -32,37 +32,43 @@ fn table(path: &Path) -> Vec<HashMap<String, String>> {
                 .map(|(v, k)| (k.clone(), v.to_string()))
                 .collect()
         })
-        .collect()
+        .collect())
 }
 
-fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let note: usize = args.get(1).and_then(|v| v.parse().ok()).unwrap_or(55);
-    let latency: i32 = args.get(2).and_then(|v| v.parse().ok()).unwrap_or(2);
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut args = std::env::args().skip(1);
+    let note: usize = args.next().map(|v| v.parse()).transpose()?.unwrap_or(55);
+    let latency: i32 = args.next().map(|v| v.parse()).transpose()?.unwrap_or(2);
     let dir = PathBuf::from(
-        std::env::var_os("RB_FIXTURE_DIR").expect("set RB_FIXTURE_DIR to the fixture directory"),
+        std::env::var_os("RB_FIXTURE_DIR").ok_or("set RB_FIXTURE_DIR to the fixture directory")?,
     );
-    let text = std::fs::read_to_string(dir.join("2l01_zankokunatenshi_b.json")).expect("chart");
-    let chart = rbchart::Chart::from_json(&text).expect("valid chart");
-    let runtime = Runtime::build(&chart, 0x6b04_d9dc, 0);
-    let taps: Vec<HashMap<String, String>> = table(&dir.join("taps-run4.tsv"))
-        .into_iter()
-        .filter(|r| r.get("grade").map(|g| g != "SKIP").unwrap_or(false))
-        .collect();
+    let text = std::fs::read_to_string(dir.join("2l01_zankokunatenshi_b.json"))?;
+    let chart = rbchart::Chart::from_json(&text)?;
+    let runtime = Runtime::build(&chart, 0x6b04_d9dc, 0)?;
     let mut press: Vec<(usize, i32, i32, i32, String)> = Vec::new();
-    for t in &taps {
-        let n: usize = t["note"].parse().unwrap();
-        let c0w: i32 = t["c0_at_write"].parse().unwrap();
-        let gx: i32 = t["game_x"].parse().unwrap();
-        let gy: i32 = t["game_y"].parse().unwrap();
-        let arrival = runtime.note(n).arrival();
-        press.push((n, arrival - c0w + latency, gx, gy, t["grade"].clone()));
+    for mut tap in table(&dir.join("taps-run4.tsv"))? {
+        let grade = tap.remove("grade").ok_or("missing grade")?;
+        if grade == "SKIP" {
+            continue;
+        }
+        let index: usize = tap.get("note").ok_or("missing note")?.parse()?;
+        let c0w: i32 = tap
+            .get("c0_at_write")
+            .ok_or("missing c0_at_write")?
+            .parse()?;
+        let gx = tap.get("game_x").ok_or("missing game_x")?.parse()?;
+        let gy = tap.get("game_y").ok_or("missing game_y")?.parse()?;
+        let arrival = runtime
+            .notes()
+            .get(index)
+            .ok_or("invalid note index")?
+            .arrival();
+        press.push((index, arrival - c0w + latency, gx, gy, grade));
     }
     let target = press
         .iter()
         .find(|p| p.0 == note)
-        .expect("target tap")
-        .clone();
+        .ok_or("missing target tap")?;
     println!(
         "target note {} press frame {} tap ({}, {}) game {}",
         target.0, target.1, target.2, target.3, target.4
@@ -86,7 +92,7 @@ fn main() {
                 touches.push(Touch::hold(*gx, *gy));
             }
         }
-        sim.step(&touches);
+        sim.step(&touches)?;
         if frame >= target.1 - 4 {
             let actor = sim
                 .actors()
@@ -123,10 +129,13 @@ fn main() {
                 .filter(|a| a.alive)
                 .filter(|a| {
                     let n = sim.runtime().note(a.note_index);
-                    let kind = Kind::from_code(n.kind.code()).unwrap_or(Kind::Tap);
                     point_in_rect(
-                        kind,
-                        n.top,
+                        n.kind,
+                        if n.top {
+                            rbsim::ObjectPosition::Top
+                        } else {
+                            rbsim::ObjectPosition::Bottom
+                        },
                         n.t190,
                         a.x,
                         a.y,
@@ -141,4 +150,5 @@ fn main() {
         }
         frame += 1;
     }
+    Ok(())
 }

@@ -53,7 +53,9 @@ fn web_viewer_core_matches_the_arcade_run4_capture() {
             },
         )
         .expect("playback");
-        let report = playback.compare_capture(&observations, offset);
+        let report = playback
+            .compare_capture(&observations, offset)
+            .expect("run4 capture");
         println!(
             "offset {offset}: rows {} judged {} frames {} exact {} late {} early {} subpixel {} missing {} unexplained {}",
             report.rows,

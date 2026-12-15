@@ -78,7 +78,7 @@ pub(super) fn read_touch(scene: &Scene) -> Result<Option<CardTouch>, String> {
     if scene.labels.contains_key("normal") {
         movie
             .root
-            .goto_label("normal", true)
+            .goto_label("normal", rbafp::eval::Seek::Deep)
             .map_err(|e| e.to_string())?;
     }
     movie.step().map_err(|e| e.to_string())?;
@@ -94,7 +94,7 @@ pub(super) fn read_touch(scene: &Scene) -> Result<Option<CardTouch>, String> {
     };
     movie
         .root
-        .goto_label("touch", true)
+        .goto_label("touch", rbafp::eval::Seek::Deep)
         .map_err(|e| e.to_string())?;
     let mut frames = Vec::new();
     for _ in 0..scene.frames.len() {

@@ -1,4 +1,5 @@
 //! The render thread owns the single active stage and serializes completed results.
+use rbviewer_core::playback::CollectionDisplay;
 use rbviewer_core::{CollectionRecord, Playback};
 use std::{
     fs, io,
@@ -16,8 +17,14 @@ pub(super) struct CollectionResult {
 pub(super) struct SavedCollection {
     path: PathBuf,
     pub record: CollectionRecord,
-    pub enabled: bool,
+    pub display: CollectionDisplay,
     other_just: [u32; 2],
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CollectionPlaySides {
+    Single,
+    Dual,
 }
 
 fn read(path: &Path) -> io::Result<CollectionRecord> {
@@ -34,9 +41,10 @@ pub(super) fn record_paths(
     song: &Path,
     difficulty: &str,
     chart: &rbchart::Chart,
-) -> [PathBuf; 3] {
-    let key = CollectionRecord::chart_key(&song.to_string_lossy(), chart.to_json().as_bytes());
-    [0, 1, 2].map(|side| records.join(format!("{key}-{difficulty}-{side}.json")))
+) -> Result<[PathBuf; 3], serde_json::Error> {
+    let json = chart.to_json()?;
+    let key = CollectionRecord::chart_key(&song.to_string_lossy(), json.as_bytes());
+    Ok([0, 1, 2].map(|side| records.join(format!("{key}-{difficulty}-{side}.json"))))
 }
 
 ///. A chart with no targets on a side has zero collection rate there.
@@ -44,15 +52,19 @@ pub(super) fn record_paths(
 pub(super) fn card_complete(
     paths: &[PathBuf; 3],
     chart: &rbchart::Chart,
-    dual: bool,
+    sides: CollectionPlaySides,
 ) -> io::Result<bool> {
-    let sides = if dual { [2, 2] } else { [0, 1] };
-    if sides.iter().any(|&i| !paths[i].is_file()) {
+    let sides = match sides {
+        CollectionPlaySides::Single => [0, 1],
+        CollectionPlaySides::Dual => [2, 2],
+    };
+    if sides.iter().any(|&side| !paths[side].is_file()) {
         return Ok(false);
     }
-    let runtime = rbsim::Runtime::build(chart, 0, 0);
+    let runtime = rbsim::Runtime::build(chart, 0, 0)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let (a, total) = read(&paths[sides[0]])?.counts(&runtime);
-    let b = if dual {
+    let b = if sides[0] == sides[1] {
         a
     } else {
         read(&paths[1])?.counts(&runtime).0
@@ -64,7 +76,7 @@ impl SavedCollection {
     pub fn load(
         path: PathBuf,
         other: Option<&Path>,
-        enabled: bool,
+        display: CollectionDisplay,
         play: &Playback,
     ) -> io::Result<Self> {
         let record = read(&path)?;
@@ -79,7 +91,7 @@ impl SavedCollection {
             path,
             record,
             other_just,
-            enabled,
+            display,
         })
     }
 
@@ -122,7 +134,7 @@ mod tests {
         .unwrap();
         let dir = std::env::temp_dir().join(format!("rb-card-complete-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        let paths = record_paths(&dir, &dir, "m", &chart);
+        let paths = record_paths(&dir, &dir, "m", &chart).unwrap();
         let good = serde_json::Value::Object(
             chart
                 .notes
@@ -141,19 +153,22 @@ mod tests {
         for path in &paths {
             let _ = fs::remove_file(path);
         }
-        assert!(!card_complete(&paths, &chart, false).unwrap());
+        assert!(!card_complete(&paths, &chart, CollectionPlaySides::Single).unwrap());
         for side in [0, 1] {
             fs::write(&paths[side], good.to_string()).unwrap();
-            assert_eq!(card_complete(&paths, &chart, false).unwrap(), side == 1);
-            assert!(!card_complete(&paths, &chart, true).unwrap());
+            assert_eq!(
+                card_complete(&paths, &chart, CollectionPlaySides::Single).unwrap(),
+                side == 1
+            );
+            assert!(!card_complete(&paths, &chart, CollectionPlaySides::Dual).unwrap());
         }
         let mut partial = good.clone();
         let note = chart.notes.iter().find(|n| n.side == 1).unwrap();
         partial[note.id.to_string()][0] = 2.into();
         fs::write(&paths[1], partial.to_string()).unwrap();
         fs::write(&paths[2], good.to_string()).unwrap();
-        assert!(!card_complete(&paths, &chart, false).unwrap());
-        assert!(card_complete(&paths, &chart, true).unwrap());
+        assert!(!card_complete(&paths, &chart, CollectionPlaySides::Single).unwrap());
+        assert!(card_complete(&paths, &chart, CollectionPlaySides::Dual).unwrap());
         fs::remove_dir_all(dir).unwrap();
     }
 }

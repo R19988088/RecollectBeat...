@@ -151,7 +151,7 @@ impl AreaMaker {
         dur: i32,
         arrival: i32,
         side: usize,
-        top: bool,
+        position: crate::ObjectPosition,
         mask: &[bool; 10],
     ) -> i32 {
         if dur <= 0 {
@@ -206,7 +206,12 @@ impl AreaMaker {
             if chosen + 1 < areas {
                 self.sides[side][chosen + 1].update(1, arrival, end);
             }
-            let cooldown = end + if top { 10 } else { 30 };
+            let cooldown = end
+                + if position == crate::ObjectPosition::Top {
+                    10
+                } else {
+                    30
+                };
             self.sides[side][chosen].update(1, end, cooldown);
             return chosen as i32;
         }
@@ -215,7 +220,14 @@ impl AreaMaker {
 
     /// ``: reserve the areas touched by a top object at position `pos` (0..=2 maps to
     /// lane 0/3/6) for `[start, start+dur]`.
-    pub fn reserve(&mut self, pos: i32, start: i32, dur: i32, side: usize, propagate: bool) {
+    pub fn reserve(
+        &mut self,
+        pos: i32,
+        start: i32,
+        dur: i32,
+        side: usize,
+        reservation: crate::LaneReservation,
+    ) {
         if !(0..3).contains(&pos) {
             return;
         }
@@ -225,7 +237,7 @@ impl AreaMaker {
         }
         let end = start + dur;
         self.sides[side][area_index].update(1, start, end);
-        if propagate {
+        if reservation == crate::LaneReservation::Adjacent {
             if area_index > 0 {
                 self.sides[side][area_index - 1].update(1, start, end);
             }

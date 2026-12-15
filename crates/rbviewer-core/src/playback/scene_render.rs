@@ -26,22 +26,22 @@ pub(super) struct NoteVisual {
 }
 
 impl NoteVisual {
-    pub(super) fn new(note: &rbsim::RuntimeNote, bpm: f64) -> NoteVisual {
+    pub(super) fn new(note: &rbsim::RuntimeNote, bpm: f64) -> Result<NoteVisual, String> {
         let body_steps = note.body_frames();
         let beat_steps = if bpm.is_finite() && bpm > 0.0 {
             rbsim::runtime::source_entry_steps(note.start_frames, bpm)
         } else {
             0.0
         };
-        NoteVisual {
+        Ok(NoteVisual {
             kind: note.kind,
             top: note.top,
             local: note.is_local(),
             body_steps,
             collection_mask: 0,
             beat_steps,
-            target_x: note.target_point().0,
-        }
+            target_x: note.target_point()?.0,
+        })
     }
 }
 
@@ -141,6 +141,12 @@ struct SwitchBody {
     marker_since: [Option<i32>; 16],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CoordinateMode {
+    Truncate,
+    Continuous,
+}
+
 impl SwitchBody {
     fn record(&mut self, actor: &Actor, note: &rbsim::RuntimeNote) {
         let previous = std::mem::replace(&mut self.previous_head, (actor.x, actor.y));
@@ -164,10 +170,15 @@ impl SwitchBody {
 /// displacement. Rounding the velocity product separately moves some joints by a pixel.
 /// With `quantize` the result truncates like the game's float-to-int conversion;
 /// interpolation keeps the float point so the chain follows the head smoothly.
-fn switch_point(head: (f64, f64), velocity: (f32, f32), steps: f64, quantize: bool) -> (f64, f64) {
+fn switch_point(
+    head: (f64, f64),
+    velocity: (f32, f32),
+    steps: f64,
+    mode: CoordinateMode,
+) -> (f64, f64) {
     let x = head.0 - f64::from(velocity.0) * steps;
     let y = head.1 - f64::from(velocity.1) * steps;
-    if quantize {
+    if mode == CoordinateMode::Truncate {
         (x.trunc(), y.trunc())
     } else {
         (x, y)
@@ -180,7 +191,7 @@ fn switch_geometry<'a>(
     head: (f64, f64),
     velocity: (f32, f32),
     shrink: f64,
-    quantize: bool,
+    mode: CoordinateMode,
 ) -> impl Iterator<Item = ((f64, f64), bool, bool)> + 'a {
     let line = note.geo.judge_line(note.route_side);
     let line = f64::from(line);
@@ -201,7 +212,7 @@ fn switch_geometry<'a>(
             head,
             velocity,
             (f64::from(marker.offset) - shrink).max(0.0),
-            quantize,
+            mode,
         );
         exposed &= ahead(previous_y, origin.1);
         previous_y = raw.1;
@@ -230,7 +241,7 @@ fn switch_geometry_stepped<'a>(
         (f64::from(actor.x), f64::from(actor.y)),
         actor.velocity(),
         f64::from((-actor.c0).max(0)),
-        true,
+        CoordinateMode::Truncate,
     )
 }
 
@@ -247,7 +258,12 @@ pub(super) struct MotionHistory {
 }
 
 impl MotionHistory {
-    pub(super) fn record(&mut self, frame: i32, actors: &[Actor], runtime: &rbsim::Runtime) {
+    pub(super) fn record(
+        &mut self,
+        frame: i32,
+        actors: &[Actor],
+        runtime: &rbsim::Runtime,
+    ) -> Result<(), String> {
         if self.holds.len() != runtime.len() {
             self.holds.resize_with(runtime.len(), || None);
             self.switches.resize_with(runtime.len(), || None);
@@ -256,7 +272,7 @@ impl MotionHistory {
             self.reflec.claim(frame, actor);
             let note = runtime.note(actor.note_index);
             if actor.alive && note.top && note.is_local() && actor.c0 >= 0 {
-                let column = (note.target_point().0 / (rbsim::SCREEN_W / 3)) as usize;
+                let column = (note.target_point()?.0 / (rbsim::SCREEN_W / 3)) as usize;
                 let due = &mut self.assist_due[note.route_side][column];
                 let arrival = frame + actor.c0;
                 if due.is_none_or(|old| old <= frame || arrival < old) {
@@ -305,6 +321,7 @@ impl MotionHistory {
             }
         }
         self.reflec.finish(frame, actors, runtime);
+        Ok(())
     }
 
     pub(super) fn clear(&mut self) {
@@ -506,7 +523,7 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                     (f64::from(hx), f64::from(hy)),
                     (vx, vy),
                     f64::from(step_fraction - actor.c0 as f32).max(0.0),
-                    false,
+                    CoordinateMode::Continuous,
                 )
             } else {
                 switch_geometry(
@@ -515,7 +532,7 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                     (f64::from(actor.x), f64::from(actor.y)),
                     (vx, vy),
                     f64::from((-actor.c0).max(0)),
-                    true,
+                    CoordinateMode::Truncate,
                 )
             }
         });
@@ -567,7 +584,11 @@ pub(super) fn scene_note_into(target: &mut SceneNote, input: SceneNoteInput<'_>)
                 (f64::from(hx), f64::from(hy)),
                 (vx, vy),
                 f64::from(display_steps),
-                !interpolate,
+                if interpolate {
+                    CoordinateMode::Continuous
+                } else {
+                    CoordinateMode::Truncate
+                },
             );
             body_px = (f64::from(hx) - full.0).hypot(f64::from(hy) - full.1) as f32;
             tail_pos = (body_visible_px > 0.0).then_some((tx, ty));

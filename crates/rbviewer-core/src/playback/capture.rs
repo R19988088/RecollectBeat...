@@ -85,7 +85,11 @@ impl Playback {
     /// restarts the playback, walks the capture's frames in order and classifies each observation
     /// as exact, one step late/early, subpixel or unexplained. `show_opponent` must be enabled by
     /// the caller when the capture contains both chart halves.
-    pub fn compare_capture(&mut self, obs: &[CaptureObs], frame_offset: i32) -> CaptureReport {
+    pub fn compare_capture(
+        &mut self,
+        obs: &[CaptureObs],
+        frame_offset: i32,
+    ) -> Result<CaptureReport, String> {
         let mut report = CaptureReport {
             offset: frame_offset,
             rows: obs.len(),
@@ -93,7 +97,7 @@ impl Playback {
             ..CaptureReport::default()
         };
         if obs.is_empty() {
-            return report;
+            return Ok(report);
         }
 
         let mut groups: BTreeMap<i32, Vec<CaptureObs>> = BTreeMap::new();
@@ -105,14 +109,14 @@ impl Playback {
         }
         report.frames = groups.len();
         let Some((&first_frame, _)) = groups.first_key_value() else {
-            return report;
+            return Ok(report);
         };
 
-        self.restart();
+        self.restart()?;
         let first_target = first_frame + frame_offset;
-        self.advance_to(time_at_frame(first_target - 1));
+        self.advance_to(time_at_frame(first_target - 1))?;
         let mut prev = self.scene_positions();
-        self.advance_to(time_at_frame(first_target));
+        self.advance_to(time_at_frame(first_target))?;
         let mut current = self.scene_positions();
         let mut at = first_target;
 
@@ -121,7 +125,7 @@ impl Playback {
             // Move the one-step window to `target - 1 / target`. Groups are sparse; advancing one
             // step at a time keeps `prev` exactly one logic step before `current`.
             while at < target {
-                self.advance_to(time_at_frame(at + 1));
+                self.advance_to(time_at_frame(at + 1))?;
                 prev = std::mem::take(&mut current);
                 current = self.scene_positions();
                 at += 1;
@@ -165,7 +169,7 @@ impl Playback {
 
             // Look one step ahead to classify the sampler's other race direction. The extra step
             // also becomes the `current` state for the next group, so no work is wasted.
-            self.advance_to(time_at_frame(target + 1));
+            self.advance_to(time_at_frame(target + 1))?;
             let next = self.scene_positions();
             for (observation, present_now) in pending {
                 let note = observation.note;
@@ -206,8 +210,8 @@ impl Playback {
             at = target + 1;
         }
 
-        self.route_check(obs, &mut report);
-        report
+        self.route_check(obs, &mut report)?;
+        Ok(report)
     }
 
     fn scene_positions(&self) -> HashMap<u32, (i32, i32)> {

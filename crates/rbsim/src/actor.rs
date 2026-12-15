@@ -118,12 +118,12 @@ impl Actor {
     ///
     /// Chart-source objects spawn on their chart start step; a reflected object spawns when its
     /// source is judged, which can be later than its chart start, so its flight is shorter.
-    pub fn spawn(note: &RuntimeNote, frame: i32) -> Actor {
+    pub fn spawn(note: &RuntimeNote, frame: i32) -> Result<Actor, String> {
         let elapsed = frame - note.start_frames;
         let c0 = (note.fly_frames - elapsed).max(10);
-        let (points, cmds) = note_route_template(note);
-        let segs = segments(&points, cmds.as_slice(), c0);
-        Actor {
+        let (points, cmds) = note_route_template(note)?;
+        let segs = segments(&points, cmds.as_slice(), c0)?;
+        Ok(Actor {
             note_index: note.index,
             c0,
             spawn_frame: frame,
@@ -145,13 +145,14 @@ impl Actor {
             entry: note.entry,
             pinned: false,
             pins_at_target: note.is_long(),
-        }
+        })
     }
 
     /// Rebuild the velocity table for the steps that remain (``).
-    fn rebuild(&mut self) {
+    fn rebuild(&mut self) -> Result<(), String> {
         let segs = segments(&self.points, self.cmds.as_slice(), self.c0.max(1));
-        self.route = Route::new(segs);
+        self.route = Route::new(segs?);
+        Ok(())
     }
 
     /// One step of the object's update: decrement `c0`, then wait or move.
@@ -160,35 +161,35 @@ impl Actor {
     /// captured 60 Hz run shows notes whose arrival lies after a BPM change using the new BPM for
     /// their whole waiting phase (measured: notes 18/19 start at frame 864 with arrival 1023 and
     /// `progress` grows by 128/3600 per frame, while the BPM change frame is 911).
-    pub fn advance(&mut self, frame: i32, bpm: f64, is_source: bool) {
+    pub fn advance(&mut self, frame: i32, bpm: f64) -> Result<(), String> {
         if !self.alive {
-            return;
+            return Ok(());
         }
         self.c0 -= 1;
-        if self.waiting && is_source {
+        if self.waiting {
             let window = crate::runtime::source_entry_steps(self.spawn_frame, bpm);
             let elapsed = frame as f32 - self.spawn_frame as f32;
             if elapsed >= window {
-                self.rebuild();
+                self.rebuild()?;
                 self.waiting = false;
             }
-            return;
+            return Ok(());
         }
         if self.pinned {
-            return;
+            return Ok(());
         }
         if self.pins_at_target && self.c0 <= 0 {
             // Long and switch-long objects arrive on the step c0 reaches 0 (taps arrive at
             // c0 = 1) and stop there for the rest of their life. The position
             // snaps to the exact target point instead of the integrated float position,
             // which may sit a fraction of a step past it.
-            let target = self.target_point();
+            let target = self.target_point()?;
             self.x_f = target.0 as f32;
             self.y_f = target.1 as f32;
             self.x = target.0;
             self.y = target.1;
             self.pinned = true;
-            return;
+            return Ok(());
         }
         let (vx, vy) = self.route.step();
         self.x_f += vx;
@@ -201,11 +202,16 @@ impl Actor {
         }
         self.x = round_px(self.x_f);
         self.y = round_px(self.y_f);
+        Ok(())
     }
 
     /// The route's target point (point 4), used as the entry point of reflections.
-    pub fn target_point(&self) -> (i32, i32) {
-        self.points[4].unwrap_or(self.entry)
+    pub fn target_point(&self) -> Result<(i32, i32), String> {
+        self.points
+            .get(4)
+            .copied()
+            .flatten()
+            .ok_or_else(|| format!("actor {} has no route target", self.note_index))
     }
 
     pub(crate) fn track_reflec_press(&mut self, id: u64) {
@@ -217,7 +223,7 @@ impl Actor {
         &self,
         frame: i32,
         touches: &[crate::Touch],
-    ) -> Option<(ReflecRoute, bool)> {
+    ) -> Option<(ReflecRoute, crate::RouteHand)> {
         let id = self.reflec_contact?;
         if frame - self.spawn_frame != 3 {
             return None;
@@ -238,22 +244,27 @@ impl Actor {
         note: &RuntimeNote,
         frame: i32,
         route: ReflecRoute,
-        right: bool,
-    ) {
+        hand: crate::RouteHand,
+    ) -> Result<(), String> {
         self.c0 -= 1;
-        self.reflec_slots = route.slots(note.final_slot, self.x, note.route_side, right);
+        self.reflec_slots = route.slots(note.final_slot, self.x, note.route_side, hand);
         (self.points, self.cmds) = build_route_commands(
             (self.x, self.y),
             note.final_slot,
             self.reflec_slots.into_iter().flatten(),
             note.route_side,
             note.kind,
-            note.top,
+            if note.top {
+                crate::ObjectPosition::Top
+            } else {
+                crate::ObjectPosition::Bottom
+            },
             note.t190,
             &note.geo,
-        );
-        self.rebuild();
+        )?;
+        self.rebuild()?;
         self.reflec_frame = Some(frame);
+        Ok(())
     }
 
     /// Entry point of this actor.
@@ -328,12 +339,12 @@ impl Actor {
 }
 
 /// Build the route template of a note without an actor (verification use).
-pub fn note_route_points(note: &RuntimeNote) -> (RoutePoints, Vec<u8>) {
-    let (points, cmds) = note_route_template(note);
-    (points, cmds.as_slice().to_vec())
+pub fn note_route_points(note: &RuntimeNote) -> Result<(RoutePoints, Vec<u8>), String> {
+    let (points, cmds) = note_route_template(note)?;
+    Ok((points, cmds.as_slice().to_vec()))
 }
 
-fn note_route_template(note: &RuntimeNote) -> (RoutePoints, RouteCommands) {
+fn note_route_template(note: &RuntimeNote) -> Result<(RoutePoints, RouteCommands), String> {
     let sway = if note.top {
         None
     } else {
@@ -345,7 +356,11 @@ fn note_route_template(note: &RuntimeNote) -> (RoutePoints, RouteCommands) {
         sway,
         note.route_side,
         note.kind,
-        note.top,
+        if note.top {
+            crate::ObjectPosition::Top
+        } else {
+            crate::ObjectPosition::Bottom
+        },
         note.t190,
         &note.geo,
     )

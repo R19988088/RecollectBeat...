@@ -11,7 +11,7 @@ pub enum ReflecRoute {
 
 impl ReflecRoute {
     /// / measure displacement from the start of this contact.
-    pub fn from_swipe(dx: f32, dy: f32) -> Option<(Self, bool)> {
+    pub fn from_swipe(dx: f32, dy: f32) -> Option<(Self, crate::RouteHand)> {
         let distance = (dx * dx + dy * dy).sqrt();
         if distance < 40.0 {
             return None;
@@ -40,13 +40,30 @@ impl ReflecRoute {
                 },
             )
         };
-        Some((route, folded >= 0.0))
+        let hand = if folded >= 0.0 {
+            crate::RouteHand::Right
+        } else {
+            crate::RouteHand::Left
+        };
+        Some((route, hand))
     }
 
     /// selects the table from the swipe. and
     /// address the slots in the destination half's coordinate system.
-    pub fn slots(self, target: i32, entry_x: i32, half: usize, right: bool) -> [Option<i32>; 2] {
-        let lane = lane_slot_from_x(entry_x, half == 1) - 9;
+    pub fn slots(
+        self,
+        target: i32,
+        entry_x: i32,
+        half: usize,
+        hand: crate::RouteHand,
+    ) -> [Option<i32>; 2] {
+        let side = if half == 1 {
+            crate::ScreenHalf::Lower
+        } else {
+            crate::ScreenHalf::Upper
+        };
+        let lane = lane_slot_from_x(entry_x, side) - 9;
+        let right = hand == crate::RouteHand::Right;
         let top = (25..=27).contains(&target);
         let diff = if top {
             [-2, 0, 2][(target - 25) as usize] - [-2, -1, -1, 0, 1, 1, 2][lane as usize]
@@ -113,18 +130,27 @@ impl ReflecRoute {
 #[cfg(test)]
 mod tests {
     use super::ReflecRoute::{self, Border, Side, Straight};
+    use crate::RouteHand;
+
+    fn hand(right: bool) -> RouteHand {
+        if right {
+            RouteHand::Right
+        } else {
+            RouteHand::Left
+        }
+    }
 
     #[test]
     fn swipes_use_contact_distance_and_the_folded_angle() {
         for (dx, dy, expected) in [
             (0., -39., None),
-            (0., -40., Some((Straight, true))),
-            (-23., -40., Some((Straight, false))),
-            (-24., -40., Some((Side, false))),
-            (40., 0., Some((Side, true))),
+            (0., -40., Some((Straight, hand(true)))),
+            (-23., -40., Some((Straight, hand(false)))),
+            (-24., -40., Some((Side, hand(false)))),
+            (40., 0., Some((Side, hand(true)))),
             (0., 49., None),
-            (0., 50., Some((Border, true))),
-            (-35., 36., Some((Border, false))),
+            (0., 50., Some((Border, hand(true)))),
+            (-35., 36., Some((Border, hand(false)))),
             (36., 35., None),
         ] {
             assert_eq!(ReflecRoute::from_swipe(dx, dy), expected, "{dx}, {dy}");

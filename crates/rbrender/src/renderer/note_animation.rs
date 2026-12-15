@@ -20,7 +20,7 @@ impl<'a> NoteClips<'a> {
         out: &mut Vec<Instance>,
         scene: &Scene,
         skin: Option<&Skin>,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         for flight in &scene.reflec_flights {
             let role = match flight.top {
@@ -46,7 +46,10 @@ impl<'a> NoteClips<'a> {
         self.0?.get(&(role as u32))
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Note animation placement consumes independent scene and rendering inputs."
+    )]
     pub fn sprite(
         self,
         out: &mut Vec<Instance>,
@@ -70,7 +73,7 @@ impl<'a> NoteClips<'a> {
             h * scale,
             0.0,
             [1.0, 1.0, 1.0, alpha],
-            false,
+            super::ColorSpace::Linear,
             angle,
         );
         tag(out, index, role, tick);
@@ -85,7 +88,7 @@ impl<'a> NoteClips<'a> {
         scene: &Scene,
         frame_style: u32,
         skin: Option<&Skin>,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) -> std::ops::Range<u32> {
         let center = (PLAY_W / 2.0, PLAY_H / 2.0);
         let once = |out: &mut Vec<_>, role, pos, age, angle| {
@@ -120,8 +123,16 @@ impl<'a> NoteClips<'a> {
                     super::finish_burst::draw(
                         out,
                         effect.age,
-                        effect.excellent,
-                        index != 0,
+                        if effect.excellent {
+                            crate::FinishGrade::Excellent
+                        } else {
+                            crate::FinishGrade::FullCombo
+                        },
+                        if index == 0 {
+                            crate::PlayerSlot::Local
+                        } else {
+                            crate::PlayerSlot::Rival
+                        },
                         skin,
                         srgb,
                     );
@@ -170,7 +181,21 @@ impl<'a> NoteClips<'a> {
             if self.layer(text).is_some() {
                 once(out, text, center, effect.age, 0.0);
             } else {
-                super::finish_text::draw(out, effect.age, effect.excellent, index != 0, skin);
+                super::finish_text::draw(
+                    out,
+                    effect.age,
+                    if effect.excellent {
+                        crate::FinishGrade::Excellent
+                    } else {
+                        crate::FinishGrade::FullCombo
+                    },
+                    if index == 0 {
+                        crate::PlayerSlot::Local
+                    } else {
+                        crate::PlayerSlot::Rival
+                    },
+                    skin,
+                );
             }
         }
         for (index, effect) in scene.no_miss.iter().enumerate() {
@@ -184,7 +209,18 @@ impl<'a> NoteClips<'a> {
                     let angle = if upper { std::f32::consts::PI } else { 0.0 };
                     once(out, beam.role, (x as f32, center_y), effect.age, angle);
                 } else {
-                    beam.draw(out, (x, y), effect.age, upper, skin, srgb);
+                    beam.draw(
+                        out,
+                        (x, y),
+                        effect.age,
+                        if upper {
+                            super::Half::Upper
+                        } else {
+                            super::Half::Lower
+                        },
+                        skin,
+                        srgb,
+                    );
                 }
             }
         }
@@ -196,7 +232,7 @@ impl<'a> NoteClips<'a> {
         out: &mut Vec<Instance>,
         damage: [Option<StageDamage>; 2],
         skin: Option<&Skin>,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         for (half, flash) in damage.into_iter().enumerate() {
             let Some(StageDamage { age, red }) = flash else {
@@ -215,7 +251,22 @@ impl<'a> NoteClips<'a> {
                 }
                 continue;
             }
-            super::damage::stage_band(out, upper, red, age, skin, srgb);
+            super::damage::stage_band(
+                out,
+                if upper {
+                    super::Half::Upper
+                } else {
+                    super::Half::Lower
+                },
+                if red {
+                    crate::Palette::Red
+                } else {
+                    crate::Palette::Blue
+                },
+                age,
+                skin,
+                srgb,
+            );
         }
     }
 
@@ -279,9 +330,9 @@ impl<'a> NoteClips<'a> {
         self,
         out: &mut Vec<Instance>,
         e: &SceneImpact,
-        alternate: bool,
+        style: crate::HitStyle,
         skin: Option<&Skin>,
-        srgb: bool,
+        srgb: super::ColorSpace,
     ) {
         let (role, default_frames, color) = match e.kind {
             ImpactKind::Hit => (Role::Hit, 40, [1.0, 0.86, 0.42]),
@@ -291,9 +342,13 @@ impl<'a> NoteClips<'a> {
         };
         // selects gmexp_00/01 independently for each half's hit and
         // bigbang pools. KEEP and MISS always use their gmexp_effect scenes.
-        let role = match (alternate, role) {
-            (true, Role::Hit) if self.layer(Role::HitAlternate).is_some() => Role::HitAlternate,
-            (true, Role::SlideHit) if self.layer(Role::SlideHitAlternate).is_some() => {
+        let role = match (style, role) {
+            (crate::HitStyle::Alternate, Role::Hit) if self.layer(Role::HitAlternate).is_some() => {
+                Role::HitAlternate
+            }
+            (crate::HitStyle::Alternate, Role::SlideHit)
+                if self.layer(Role::SlideHitAlternate).is_some() =>
+            {
                 Role::SlideHitAlternate
             }
             _ => role,
@@ -302,7 +357,11 @@ impl<'a> NoteClips<'a> {
         // style's clip, including its static/builtin artwork. Do not pass the
         // request flag to the fallback draw or it would select the second
         // style's reduced particle set without its clip.
-        let alternate_art = matches!(role, Role::HitAlternate | Role::SlideHitAlternate);
+        let alternate_art = if matches!(role, Role::HitAlternate | Role::SlideHitAlternate) {
+            crate::HitStyle::Alternate
+        } else {
+            crate::HitStyle::Standard
+        };
         let duration = self
             .layer(role)
             .map_or(default_frames, AnimationLayer::duration);
@@ -355,7 +414,9 @@ impl<'a> NoteClips<'a> {
                 srgb,
                 angle,
             );
-            out.last_mut().unwrap().flags |= 8;
+            if let Some(instance) = out.last_mut() {
+                instance.flags |= 8;
+            }
         }
     }
 }
@@ -367,8 +428,8 @@ pub(super) fn tag(out: &mut [Instance], index: usize, role: Role, tick: i32) {
     }
 }
 
-pub(super) fn switch_head(on: bool) -> Role {
-    if on {
+pub(super) fn switch_head(state: crate::SwitchState) -> Role {
+    if state.is_on() {
         Role::SwitchHeadOn
     } else {
         Role::SwitchHeadOff
@@ -385,7 +446,9 @@ pub(super) fn switch_body(index: usize) -> Role {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::renderer::ColorSpace;
     use crate::renderer::Skin;
+    use crate::HitStyle;
     use rbviewer_core::layout::{BORDER_BOTTOM, BORDER_TOP};
 
     #[test]
@@ -400,9 +463,21 @@ mod tests {
                 upper: false,
             };
             let mut first = Vec::new();
-            NoteClips(None).impact(&mut first, &impact, false, Some(&skin), false);
+            NoteClips(None).impact(
+                &mut first,
+                &impact,
+                HitStyle::Standard,
+                Some(&skin),
+                ColorSpace::Linear,
+            );
             let mut fallback = Vec::new();
-            NoteClips(None).impact(&mut fallback, &impact, true, Some(&skin), false);
+            NoteClips(None).impact(
+                &mut fallback,
+                &impact,
+                HitStyle::Alternate,
+                Some(&skin),
+                ColorSpace::Linear,
+            );
             assert_eq!(fallback.len(), first.len(), "{kind:?}");
             for (first, fallback) in first.iter().zip(&fallback) {
                 assert_eq!(fallback.uv_min, first.uv_min);
@@ -427,7 +502,13 @@ mod tests {
                 upper: false,
             };
             let mut out = Vec::new();
-            NoteClips(None).impact(&mut out, &impact, false, None, false);
+            NoteClips(None).impact(
+                &mut out,
+                &impact,
+                HitStyle::Standard,
+                None,
+                ColorSpace::Linear,
+            );
             out
         };
         for kind in [ImpactKind::Hit, ImpactKind::Keep] {
@@ -459,7 +540,13 @@ mod tests {
                     upper,
                 };
                 let mut out = Vec::new();
-                NoteClips(None).impact(&mut out, &miss, false, None, false);
+                NoteClips(None).impact(
+                    &mut out,
+                    &miss,
+                    HitStyle::Standard,
+                    None,
+                    ColorSpace::Linear,
+                );
                 assert_eq!(!out.is_empty(), age < 20, "upper={upper} age={age}");
             }
         }

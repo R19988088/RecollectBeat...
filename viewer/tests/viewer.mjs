@@ -98,15 +98,15 @@ function adapterContract() {
   viewer.setMultiFxClassic(false);
   assert.deepEqual(raw.calls, [
     ['set_chart', '{}', 'chart.json'],
-    ['set_options', 1, 0, true, 'auto', 1],
+    ['set_options', 1, 0, 1, 'auto', 1],
     ['set_skin', '{}', new Uint8Array([0]), 1, 1],
     ['advance', 1.5],
     ['advance', 2],
     ['resize', 640, 480],
     ['set_speed', 1.5],
-    ['set_skin_enabled', true],
+    ['set_skin_enabled', 1],
     ['set_object_scale', 1.1],
-    ['set_multi_fx_classic', false],
+    ['set_multi_fx_classic', 0],
   ]);
 }
 

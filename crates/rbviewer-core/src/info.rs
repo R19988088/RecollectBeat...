@@ -47,7 +47,7 @@ pub struct ChartInfo {
 }
 
 impl ChartInfo {
-    pub fn from_chart(chart: &Chart) -> ChartInfo {
+    pub fn from_chart(chart: &Chart) -> Result<ChartInfo, String> {
         let mut kinds = KindCounts::default();
         let mut sides = [0usize; 2];
         let (mut top, mut sources, mut reflected, mut chained, mut random_lane) = (0, 0, 0, 0, 0);
@@ -58,7 +58,7 @@ impl ChartInfo {
         let mut bpm_changes = 0;
         let mut time_markers = 0;
 
-        for note in chart.ordered_views() {
+        for note in chart.ordered_views()? {
             match note.kind {
                 Kind::Tap => kinds.tap += 1,
                 Kind::Long => kinds.long += 1,
@@ -98,7 +98,7 @@ impl ChartInfo {
         }
         let has_switch_long = kinds.switch_long != 0;
 
-        ChartInfo {
+        Ok(ChartInfo {
             format_type: chart.format_type,
             start_bpm: chart.startbpm,
             length_ms: chart.length,
@@ -118,6 +118,6 @@ impl ChartInfo {
             first_note_ms,
             last_note_ms,
             has_switch_long,
-        }
+        })
     }
 }

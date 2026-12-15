@@ -7,7 +7,7 @@ use std::cell::RefCell;
 
 use rbviewer_core::scene::Kind;
 
-use super::{Instance, Sprite};
+use super::{ColorSpace, Instance, Sprite};
 
 fn srgb_to_linear(c: f32) -> f32 {
     if c <= 0.04045 {
@@ -21,8 +21,8 @@ thread_local! {
     static SRGB_CACHE: RefCell<Vec<([f32; 3], [f32; 3])>> = const { RefCell::new(Vec::new()) };
 }
 
-fn encode(color: [f32; 4], surface_srgb: bool) -> [f32; 4] {
-    if !surface_srgb {
+fn encode(color: [f32; 4], surface_srgb: ColorSpace) -> [f32; 4] {
+    if !surface_srgb.is_srgb() {
         return color;
     }
     let rgb = [color[0], color[1], color[2]];
@@ -48,7 +48,7 @@ fn encode(color: [f32; 4], surface_srgb: bool) -> [f32; 4] {
     [linear[0], linear[1], linear[2], color[3]]
 }
 
-pub(super) fn clear_color(surface_srgb: bool) -> wgpu::Color {
+pub(super) fn clear_color(surface_srgb: ColorSpace) -> wgpu::Color {
     let c = encode([0.035, 0.04, 0.06, 1.0], surface_srgb);
     wgpu::Color {
         r: f64::from(c[0]),
@@ -58,7 +58,10 @@ pub(super) fn clear_color(surface_srgb: bool) -> wgpu::Color {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Primitive parameters describe independent geometry and color fields."
+)]
 pub(super) fn push_rect(
     out: &mut Vec<Instance>,
     x: f32,
@@ -67,7 +70,7 @@ pub(super) fn push_rect(
     h: f32,
     radius: f32,
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
 ) {
     if w <= 0.0 || h <= 0.0 {
         return;
@@ -88,7 +91,10 @@ pub(super) fn push_rect(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Primitive parameters describe independent transform fields."
+)]
 pub(super) fn push_rotated_rect(
     out: &mut Vec<Instance>,
     x: f32,
@@ -97,7 +103,7 @@ pub(super) fn push_rotated_rect(
     h: f32,
     radius: f32,
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
     rotation: f32,
 ) {
     if w <= 0.0 || h <= 0.0 {
@@ -107,7 +113,10 @@ pub(super) fn push_rotated_rect(
     push_rotated_rect_trig(out, x, y, w, h, radius, color, surface_srgb, sin, cos);
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Primitive parameters describe independent transform fields."
+)]
 pub(super) fn push_rotated_rect_trig(
     out: &mut Vec<Instance>,
     x: f32,
@@ -116,7 +125,7 @@ pub(super) fn push_rotated_rect_trig(
     h: f32,
     radius: f32,
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
     rotation_sin: f32,
     rotation_cos: f32,
 ) {
@@ -139,7 +148,10 @@ pub(super) fn push_rotated_rect_trig(
     });
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Primitive parameters describe independent geometry and color fields."
+)]
 pub(super) fn push_sprite(
     out: &mut Vec<Instance>,
     x: f32,
@@ -150,7 +162,7 @@ pub(super) fn push_sprite(
     atlas_w: u32,
     atlas_h: u32,
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
 ) {
     push_sprite_rotated(
         out,
@@ -168,7 +180,10 @@ pub(super) fn push_sprite(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Sprite inputs keep geometry, atlas, color, and transform explicit."
+)]
 pub(super) fn push_sprite_rotated(
     out: &mut Vec<Instance>,
     x: f32,
@@ -179,7 +194,7 @@ pub(super) fn push_sprite_rotated(
     atlas_w: u32,
     atlas_h: u32,
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
     rotation: f32,
     additive: bool,
 ) {
@@ -201,7 +216,10 @@ pub(super) fn push_sprite_rotated(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Sprite inputs keep geometry, atlas, color, and transform explicit."
+)]
 pub(super) fn push_sprite_rotated_uv(
     out: &mut Vec<Instance>,
     x: f32,
@@ -210,7 +228,7 @@ pub(super) fn push_sprite_rotated_uv(
     h: f32,
     uv: [f32; 4],
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
     rotation: f32,
     additive: bool,
 ) {
@@ -241,7 +259,10 @@ pub(super) fn rotation_sin_cos(angle: f32) -> (f32, f32) {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "Sprite inputs keep geometry, atlas, color, and transform explicit."
+)]
 pub(super) fn push_sprite_rotated_uv_trig(
     out: &mut Vec<Instance>,
     x: f32,
@@ -250,7 +271,7 @@ pub(super) fn push_sprite_rotated_uv_trig(
     h: f32,
     uv: [f32; 4],
     color: [f32; 4],
-    surface_srgb: bool,
+    surface_srgb: ColorSpace,
     rotation_sin: f32,
     rotation_cos: f32,
     additive: bool,
@@ -285,8 +306,8 @@ fn mix_white(c: [f32; 4], amount: f32) -> [f32; 4] {
 
 /// Fallback colours keyed on the object's chart-side colour identity: `red` true paints the
 /// red-half palette, false the blue-half one.
-pub(super) fn note_color(kind: Kind, top: bool, red: bool) -> [f32; 4] {
-    if !red {
+pub(super) fn note_color(kind: Kind, note: &rbviewer_core::SceneNote) -> [f32; 4] {
+    if !note.red {
         return match kind {
             Kind::Long | Kind::SwitchLong => [0.55, 0.48, 0.52, 0.30],
             Kind::Slide => [0.30, 0.48, 0.58, 0.30],
@@ -299,7 +320,7 @@ pub(super) fn note_color(kind: Kind, top: bool, red: bool) -> [f32; 4] {
         Kind::SwitchLong => [0.68, 0.50, 1.0, 1.0],
         Kind::Tap => [0.98, 0.35, 0.56, 1.0],
     };
-    if top {
+    if note.top {
         mix_white(c, 0.22)
     } else {
         c

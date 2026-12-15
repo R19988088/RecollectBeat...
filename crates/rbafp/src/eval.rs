@@ -5,43 +5,20 @@
 //! implementation cross-checked against this game's data; items not yet REA-confirmed at source
 //! level are marked UNVERIFIED in comments and tracked in the knowledge ledger.
 
-use crate::bytecode::{decode, Action};
+mod display;
+mod registry;
+
+pub use display::{flatten, DisplayLeaf};
+pub use registry::Character;
+use registry::{register_characters, validate_timeline};
+
+use crate::bytecode::{decode, Action, Playback};
 use crate::ir::{FrameRow, IrTag, PlaceObject, Scene};
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use crate::projection::Camera;
 pub use crate::projection::Matrix;
-
-/// A character that a `place_object` can instantiate: a leaf shape or a nested timeline.
-#[derive(Debug)]
-pub enum Character {
-    Shape {
-        shape_id: u16,
-        /// Local-space bounding box (left, right, top, bottom) from the geo data.
-        bbox: [f32; 4],
-    },
-    Sprite {
-        sprite_id: u16,
-        frames: Rc<Vec<FrameRow>>,
-        labels: Rc<BTreeMap<String, u16>>,
-        tags: Rc<Vec<IrTag>>,
-        /// Anchor: centre of the first-frame content bounding box (data-verified semantics).
-        anchor: [f32; 2],
-    },
-    /// Imported engine built-in (aeplib tag 2) — a no-render placeholder in gameplay scenes.
-    Dummy,
-}
-
-impl Character {
-    pub fn anchor(&self) -> [f32; 2] {
-        match self {
-            Character::Shape { bbox, .. } => [(bbox[0] + bbox[1]) / 2.0, (bbox[2] + bbox[3]) / 2.0],
-            Character::Sprite { anchor, .. } => *anchor,
-            Character::Dummy => [0.0, 0.0],
-        }
-    }
-}
 
 /// One instantiated object on a clip's display list.
 #[derive(Debug, Clone, PartialEq)]
@@ -74,6 +51,24 @@ pub enum PlacedKind {
     Shape { shape_id: u16 },
     Clip(Box<ClipInstance>),
     Dummy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seek {
+    Shallow,
+    Deep,
+}
+
+#[derive(Clone, Copy)]
+pub enum ClipKind {
+    Root,
+    Child,
+}
+
+#[derive(Clone, Copy)]
+enum FrameActions {
+    Skip,
+    Execute,
 }
 
 /// A sprite (or root scene) instance under evaluation.
@@ -122,8 +117,8 @@ impl PartialEq for ClipInstance {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum PlayCommand {
-    Set(bool),
-    Deep(bool),
+    Set(Playback),
+    Deep(Playback),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -187,7 +182,7 @@ impl SceneInstance {
         let frames = Rc::new(scene.frames.clone());
         let tags = Rc::new(scene.tags.clone());
         let labels = Rc::new(scene.labels.clone());
-        let root = ClipInstance::new(frames, labels, tags, true);
+        let root = ClipInstance::new(frames, labels, tags, ClipKind::Root);
         Ok(SceneInstance { registry, root })
     }
 
@@ -222,7 +217,7 @@ impl ClipInstance {
         frames: Rc<Vec<FrameRow>>,
         labels: Rc<BTreeMap<String, u16>>,
         tags: Rc<Vec<IrTag>>,
-        is_root: bool,
+        kind: ClipKind,
     ) -> Self {
         let unplayed_tags = tags.iter().map(|t| t.index()).collect();
         ClipInstance {
@@ -236,7 +231,7 @@ impl ClipInstance {
             unplayed_tags,
             placed: Vec::new(),
             cameras: BTreeMap::new(),
-            is_root,
+            is_root: matches!(kind, ClipKind::Root),
             properties: AepProperties::default(),
             integer_members: BTreeMap::new(),
             parent_playing: None,
@@ -251,7 +246,7 @@ impl ClipInstance {
         self.frame >= self.total_frames()
     }
 
-    pub fn goto_label(&mut self, label: &str, deep: bool) -> Result<(), EvalError> {
+    pub fn goto_label(&mut self, label: &str, seek: Seek) -> Result<(), EvalError> {
         let target = self
             .labels
             .get(label)
@@ -259,9 +254,9 @@ impl ClipInstance {
         let frame = u32::from(*target) + 1;
         self.playing = true;
         self.requested_frame = Some(frame);
-        self.deep_seek = deep;
-        if !deep {
-            sync_children(self, frame, false);
+        self.deep_seek = matches!(seek, Seek::Deep);
+        if matches!(seek, Seek::Shallow) {
+            sync_children(self, frame, Seek::Shallow);
         }
         Ok(())
     }
@@ -272,245 +267,6 @@ impl ClipInstance {
         self.placed.clear();
         self.cameras.clear();
     }
-}
-
-fn validate_timeline(
-    frames: &[FrameRow],
-    tags: &[IrTag],
-    labels: &BTreeMap<String, u16>,
-) -> Result<(), EvalError> {
-    if frames.is_empty()
-        || frames.len() > u16::MAX as usize
-        || labels
-            .values()
-            .any(|frame| usize::from(*frame) >= frames.len())
-        || frames.iter().any(|row| {
-            row.start
-                .checked_add(row.count)
-                .is_none_or(|end| end as usize > tags.len())
-        })
-        || tags
-            .iter()
-            .enumerate()
-            .any(|(index, tag)| tag.index() as usize != index)
-    {
-        return Err(EvalError::DataError("invalid timeline indices".into()));
-    }
-    Ok(())
-}
-
-fn register_characters(
-    tags: &[IrTag],
-    scene: &Scene,
-    registry: &mut BTreeMap<u16, Character>,
-) -> Result<(), EvalError> {
-    for tag in tags {
-        match tag {
-            IrTag::Shape { shape_id, .. } => {
-                if registry.contains_key(shape_id) {
-                    return Err(EvalError::DataError(format!(
-                        "duplicate character {shape_id}"
-                    )));
-                }
-                let geo = scene
-                    .shapes
-                    .get(&shape_id.to_string())
-                    .ok_or(EvalError::ShapeMissing(*shape_id))?;
-                let bbox = geo.bounds.ok_or_else(|| {
-                    EvalError::DataError(format!("shape {shape_id} has no bounds"))
-                })?;
-                registry.insert(
-                    *shape_id,
-                    Character::Shape {
-                        shape_id: *shape_id,
-                        bbox,
-                    },
-                );
-            }
-            IrTag::DefineSprite {
-                sprite_id,
-                frames,
-                labels,
-                tags: sub,
-                ..
-            } => {
-                // Empty movie clips occur in result and tutorial layouts. They
-                // remain addressable. The AFP player skips their frame rows and
-                // treats lengths below two as static (/ ).
-                if !(frames.is_empty() && sub.is_empty() && labels.is_empty()) {
-                    validate_timeline(frames, sub, labels)?;
-                }
-                register_characters(sub, scene, registry)?;
-                if registry.contains_key(sprite_id) {
-                    return Err(EvalError::DataError(format!(
-                        "duplicate character {sprite_id}"
-                    )));
-                }
-                let anchor = sprite_anchor(sub, frames, registry);
-                registry.insert(
-                    *sprite_id,
-                    Character::Sprite {
-                        sprite_id: *sprite_id,
-                        frames: Rc::new(frames.clone()),
-                        labels: Rc::new(labels.clone()),
-                        tags: Rc::new(sub.clone()),
-                        anchor,
-                    },
-                );
-            }
-            IrTag::PlaceObject(place) => {
-                if let Some(id) = place.source_tag_id {
-                    if !registry.contains_key(&id) {
-                        return Err(EvalError::UnknownCharacter(id));
-                    }
-                }
-                if place.unhandled_flags != 0
-                    || (place.matrix_parts.matrix3d && place.basis3d.is_none())
-                {
-                    return Err(EvalError::DataError("unsupported placement flags".into()));
-                }
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}
-
-/// Centre of the first-frame content bounding box, recursive over nested sprites.
-/// Mirrors the data-verified rule: a sprite's anchor is the centre of its frame-0 content
-/// bounds, where each child's contribution is its own bbox transformed by its placement
-/// matrix around the child's centre pivot.
-fn sprite_anchor(
-    tags: &[IrTag],
-    frames: &[FrameRow],
-    registry: &BTreeMap<u16, Character>,
-) -> [f32; 2] {
-    match character_bbox_sprite(tags, frames, registry, 0) {
-        Some(bb) => [(bb[0] + bb[1]) / 2.0, (bb[2] + bb[3]) / 2.0],
-        None => [0.0, 0.0],
-    }
-}
-
-/// Content bounding box of a character in its own local space. Sprites recurse through their
-/// frame-0 placement records (updates applied in order, removals honoured); shapes use the geo
-/// bounds. `depth` guards reference cycles (none exist in the corpus, but data is data).
-fn character_bbox(
-    ch: &Character,
-    registry: &BTreeMap<u16, Character>,
-    depth: u32,
-) -> Option<[f32; 4]> {
-    match ch {
-        Character::Shape { bbox, .. } => Some(*bbox),
-        Character::Sprite { tags, frames, .. } => {
-            if depth > 8 {
-                return None;
-            }
-            character_bbox_sprite(tags, frames, registry, depth + 1)
-        }
-        Character::Dummy => None,
-    }
-}
-
-fn character_bbox_sprite(
-    tags: &[IrTag],
-    frames: &[FrameRow],
-    registry: &BTreeMap<u16, Character>,
-    depth: u32,
-) -> Option<[f32; 4]> {
-    if frames.is_empty() {
-        return None;
-    }
-    let row = frames[0];
-    let mut min_x = f32::INFINITY;
-    let mut max_x = f32::NEG_INFINITY;
-    let mut min_y = f32::INFINITY;
-    let mut max_y = f32::NEG_INFINITY;
-    let mut any = false;
-    // Frame-0 display list with update/remove semantics, in tag order.
-    let mut placed: Vec<(u16, u16, u16, Matrix)> = Vec::new(); // (object_id, depth, src, matrix)
-    for idx in row.start..row.start.saturating_add(row.count) {
-        let Some(tag) = tags.iter().find(|t| t.index() == idx) else {
-            continue;
-        };
-        match tag {
-            IrTag::PlaceObject(place) => {
-                let m = Matrix {
-                    a: place.transform.a,
-                    b: place.transform.b,
-                    c: place.transform.c,
-                    d: place.transform.d,
-                    tx: place.transform.tx,
-                    ty: place.transform.ty,
-                    ..Matrix::IDENTITY
-                };
-                if let Some(src) = place.source_tag_id {
-                    if place.update {
-                        if let Some(rec) = placed
-                            .iter_mut()
-                            .rev()
-                            .find(|r| r.0 == place.object_id && r.1 == place.depth)
-                        {
-                            rec.2 = src;
-                            rec.3 = m;
-                        } else {
-                            placed.push((place.object_id, place.depth, src, m));
-                        }
-                    } else {
-                        placed.push((place.object_id, place.depth, src, m));
-                    }
-                } else if place.update {
-                    if let Some(rec) = placed
-                        .iter_mut()
-                        .rev()
-                        .find(|r| r.0 == place.object_id && r.1 == place.depth)
-                    {
-                        rec.3 = m;
-                    }
-                }
-            }
-            IrTag::RemoveObject {
-                object_id, depth, ..
-            } => {
-                if *object_id == 0 {
-                    if let Some(pos) = placed.iter().rposition(|r| r.1 == *depth) {
-                        placed.remove(pos);
-                    }
-                } else {
-                    placed.retain(|r| !(r.0 == *object_id && r.1 == *depth));
-                }
-            }
-            _ => {}
-        }
-    }
-    for (_, _, src, m) in &placed {
-        let Some(ch) = registry.get(src) else {
-            continue;
-        };
-        let Some(bb) = character_bbox(ch, registry, depth) else {
-            continue;
-        };
-        // The translation targets the child's bbox centre: shift content so the centre is at
-        // the origin, then apply the placement matrix.
-        let cx = (bb[0] + bb[1]) / 2.0;
-        let cy = (bb[2] + bb[3]) / 2.0;
-        for &(px, py) in &[
-            (bb[0], bb[2]),
-            (bb[1], bb[2]),
-            (bb[0], bb[3]),
-            (bb[1], bb[3]),
-        ] {
-            let (wx, wy) = m.apply(px - cx, py - cy);
-            min_x = min_x.min(wx);
-            max_x = max_x.max(wx);
-            min_y = min_y.min(wy);
-            max_y = max_y.max(wy);
-            any = true;
-        }
-    }
-    if !any {
-        return None;
-    }
-    Some([min_x, max_x, min_y, max_y])
 }
 
 /// Advance one clip (and, depth-first, its child clips) by one step.
@@ -533,7 +289,7 @@ fn step_clip(
         let deep = std::mem::take(&mut clip.deep_seek);
         if target == clip.frame {
             if deep {
-                sync_children(clip, target, true);
+                sync_children(clip, target, Seek::Deep);
             }
             break;
         }
@@ -547,12 +303,17 @@ fn step_clip(
         }
         while clip.frame < target {
             clip.frame += 1;
-            execute_frame(clip, registry, clip.frame == target)?;
+            let actions = if clip.frame == target {
+                FrameActions::Execute
+            } else {
+                FrameActions::Skip
+            };
+            execute_frame(clip, registry, actions)?;
         }
         // libafp applies the parent's frame tags before traversing
         // its display list. A backward seek can recreate the entire subtree.
         if deep {
-            sync_children(clip, target, true);
+            sync_children(clip, target, Seek::Deep);
         }
     }
     for index in 0..clip.placed.len() {
@@ -562,8 +323,8 @@ fn step_clip(
             if let Some(command) = child.parent_playing.take() {
                 if obj.movie_name.as_deref() == Some("aep_dummy") {
                     match command {
-                        PlayCommand::Set(playing) => clip.playing = playing,
-                        PlayCommand::Deep(playing) => set_tree_playing(clip, playing),
+                        PlayCommand::Set(playback) => clip.playing = playback == Playback::Running,
+                        PlayCommand::Deep(playback) => set_tree_playing(clip, playback),
                     }
                 }
             }
@@ -577,7 +338,7 @@ fn step_clip(
 fn execute_frame(
     clip: &mut ClipInstance,
     registry: &BTreeMap<u16, Character>,
-    run_actions: bool,
+    actions: FrameActions,
 ) -> Result<(), EvalError> {
     let frame_index = clip.frame - 1;
     let Some(row) = clip.frames.get(frame_index as usize).copied() else {
@@ -603,7 +364,7 @@ fn execute_frame(
                 "frame references missing tag {idx}"
             )));
         };
-        if run_actions || !matches!(tag, IrTag::DoAction { .. }) {
+        if matches!(actions, FrameActions::Execute) || !matches!(tag, IrTag::DoAction { .. }) {
             execute_tag(tag, clip, registry)?;
         }
     }
@@ -695,7 +456,7 @@ fn execute_place(
                 obj.matrix.ty = new_matrix.ty;
             }
             if place.projection != "none" {
-                obj.projection = place.projection.clone();
+                obj.projection.clone_from(&place.projection);
             }
         }
         if let Some(basis) = place.basis3d {
@@ -716,7 +477,7 @@ fn execute_place(
             obj.blend = place.blend.unwrap_or(obj.blend);
         }
         if place.has_rotation_origin {
-            obj.rotation_origin = place.rotation_origin.clone();
+            obj.rotation_origin.clone_from(&place.rotation_origin);
         }
         if let Some(src) = place.source_tag_id {
             let character = registry.get(&src).ok_or(EvalError::UnknownCharacter(src))?;
@@ -803,25 +564,26 @@ fn aep_child(clip: &ClipInstance) -> bool {
 
 fn apply_action(clip: &mut ClipInstance, action: Action) -> Result<(), EvalError> {
     match action {
-        Action::SetPlaying(playing) => clip.playing = playing,
-        Action::AepPlaying(playing) => {
-            clip.playing = playing;
-            clip.parent_playing = Some(PlayCommand::Set(playing));
+        Action::SetPlaying(playback) => clip.playing = playback == Playback::Running,
+        Action::AepPlaying(playback) => {
+            clip.playing = playback == Playback::Running;
+            clip.parent_playing = Some(PlayCommand::Set(playback));
             for obj in &mut clip.placed {
                 if let PlacedKind::Clip(child) = &mut obj.kind {
                     if aep_child(child) {
-                        child.playing = playing;
+                        child.playing = clip.playing;
                     }
                 }
             }
         }
-        Action::DeepPlaying(playing) => {
+        Action::DeepPlaying(playback) => {
             // targets the parent when invoked from aep_dummy.
-            set_tree_playing(clip, playing);
-            clip.parent_playing = Some(PlayCommand::Deep(playing));
+            set_tree_playing(clip, playback);
+            clip.parent_playing = Some(PlayCommand::Deep(playback));
         }
         Action::Goto { label, deep } => {
-            clip.goto_label(&label, deep)?;
+            let seek = if deep { Seek::Deep } else { Seek::Shallow };
+            clip.goto_label(&label, seek)?;
         }
         Action::ChildGoto {
             depth,
@@ -856,20 +618,21 @@ fn child_at_depth(clip: &mut ClipInstance, depth: u16) -> Option<&mut ClipInstan
     }
 }
 
-fn set_tree_playing(clip: &mut ClipInstance, playing: bool) {
+fn set_tree_playing(clip: &mut ClipInstance, playback: Playback) {
     // / visit every currently attached movie clip.
-    clip.playing = playing;
+    clip.playing = playback == Playback::Running;
     for obj in &mut clip.placed {
         if let PlacedKind::Clip(child) = &mut obj.kind {
-            set_tree_playing(child, playing);
+            set_tree_playing(child, playback);
         }
     }
 }
 
-fn sync_children(clip: &mut ClipInstance, frame: u32, deep: bool) {
+fn sync_children(clip: &mut ClipInstance, frame: u32, seek: Seek) {
     for obj in &mut clip.placed {
         if let PlacedKind::Clip(child) = &mut obj.kind {
             let total = child.total_frames();
+            let deep = matches!(seek, Seek::Deep);
             if total > 0 && obj.placed_frame <= frame && (deep || aep_child(child)) {
                 let offset = frame - obj.placed_frame;
                 let target = if deep {
@@ -896,154 +659,13 @@ fn instantiate(character: &Character) -> PlacedKind {
             tags,
             ..
         } => PlacedKind::Clip(Box::new(ClipInstance::new(
-            frames.clone(),
-            labels.clone(),
-            tags.clone(),
-            false,
+            Rc::clone(frames),
+            Rc::clone(labels),
+            Rc::clone(tags),
+            ClipKind::Child,
         ))),
         Character::Dummy => PlacedKind::Dummy,
     }
-}
-
-/// Flattened leaf for the renderer: one shape instance in world space.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DisplayLeaf {
-    pub movie_name: Option<String>,
-    pub object_id: u16,
-    pub depth: u16,
-    pub shape_id: u16,
-    pub world: Matrix,
-    pub mult_color: [f32; 4],
-    pub add_color: [f32; 4],
-    pub blend: u8,
-    pub masks: Vec<[(f32, f32); 4]>,
-}
-
-/// Flatten a clip tree to leaf shapes with composed world matrices. The centre-pivot anchor is
-/// folded in exactly once here: content is shifted so the character bbox centre sits at the
-/// local origin before the placement matrix applies.
-pub fn flatten(
-    clip: &ClipInstance,
-    registry: &BTreeMap<u16, Character>,
-    parent: Matrix,
-    out: &mut Vec<DisplayLeaf>,
-    shape_bboxes: &dyn Fn(u16) -> Option<[f32; 4]>,
-) {
-    flatten_colored(
-        clip,
-        registry,
-        parent,
-        out,
-        shape_bboxes,
-        [1.0; 4],
-        [0.0; 4],
-        0,
-        &[],
-        None,
-    );
-}
-
-#[allow(clippy::too_many_arguments)]
-fn flatten_colored(
-    clip: &ClipInstance,
-    registry: &BTreeMap<u16, Character>,
-    parent: Matrix,
-    out: &mut Vec<DisplayLeaf>,
-    shape_bboxes: &dyn Fn(u16) -> Option<[f32; 4]>,
-    parent_mult: [f32; 4],
-    parent_add: [f32; 4],
-    parent_blend: u8,
-    inherited_masks: &[[(f32, f32); 4]],
-    parent_name: Option<&str>,
-) {
-    let mut masks = inherited_masks.to_vec();
-    if let Some(rect) = clip.properties.rect_mask {
-        masks.push(mask_points(parent, rect));
-    }
-    let mut ordered: Vec<&PlacedObject> = clip.placed.iter().collect();
-    ordered.sort_by_key(|obj| obj.depth);
-    for obj in ordered {
-        if !obj.visible {
-            continue;
-        }
-        let movie_name = obj.movie_name.as_deref().or(parent_name);
-        let mult_color =
-            std::array::from_fn(|channel| parent_mult[channel] * obj.mult_color[channel]);
-        let add_color = std::array::from_fn(|channel| {
-            parent_mult[channel] * obj.add_color[channel] + parent_add[channel]
-        });
-        //, libafp : a non-normal parent overrides the child.
-        let blend = if parent_blend != 0 || obj.blend <= 2 {
-            parent_blend
-        } else {
-            obj.blend
-        };
-        let origin = obj
-            .rotation_origin
-            .as_deref()
-            .and_then(|coords| coords.first_chunk::<2>())
-            .copied();
-        let matrix = clip.placement_matrix(obj);
-        match &obj.kind {
-            PlacedKind::Shape { shape_id } => {
-                let Some(bbox) = shape_bboxes(*shape_id) else {
-                    continue;
-                };
-                let anchor =
-                    origin.unwrap_or([(bbox[0] + bbox[1]) / 2.0, (bbox[2] + bbox[3]) / 2.0]);
-                let local = matrix.multiply(Matrix {
-                    tx: -anchor[0],
-                    ty: -anchor[1],
-                    ..Matrix::IDENTITY
-                });
-                out.push(DisplayLeaf {
-                    movie_name: movie_name.map(str::to_owned),
-                    object_id: obj.object_id,
-                    depth: obj.depth,
-                    shape_id: *shape_id,
-                    world: parent.multiply(local),
-                    mult_color,
-                    add_color,
-                    blend,
-                    masks: {
-                        let mut masks = masks.clone();
-                        if let Some(rect) = obj.properties.rect_mask {
-                            masks.push(mask_points(parent.multiply(local), rect));
-                        }
-                        masks
-                    },
-                });
-            }
-            PlacedKind::Clip(child) => {
-                // The placement translation targets the sprite's frame-0 content centre, so the
-                // child content shifts by the sprite anchor before the placement matrix applies.
-                let anchor = origin.unwrap_or_else(|| registry[&obj.character_id].anchor());
-                let local = matrix.multiply(Matrix {
-                    tx: -anchor[0],
-                    ty: -anchor[1],
-                    ..Matrix::IDENTITY
-                });
-                let world = parent.multiply(local);
-                flatten_colored(
-                    child,
-                    registry,
-                    world,
-                    out,
-                    shape_bboxes,
-                    mult_color,
-                    add_color,
-                    blend,
-                    &masks,
-                    movie_name,
-                );
-            }
-            PlacedKind::Dummy => {}
-        }
-    }
-}
-
-fn mask_points(world: Matrix, [left, right, top, bottom]: [f32; 4]) -> [(f32, f32); 4] {
-    [(left, top), (right, top), (right, bottom), (left, bottom)].map(|(x, y)| world.apply(x, y))
 }
 
 #[cfg(test)]
@@ -1136,7 +758,7 @@ mod tests {
             let child = child_at_depth(&mut instance.root, 3).unwrap();
             assert!(!child.playing);
             assert!(!child_at_depth(child, 0).unwrap().playing);
-            apply_action(&mut instance.root, Action::DeepPlaying(true)).unwrap();
+            apply_action(&mut instance.root, Action::DeepPlaying(Playback::Running)).unwrap();
             let child = child_at_depth(&mut instance.root, 3).unwrap();
             assert!(child.playing);
             assert!(child_at_depth(child, 0).unwrap().playing);

@@ -32,3 +32,4 @@ __pycache__/
 *.keystore
 keystore.properties
 .video_agent/
+.ohmyrust/

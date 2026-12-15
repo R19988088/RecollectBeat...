@@ -8,7 +8,7 @@ use rbviewer_core::{Scene, SceneGeo};
 use super::animation::AnimationLayer;
 use super::background::build_background;
 use super::instance_buffer::{pack_instances, GpuInstance, BUFFER_SLOTS};
-use super::Instance;
+use super::{ColorSpace, Instance};
 
 pub(super) struct BackgroundMovie {
     role: Role,
@@ -57,22 +57,22 @@ impl BackgroundMovie {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct BackgroundKey {
-    show_opponent: bool,
+    show_opponent: crate::OpponentVisibility,
     geo: [i32; 4],
-    skin_enabled: bool,
-    surface_srgb: bool,
+    skin_enabled: crate::FeatureState,
+    surface_srgb: ColorSpace,
     has_movie: bool,
-    decor: bool,
+    decor: crate::FeatureState,
 }
 
 impl BackgroundKey {
     fn new(
-        show_opponent: bool,
+        show_opponent: crate::OpponentVisibility,
         geo: SceneGeo,
-        skin_enabled: bool,
-        surface_srgb: bool,
-        has_movie: bool,
-        decor: bool,
+        skin_enabled: crate::FeatureState,
+        surface_srgb: ColorSpace,
+        movie: Option<&BackgroundMovie>,
+        decor: crate::FeatureState,
     ) -> Self {
         Self {
             show_opponent,
@@ -84,7 +84,7 @@ impl BackgroundKey {
             ],
             skin_enabled,
             surface_srgb,
-            has_movie,
+            has_movie: movie.is_some(),
             decor,
         }
     }
@@ -111,11 +111,11 @@ impl BackgroundCache {
 
     pub(super) fn prepare(
         &mut self,
-        show_opponent: bool,
+        show_opponent: crate::OpponentVisibility,
         geo: SceneGeo,
-        surface_srgb: bool,
-        skin_enabled: bool,
-        decor: bool,
+        surface_srgb: ColorSpace,
+        skin_enabled: crate::FeatureState,
+        decor: crate::FeatureState,
         movie: Option<BackgroundMovie>,
     ) {
         let key = BackgroundKey::new(
@@ -123,7 +123,7 @@ impl BackgroundCache {
             geo,
             skin_enabled,
             surface_srgb,
-            movie.is_some(),
+            movie.as_ref(),
             decor,
         );
         if self.key != Some(key) {

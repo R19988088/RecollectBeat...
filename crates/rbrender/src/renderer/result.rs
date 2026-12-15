@@ -1,7 +1,8 @@
 use super::animation::AnimationLayer;
 use super::instance_buffer::GpuInstance;
-use super::Instance;
+use super::{CoverMode, Instance};
 use crate::animation::Role;
+use crate::TextureFilter;
 
 /// A transparent presentation surface over the host UI. It shares the field's
 /// device, pipelines and installed animation textures.
@@ -71,7 +72,11 @@ impl MovieSurface {
             role,
             tick,
             difficulty,
-            matches!(role, Role::ResultClearEntrance | Role::ResultFailedEntrance),
+            if matches!(role, Role::ResultClearEntrance | Role::ResultFailedEntrance) {
+                CoverMode::Cover
+            } else {
+                CoverMode::Contain
+            },
         )
     }
 }
@@ -100,12 +105,15 @@ impl super::Renderer {
             Role::CardSelect,
             tick,
             rbviewer_core::Difficulty::Basic,
-            false,
+            CoverMode::Contain,
         )
         .map(|_| ())
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Presentation inputs describe independent GPU and clip state."
+    )]
     fn present_movie(
         &self,
         surface: &wgpu::Surface<'_>,
@@ -114,7 +122,7 @@ impl super::Renderer {
         role: Role,
         tick: i32,
         difficulty: rbviewer_core::Difficulty,
-        cover: bool,
+        cover: CoverMode,
     ) -> Result<bool, String> {
         let (Some(layer), Some(pipelines)) = (
             self.animations.get(&(role as u32)),
@@ -142,9 +150,9 @@ impl super::Renderer {
         &mut self,
         animation: crate::animation::Animation,
         images: Vec<std::sync::Arc<crate::animation::AnimationImage>>,
-        linear: bool,
+        filter: TextureFilter,
     ) -> Result<(usize, [f32; 2], [f32; 2]), String> {
-        let layer = super::animation::upload_preview(self, &animation, &images, linear)?;
+        let layer = super::animation::upload_preview(self, &animation, &images, filter)?;
         let frames = layer.duration();
         let size = animation.size;
         let origin = animation.origin;
@@ -176,13 +184,16 @@ impl super::Renderer {
             pipelines,
             tick,
             rbviewer_core::Difficulty::Basic,
-            false,
+            CoverMode::Contain,
             wgpu::Color::BLACK,
         )
         .map(|_| ())
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Presentation inputs describe independent GPU and clip state."
+    )]
     fn present_layer(
         &self,
         surface: &wgpu::Surface<'_>,
@@ -192,7 +203,7 @@ impl super::Renderer {
         pipelines: &super::animation::Pipelines,
         tick: i32,
         difficulty: rbviewer_core::Difficulty,
-        cover: bool,
+        cover: CoverMode,
         clear: wgpu::Color,
     ) -> Result<bool, String> {
         let (w, h) = (config.width, config.height);
@@ -247,13 +258,17 @@ impl super::Renderer {
     }
 }
 
-fn movie_quad(layer_size: [f32; 2], width: u32, height: u32, cover: bool) -> GpuInstance {
+fn movie_quad(layer_size: [f32; 2], width: u32, height: u32, cover: CoverMode) -> GpuInstance {
     use bytemuck::Zeroable;
     // Fill the viewport uniformly so the authored full-screen scrim also
     // covers the margins on taller / wider Android screens.
     let sx = width as f32 / layer_size[0];
     let sy = height as f32 / layer_size[1];
-    let scale = if cover { sx.max(sy) } else { sx.min(sy) };
+    let scale = if cover == CoverMode::Cover {
+        sx.max(sy)
+    } else {
+        sx.min(sy)
+    };
     GpuInstance::from(&Instance {
         half: [
             scale * layer_size[0] / width as f32,
@@ -272,12 +287,12 @@ mod tests {
     #[test]
     fn movie_quad_matches_the_animation_instance_layout() {
         assert_eq!(std::mem::size_of::<GpuInstance>(), 44);
-        let fit = movie_quad([768.0, 1360.0], 1080, 2340, false);
+        let fit = movie_quad([768.0, 1360.0], 1080, 2340, CoverMode::Contain);
         assert_eq!((fit.placement[0], fit.placement[1]), (0.0, 0.0));
         assert_eq!(fit.placement[2], 1.0);
         let expected_fit_y = (1080.0 / 768.0) * (1360.0 / 2340.0);
         assert!((fit.placement[3] - expected_fit_y).abs() < 1e-6);
-        let cover = movie_quad([768.0, 1360.0], 1080, 2340, true);
+        let cover = movie_quad([768.0, 1360.0], 1080, 2340, CoverMode::Cover);
         let expected_cover_x = (2340.0 / 1360.0) * (768.0 / 1080.0);
         assert!((cover.placement[2] - expected_cover_x).abs() < 1e-6);
         assert_eq!(cover.placement[3], 1.0);

@@ -8,11 +8,11 @@ use rbviewer_core::scene::SceneImpact;
 /// whole band on each miss. Both timelines hold the fourth scale during decay.
 pub(super) fn stage_band(
     out: &mut Vec<Instance>,
-    upper: bool,
-    red: bool,
+    half: super::Half,
+    palette: crate::Palette,
     age: i32,
     skin: Option<&Skin>,
-    srgb: bool,
+    srgb: super::ColorSpace,
 ) {
     use rbviewer_core::layout::{BORDER_BOTTOM, BORDER_TOP, PLAY_W};
     const OPACITY: [u8; 30] = [
@@ -22,6 +22,8 @@ pub(super) fn stage_band(
     let Some(&opacity) = OPACITY.get(age as usize).filter(|&&a| a > 0) else {
         return;
     };
+    let upper = half.is_upper();
+    let red = palette.is_red();
     let scales = if upper {
         [624, 980, 1336, 1692, 2048]
     } else {
@@ -55,7 +57,9 @@ pub(super) fn stage_band(
             0.0,
             true,
         );
-        let quad = out.last_mut().unwrap();
+        let Some(quad) = out.last_mut() else {
+            return;
+        };
         quad.flags |= 32;
         // The rival flips only the vertical axis. A custom asymmetric bitmap
         // keeps its left and right details in the same columns on both sides.
@@ -70,11 +74,18 @@ pub(super) fn stage_band(
         };
         let rotation = if upper { std::f32::consts::PI } else { 0.0 };
         push_rotated_rect(out, x, y, 798.0, height, 0.0, color, srgb, rotation);
-        out.last_mut().unwrap().flags = 2 | 8;
+        if let Some(quad) = out.last_mut() {
+            quad.flags = 2 | 8;
+        }
     }
 }
 
-pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&Skin>, srgb: bool) {
+pub(super) fn draw(
+    out: &mut Vec<Instance>,
+    impact: &SceneImpact,
+    skin: Option<&Skin>,
+    srgb: super::ColorSpace,
+) {
     // The movie occupies the pool for 30 steps. Both luminous layers are
     // invisible from step 20 and the black additive quad contributes no RGB.
     if !(0..20).contains(&impact.age) {
@@ -101,7 +112,9 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
             0.0,
             true,
         );
-        let quad = out.last_mut().unwrap();
+        let Some(quad) = out.last_mut() else {
+            return;
+        };
         let middle = (quad.uv_min[1] + quad.uv_max[1]) * 0.5;
         if impact.upper {
             quad.uv_min[1] = middle;
@@ -132,7 +145,9 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
             srgb,
             angle,
         );
-        out.last_mut().unwrap().flags = 4 | 8;
+        if let Some(quad) = out.last_mut() {
+            quad.flags = 4 | 8;
+        }
     }
     if age == 0 {
         return;
@@ -156,6 +171,8 @@ pub(super) fn draw(out: &mut Vec<Instance>, impact: &SceneImpact, skin: Option<&
 mod tests {
     use super::*;
     use crate::renderer::skin::{resolve_roles, SkinManifest};
+    use crate::renderer::{ColorSpace, Half};
+    use crate::Palette;
     use rbviewer_core::layout::{BORDER_BOTTOM, BORDER_TOP};
     use rbviewer_core::scene::ImpactKind;
 
@@ -176,7 +193,14 @@ mod tests {
         {
             let mut quads = vec![];
             for upper in [true, false] {
-                stage_band(&mut quads, upper, false, age, Some(&skin), false);
+                stage_band(
+                    &mut quads,
+                    if upper { Half::Upper } else { Half::Lower },
+                    Palette::Blue,
+                    age,
+                    Some(&skin),
+                    ColorSpace::Linear,
+                );
             }
             let [top, bottom] = quads.as_slice() else {
                 panic!("both bands must be visible");
@@ -220,7 +244,7 @@ mod tests {
                 y: if upper { BORDER_TOP } else { BORDER_BOTTOM } as i32,
             };
             let mut quads = Vec::new();
-            draw(&mut quads, &miss, Some(&skin), false);
+            draw(&mut quads, &miss, Some(&skin), ColorSpace::Linear);
             quads
         };
         for age in 0..20 {

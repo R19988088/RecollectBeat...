@@ -5,7 +5,7 @@
 // stepped together for pixel-level comparison. All parsing, timeline stepping
 // and GPU drawing still happen in the shared Rust/wasm renderer.
 
-import init, { create_viewer } from './pkg/rbviewer.js';
+import init, { create_viewer, TextureSampling } from './pkg/rbviewer.js';
 import { SkinCatalog } from './skin.mjs';
 
 const WIDTH = 768;
@@ -223,7 +223,8 @@ async function loadSlot(slot) {
       viewer.preview_image(texture, image.width, image.height, image.bytes);
     }
   }
-  const info = parseJson(await viewer.preview_install($('linear').checked));
+  const filter = $('linear').checked ? TextureSampling.Linear : TextureSampling.Nearest;
+  const info = parseJson(await viewer.preview_install(filter));
   const result = { ...info, archive, name };
   if (slot === 'A') state.infoA = result;
   else state.infoB = result;

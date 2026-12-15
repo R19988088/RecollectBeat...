@@ -74,18 +74,19 @@ fn route_model_covers_the_uncapped_run1a_capture() {
             .iter()
             .find(|o| o.note == id as u32 && o.frame == first_frame)
             .expect("first movement of reflected tap");
-        let mut actor = rbsim::Actor::spawn(note, spawn);
+        let mut actor = rbsim::Actor::spawn(note, spawn).expect("spawn reflected tap");
+        actor.waiting = false;
         assert_eq!(actor.c0, first.c0m as i32);
-        actor.advance(
-            spawn + 1,
-            playback.runtime().bpm_at(note.arrival()),
-            note.is_source,
-        );
-        assert_eq!((actor.x, actor.y), (first.x, first.y));
+        actor
+            .advance(spawn + 1, playback.runtime().bpm_at(note.arrival()))
+            .expect("advance reflected tap");
+        assert_eq!((actor.x, actor.y), (first.x, first.y), "note {id}");
         assert_eq!(actor.route_counter(), first.counter);
     }
     check_just_reflec_routes(&playback, &observations);
-    let report = playback.compare_route_float(&observations);
+    let report = playback
+        .compare_route_float(&observations)
+        .expect("run1a capture");
     println!(
         "run1a route(float): rows {} judged {} lag {:?} resting {} route-rewrite {} {:?} waiting {}/{} unexplained {}",
         report.rows,
@@ -147,7 +148,12 @@ fn check_just_reflec_routes(playback: &Playback, observations: &[rbviewer_core::
         let start = rows.next().expect("activation");
         assert_eq!((start.frame, start.counter), (frame, 0));
         let note = playback.runtime().note(id as usize);
-        let slots = gesture.slots(note.final_slot, start.x, note.route_side, true);
+        let slots = gesture.slots(
+            note.final_slot,
+            start.x,
+            note.route_side,
+            rbsim::RouteHand::Right,
+        );
         assert_eq!(slots, expected_slots);
         let (points, cmds) = build_route(
             (start.x, start.y),
@@ -155,11 +161,13 @@ fn check_just_reflec_routes(playback: &Playback, observations: &[rbviewer_core::
             slots.into_iter().flatten(),
             note.route_side,
             note.kind,
-            note.top,
+            note.object_position(),
             note.t190,
             &note.geo,
-        );
-        let mut route = Route::new(segments(&points, &cmds, start.c0m as i32));
+        )
+        .expect("build reflected route");
+        let mut route =
+            Route::new(segments(&points, &cmds, start.c0m as i32).expect("reflected segments"));
         let (mut x, mut y) = (start.ax, start.ay);
         let mut previous = (x, y);
         let mut one_step_late = 0;
