@@ -395,7 +395,7 @@ fun PlayScreen(
                     settings.showOpponent,
                     settings.autoplay,
                     settings.judgeAreaPercent,
-                )
+                ) ?: """{"ok":false,"error":"native load reply unavailable"}"""
             }.getOrElse { "{\"ok\":false,\"error\":\"${it.message}\"}" }
         }
         Log.i(TAG, "loadSong: $reply")
@@ -513,7 +513,11 @@ fun PlayScreen(
         var pollFailureLogged = false
         while (true) {
             val outcome = withContext(Dispatchers.Default) {
-                runCatching { HudState.parse(RbPlayer.nativeState()) }
+                runCatching {
+                    HudState.parse(
+                        RbPlayer.nativeState() ?: error("nativeState returned null"),
+                    )
+                }
             }
             val next = outcome.getOrNull()
             if (outcome.isFailure) {
@@ -1363,6 +1367,7 @@ private fun DebugOverlay(
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
                                 val json = RbPlayer.nativeDebugJson()
+                                    ?: error("native debug snapshot unavailable")
                                 // Private dir: the app-specific external dir is unwritable on
                                 // HyperOS 3. Pull the file with `adb shell run-as` (debug builds).
                                 val dir = java.io.File(context.filesDir, "debug-dumps").apply { mkdirs() }

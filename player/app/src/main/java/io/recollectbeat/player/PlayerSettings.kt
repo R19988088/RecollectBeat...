@@ -379,7 +379,8 @@ internal fun installHitSfx(context: Context, hitSound: String = ""): HitSfxInsta
     )
     RbPlayer.nativeSetHitSfxPlayer(HitSfxPlayer)
     return HitSfxInstallResult(
-        reply = RbPlayer.nativeInstallHitSfx(keys.toTypedArray(), paths.toTypedArray()),
+        reply = RbPlayer.nativeInstallHitSfx(keys.toTypedArray(), paths.toTypedArray())
+            ?: """{"ok":false,"error":"native hit sfx reply unavailable"}""",
         soundPoolReady = loaded.ready,
     )
 }

@@ -32,7 +32,7 @@ class RbApp : Application() {
     override fun onCreate() {
         super.onCreate()
         RbPlayer.nativeInit(this)
-        Log.i(TAG, "native ${RbPlayer.nativeVersion()}")
+        Log.i(TAG, "native ${RbPlayer.nativeVersion() ?: "unavailable"}")
         kotlin.concurrent.thread(name = "RecollectBeat-skin") {
             try {
                 val result = runCatching { installSkin(this) }
@@ -63,6 +63,7 @@ fun installSkin(context: android.content.Context): String {
     val directory = java.io.File(skinDir(context), "anim")
     val atlas = installAtlas(context)
     val animation = RbPlayer.nativeLoadAnimations(directory.absolutePath)
+        ?: """{"ok":false,"error":"native animation reply unavailable"}"""
     val report = org.json.JSONObject(animation)
     var reportError: String? = null
     if (report.optBoolean("ok")) {
@@ -113,7 +114,9 @@ private fun installAtlas(context: android.content.Context): String {
     val json = java.io.File(skinDir(context), "atlas.json")
     try {
         if (png.isFile && json.isFile) {
-            return "imported ${RbPlayer.nativeSetSkin(png.readBytes(), json.readBytes().decodeToString())}"
+            val reply = RbPlayer.nativeSetSkin(png.readBytes(), json.readBytes().decodeToString())
+                ?: """{"ok":false,"error":"native skin reply unavailable"}"""
+            return "imported $reply"
         }
     } catch (e: java.io.IOException) {
         android.util.Log.w("RecollectBeat", "imported skin unreadable: ${e.message}")
@@ -121,7 +124,9 @@ private fun installAtlas(context: android.content.Context): String {
     try {
         val pngBytes = context.assets.open("skin/atlas.png").use { it.readBytes() }
         val jsonText = context.assets.open("skin/atlas.json").use { it.readBytes() }.decodeToString()
-        return "bundled ${RbPlayer.nativeSetSkin(pngBytes, jsonText)}"
+        val reply = RbPlayer.nativeSetSkin(pngBytes, jsonText)
+            ?: """{"ok":false,"error":"native skin reply unavailable"}"""
+        return "bundled $reply"
     } catch (e: java.io.IOException) {
         return "geometric fallback (${e.message})"
     }

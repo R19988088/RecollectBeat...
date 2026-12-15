@@ -15,7 +15,7 @@ object RbPlayer {
     }
 
     /** Build identity of the native library, shown on the placeholder screen and in logs. */
-    external fun nativeVersion(): String
+    external fun nativeVersion(): String?
     external fun nativeRankIndex(basisPoints: Int): Int
     external fun nativeSkillTenths(coefficient: Int, score: Int, combo: Int, units: Int, targets: Int, launches: Int): Int
 
@@ -35,14 +35,14 @@ object RbPlayer {
      * Installs the note/judgement skin from raw PNG + manifest JSON bytes (the renderer decodes
      * nothing itself). Returns `{"ok":true,"width":...,"height":...}` or `{"ok":false,"error"}`.
      */
-    external fun nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String
-    external fun nativeLoadAnimations(directory: String): String
+    external fun nativeSetSkin(atlasPng: ByteArray, manifestJson: String): String?
+    external fun nativeLoadAnimations(directory: String): String?
 
     /**
      * Loads a song directory (`song.json` + chart + audio). Blocking: decode happens here, so
      * call from a background thread. Returns `{"ok":true,...}` or `{"ok":false,"error":...}`.
      */
-    external fun nativeLoadSong(dir: String, difficulty: String, playerSide: Int, hiSpeed: Float, recordsDir: String, justCollection: Boolean, gaugeMode: String, showOpponent: Boolean, autoplay: Boolean, judgeAreaPercent: Int): String
+    external fun nativeLoadSong(dir: String, difficulty: String, playerSide: Int, hiSpeed: Float, recordsDir: String, justCollection: Boolean, gaugeMode: String, showOpponent: Boolean, autoplay: Boolean, judgeAreaPercent: Int): String?
 
     /** Starts from the beginning (from Ready/Ended) or resumes from Paused. */
     external fun nativePlay(): Boolean
@@ -54,7 +54,7 @@ object RbPlayer {
      * Installs decoded judgement sounds. [keys] and [paths] are parallel arrays; each path is a
      * readable device file decoded on the calling thread. Returns `{"ok":true,"installed":[...]}`.
      */
-    external fun nativeInstallHitSfx(keys: Array<String>, paths: Array<String>): String
+    external fun nativeInstallHitSfx(keys: Array<String>, paths: Array<String>): String?
 
     /** Registers the SoundPool hit-sound player the render thread calls back into
      *  (`playHit(key, gain)`) for low-latency one-shot judgement sounds. */
@@ -96,10 +96,10 @@ object RbPlayer {
     external fun nativeStop()
 
     /** Latest HUD snapshot; cheap enough to poll every frame. */
-    external fun nativeState(): String
+    external fun nativeState(): String?
 
     /** Full debug snapshot (scene + renderer diagnostics); blocks up to two seconds. */
-    external fun nativeDebugJson(): String
+    external fun nativeDebugJson(): String?
 
     /** Forwards one motion event; Rust reads action, pointer, position and `eventTimeNanos`. */
     external fun nativeTouch(event: MotionEvent)

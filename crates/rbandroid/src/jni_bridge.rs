@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::Arc;
 
+use jni::errors::LogContextErrorAndDefault;
 use jni::objects::{JObject, JObjectArray, JString};
 use jni::refs::Global;
 use jni::sys::{jboolean, jfloat, jint, JNI_FALSE, JNI_TRUE};
@@ -60,12 +61,20 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeCardComplete<'loc
     records: JString<'local>,
     dual: jboolean,
 ) -> jboolean {
-    let records = PathBuf::from(java_string(&mut env, &records));
+    let Some(records) = java_string(&mut env, &records) else {
+        return JNI_FALSE;
+    };
+    let records = PathBuf::from(records);
     if !records.is_dir() {
         return JNI_FALSE;
     }
-    let dir = PathBuf::from(java_string(&mut env, &directory));
-    let diff = java_string(&mut env, &diff);
+    let Some(dir) = java_string(&mut env, &directory) else {
+        return JNI_FALSE;
+    };
+    let Some(diff) = java_string(&mut env, &diff) else {
+        return JNI_FALSE;
+    };
+    let dir = PathBuf::from(dir);
     let result = song::load_dir(&dir, &diff).and_then(|song| {
         let paths = crate::collection::record_paths(&records, &dir, &diff, &song.chart);
         crate::collection::card_complete(&paths, &song.chart, dual != JNI_FALSE)
@@ -100,48 +109,45 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSkillTenths(
 }
 
 /// Reads a Java byte array fully; the skin assets are a few hundred kilobytes, small enough
-/// to copy through JNI once at startup.
-fn java_bytes(env: &mut EnvUnowned<'_>, array: &jni::objects::JByteArray<'_>) -> Vec<u8> {
-    let outcome = env
-        .with_env(|env| -> jni::errors::Result<Vec<u8>> {
-            // SAFETY: read-only access (`NoCopyBack`); the array is not mutated by anyone else
-            // while this call runs, and only one guard exists at a time.
-            let elements =
-                unsafe { array.get_elements(env, jni::objects::ReleaseMode::NoCopyBack)? };
-            // `jbyte` is `i8`; the PNG bytes are bit-copied, so reinterpret them.
-            Ok(elements.iter().map(|byte| *byte as u8).collect())
-        })
-        .into_outcome();
-    match outcome {
-        Outcome::Ok(bytes) => bytes,
-        Outcome::Err(error) => panic!("reading a Java byte array failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+/// to copy through JNI once at startup. JNI errors and panics become `None`, never an abort.
+fn java_bytes(env: &mut EnvUnowned<'_>, array: &jni::objects::JByteArray<'_>) -> Option<Vec<u8>> {
+    env.with_env(|env| -> jni::errors::Result<Option<Vec<u8>>> {
+        // SAFETY: read-only access (`NoCopyBack`); the array is not mutated by anyone else
+        // while this call runs, and only one guard exists at a time.
+        let elements = unsafe { array.get_elements(env, jni::objects::ReleaseMode::NoCopyBack)? };
+        // `jbyte` is `i8`; the PNG bytes are bit-copied, so reinterpret them.
+        Ok(Some(elements.iter().map(|byte| *byte as u8).collect()))
+    })
+    .resolve_with::<LogContextErrorAndDefault, _>(|| "reading a Java byte array".to_owned())
 }
 
 /// Builds a Java string for a value produced outside the env (panics inside are caught by
-/// `with_env`; a panic payload aborts because nothing may unwind into the JVM).
+/// `with_env`). A failed allocation returns null, which the Kotlin declarations accept.
 fn json_string<'local, T: serde::Serialize>(
     env: &mut EnvUnowned<'local>,
     value: &T,
 ) -> JString<'local> {
     let text = serde_json::to_string(value)
         .unwrap_or_else(|e| format!("{{\"ok\":false,\"error\":{e:?}}}"));
-    let outcome = env.with_env(|env| env.new_string(&text)).into_outcome();
-    match outcome {
-        Outcome::Ok(value) => value,
-        Outcome::Err(error) => panic!("new_string failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+    rust_string(env, &text, "building a Java JSON string")
 }
 
-fn java_string(env: &mut EnvUnowned<'_>, value: &JString<'_>) -> String {
-    let outcome = env.with_env(|env| value.try_to_string(env)).into_outcome();
-    match outcome {
-        Outcome::Ok(text) => text,
-        Outcome::Err(error) => panic!("reading a Java string failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+fn rust_string<'local>(
+    env: &mut EnvUnowned<'local>,
+    text: &str,
+    context: &'static str,
+) -> JString<'local> {
+    env.with_env(|env| env.new_string(text))
+        .resolve_with::<LogContextErrorAndDefault, _>(|| context.to_owned())
+}
+
+fn java_string(env: &mut EnvUnowned<'_>, value: &JString<'_>) -> Option<String> {
+    env.with_env(|env| value.try_to_string(env).map(Some))
+        .resolve_with::<LogContextErrorAndDefault, _>(|| "reading a Java string".to_owned())
+}
+
+fn string_error<'local>(env: &mut EnvUnowned<'local>, message: &str) -> JString<'local> {
+    json_string(env, &serde_json::json!({"ok": false, "error": message}))
 }
 
 #[unsafe(no_mangle)]
@@ -150,13 +156,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeVersion<'local>(
     _this: JObject<'local>,
 ) -> JString<'local> {
     let text = format!("rbandroid {}", env!("CARGO_PKG_VERSION"));
-    let outcome = env.with_env(|env| env.new_string(&text)).into_outcome();
-    match outcome {
-        Outcome::Ok(value) => value,
-        // A Java string cannot be fabricated without the env; OOM here is unrecoverable.
-        Outcome::Err(error) => panic!("nativeVersion: new_string failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+    rust_string(&mut env, &text, "nativeVersion")
 }
 
 #[unsafe(no_mangle)]
@@ -191,8 +191,14 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInit<'local>(
         .into_outcome();
     match outcome {
         Outcome::Ok(()) => {}
-        Outcome::Err(error) => panic!("nativeInit: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
+        Outcome::Err(error) => {
+            log::error!("nativeInit: {error}");
+            return;
+        }
+        Outcome::Panic(_) => {
+            log::error!("nativeInit panicked");
+            return;
+        }
     }
     shell::init();
 }
@@ -333,10 +339,21 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeLoadSong<'local>(
     autoplay: jboolean,
     judge_area_percent: jint,
 ) -> JString<'local> {
-    let dir = PathBuf::from(java_string(&mut env, &dir));
-    let difficulty = java_string(&mut env, &difficulty);
-    let records_dir = PathBuf::from(java_string(&mut env, &records_dir));
-    let gauge_mode = match java_string(&mut env, &gauge_mode).as_str() {
+    let Some(dir) = java_string(&mut env, &dir) else {
+        return string_error(&mut env, "invalid directory string");
+    };
+    let Some(difficulty) = java_string(&mut env, &difficulty) else {
+        return string_error(&mut env, "invalid difficulty string");
+    };
+    let Some(records_dir) = java_string(&mut env, &records_dir) else {
+        return string_error(&mut env, "invalid records directory string");
+    };
+    let Some(gauge_mode) = java_string(&mut env, &gauge_mode) else {
+        return string_error(&mut env, "invalid gauge mode string");
+    };
+    let dir = PathBuf::from(dir);
+    let records_dir = PathBuf::from(records_dir);
+    let gauge_mode = match gauge_mode.as_str() {
         "hard" => rbsim::GaugeMode::Hard,
         _ => rbsim::GaugeMode::Standard,
     };
@@ -445,7 +462,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeInstallHitSfx<'lo
     let reply = match outcome {
         Outcome::Ok(done) => serde_json::json!({"ok": true, "installed": done}),
         Outcome::Err(error) => serde_json::json!({"ok": false, "error": error.to_string()}),
-        Outcome::Panic(_) => std::process::abort(),
+        Outcome::Panic(_) => serde_json::json!({"ok": false, "error": "JNI operation panicked"}),
     };
     json_string(&mut env, &reply)
 }
@@ -470,7 +487,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetHitSfxPlayer<'
             hit_queue();
         }
         Outcome::Err(error) => log::error!("hit sfx player registration failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
+        Outcome::Panic(_) => log::error!("hit sfx player registration panicked"),
     }
 }
 
@@ -743,12 +760,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeState<'local>(
     _this: JObject<'local>,
 ) -> JString<'local> {
     let json = shell::state_json();
-    let outcome = env.with_env(|env| env.new_string(&json)).into_outcome();
-    match outcome {
-        Outcome::Ok(value) => value,
-        Outcome::Err(error) => panic!("nativeState: new_string failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+    rust_string(&mut env, &json, "nativeState")
 }
 
 /// Full-fidelity debug snapshot (session scene + renderer diagnostics) as JSON. Blocks up to
@@ -759,12 +771,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeDebugJson<'local>
     _this: JObject<'local>,
 ) -> JString<'local> {
     let json = shell::debug_json();
-    let outcome = env.with_env(|env| env.new_string(&json)).into_outcome();
-    match outcome {
-        Outcome::Ok(value) => value,
-        Outcome::Err(error) => panic!("nativeDebugJson: new_string failed: {error}"),
-        Outcome::Panic(_) => std::process::abort(),
-    }
+    rust_string(&mut env, &json, "nativeDebugJson")
 }
 
 /// Installs the note/judgement skin from the APK assets (`assets/skin/`). Returns a JSON
@@ -776,8 +783,12 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeSetSkin<'local>(
     atlas_png: jni::objects::JByteArray<'local>,
     manifest_json: JString<'local>,
 ) -> JString<'local> {
-    let png = java_bytes(&mut env, &atlas_png);
-    let manifest = java_string(&mut env, &manifest_json);
+    let Some(png) = java_bytes(&mut env, &atlas_png) else {
+        return string_error(&mut env, "invalid atlas byte array");
+    };
+    let Some(manifest) = java_string(&mut env, &manifest_json) else {
+        return string_error(&mut env, "invalid atlas manifest string");
+    };
     let reply = match skin::decode_png_rgba(&png, manifest) {
         Ok(decoded) => {
             let skin::DecodedSkin {
@@ -815,7 +826,10 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeLoadAnimations<'l
     _this: JObject<'local>,
     directory: JString<'local>,
 ) -> JString<'local> {
-    let path = PathBuf::from(java_string(&mut env, &directory));
+    let Some(directory) = java_string(&mut env, &directory) else {
+        return string_error(&mut env, "invalid animation directory string");
+    };
+    let path = PathBuf::from(directory);
     let result = skin::load_animations(&path).and_then(|loaded| {
         let skin::LoadedAnimations {
             source,
