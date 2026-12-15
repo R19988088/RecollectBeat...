@@ -32,6 +32,10 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
   Surface 与结果层尺寸按设备纹理上限收敛；release 构建的 panic hook 在 abort 前把线程、
   位置、载荷与回溯写入 logcat，便于真机定位剩余崩溃
 - 调试构建恢复 `.debug` 应用 ID 后缀，避免覆盖正式安装并可独立更新；调试取包命令同步包名
+- 首次进入游玩时的资源并发与 `SoundPool` 串行加固：启动时的皮肤/动画安装与歌曲、判定音效
+  解码改为先后执行，避免手机内存峰值叠加；`SoundPool` 单样本加载超时后不再并发启动下一个
+  解码器，仍保持严格串行；渲染批处理里的动画帧区间、反射飞行状态与 `nativeState` 轮询均改为
+  容错路径，不再因异常帧数据或瞬时状态触发崩溃
 - 游玩期间 GPU 纹理占用约 203 MiB 降至约 77 MiB：同 archive 角色共享图集（实测约 66 MiB），
   图集角色不再重复上传逐图纹理，重建游玩 Surface 时先释放旧 Presenter 的显存资源再上传新资源，
   降低真机显存峰值

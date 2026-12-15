@@ -48,11 +48,16 @@ impl ReflecPool {
             let note = runtime.note(note_index);
             let (vx, vy) = actor.velocity();
             let red = is_red_chart_side(note.side);
+            let Some(reflec_frame) = actor.reflec_frame else {
+                slot.note = None;
+                slot.flight = None;
+                continue;
+            };
             slot.flight = Some(ReflecFlight {
                 x: actor.x,
                 y: actor.y,
                 angle: (-vx).atan2(-vy),
-                age: frame - actor.reflec_frame.expect("active flight"),
+                age: frame.saturating_sub(reflec_frame),
                 red,
                 top: note.top,
             });

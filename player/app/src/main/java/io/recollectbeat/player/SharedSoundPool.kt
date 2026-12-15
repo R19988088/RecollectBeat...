@@ -2,10 +2,13 @@ package io.recollectbeat.player
 
 import android.media.AudioAttributes
 import android.media.SoundPool
+import android.util.Log
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+private const val TAG = "RecollectBeat"
 
 /**
  * Process-lifetime SoundPool shared by UI sounds, judgement hits and previews.
@@ -69,13 +72,22 @@ internal object SharedSoundPool {
                     return@execute
                 }
                 val latch = tracker.register(sampleId)
+                var waitedMs = 0L
                 try {
-                    latch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    while (!latch.await(LOAD_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                        waitedMs += LOAD_TIMEOUT_MS
+                        Log.w(
+                            TAG,
+                            "SoundPool load still pending after ${waitedMs}ms; keeping loads serialized",
+                        )
+                        if (Thread.currentThread().isInterrupted) break
+                    }
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
                 // Never unload: a timed-out load may still own a decoder, and unloading it
-                // races with NDK MediaCodec teardown on some devices.
+                // races with NDK MediaCodec teardown on some devices. Keep waiting while a
+                // decoder is live so parallel loads cannot race either.
                 result.complete(sampleId)
             }
             return result

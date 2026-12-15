@@ -379,6 +379,7 @@ fun PlayScreen(
         judgementFlashes.value = emptyList()
         keepCaptions.value = emptyList()
         val reply = withContext(songLoadDispatcher) {
+            StartupAssets.awaitReady()
             runCatching {
                 RbPlayer.nativeLoadSong(
                     songDir,
@@ -402,7 +403,8 @@ fun PlayScreen(
     LaunchedEffect(settings.hitSound, hitSfxReloadId) {
         installedHitSound = null
         hitSfxFailure = null
-        val result = withContext(Dispatchers.IO) {
+        val result = withContext(songLoadDispatcher) {
+            StartupAssets.awaitReady()
             runCatching { installHitSfx(context, settings.hitSound) }
         }
         result.onSuccess { installed ->
@@ -504,8 +506,20 @@ fun PlayScreen(
     // cheap. Until the render thread adopts a load, `nativeState` still reports the previous
     // session, so only snapshots tagged with the loaded session are applied.
     LaunchedEffect(Unit) {
+        var pollFailureLogged = false
         while (true) {
-            val next = withContext(Dispatchers.Default) { HudState.parse(RbPlayer.nativeState()) }
+            val outcome = withContext(Dispatchers.Default) {
+                runCatching { HudState.parse(RbPlayer.nativeState()) }
+            }
+            val next = outcome.getOrNull()
+            if (outcome.isFailure) {
+                if (!pollFailureLogged) {
+                    pollFailureLogged = true
+                    Log.w(TAG, "nativeState poll failed", outcome.exceptionOrNull())
+                }
+            } else {
+                pollFailureLogged = false
+            }
             if (next != null && next.session == (load as? LoadState.Ready)?.session) {
                 hudFrame.intValue = next.frame
                 hudClock.value = HudClock.from(next.frame, next.t)

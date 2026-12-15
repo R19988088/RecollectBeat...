@@ -14,18 +14,36 @@ internal object MenuMovies {
     var cardPitch by androidx.compose.runtime.mutableStateOf(328f to 154f)
 }
 
+/** Marks when the startup skin/animation install has queued its renderer commands. */
+internal object StartupAssets {
+    private val ready = java.util.concurrent.CompletableFuture<Unit>()
+
+    fun markReady() {
+        ready.complete(Unit)
+    }
+
+    /** Blocks a background loader until the first skin/animation install has finished queueing. */
+    fun awaitReady(timeoutMs: Long = 5_000L) {
+        runCatching { ready.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
+}
+
 class RbApp : Application() {
     override fun onCreate() {
         super.onCreate()
         RbPlayer.nativeInit(this)
         Log.i(TAG, "native ${RbPlayer.nativeVersion()}")
         kotlin.concurrent.thread(name = "RecollectBeat-skin") {
-            val result = runCatching { installSkin(this) }
-                .getOrElse { error ->
-                    Log.e(TAG, "skin install failed", error)
-                    "failed: ${error.message ?: error.javaClass.simpleName}"
-                }
-            Log.i(TAG, "skin: $result")
+            try {
+                val result = runCatching { installSkin(this) }
+                    .getOrElse { error ->
+                        Log.e(TAG, "skin install failed", error)
+                        "failed: ${error.message ?: error.javaClass.simpleName}"
+                    }
+                Log.i(TAG, "skin: $result")
+            } finally {
+                StartupAssets.markReady()
+            }
         }
     }
 

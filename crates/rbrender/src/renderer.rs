@@ -1188,12 +1188,12 @@ impl Renderer {
             stats.runs += 1;
             stats.instances += end - i;
             stats.single_runs += usize::from(end - i == 1);
-            let batch = layer
-                .atlas
-                .as_ref()
-                .and_then(|atlas| atlas.frame_ranges.get(&sampled).map(|range| (atlas, range)));
-            if let Some((atlas, range)) = batch {
-                for (group, draw) in atlas.draws[range.clone()].iter().enumerate() {
+            let batch = layer.atlas.as_ref().and_then(|atlas| {
+                let range = atlas.frame_ranges.get(&sampled)?;
+                Some((atlas, atlas.draws.get(range.clone())?))
+            });
+            if let Some((atlas, draws)) = batch {
+                for (group, draw) in draws.iter().enumerate() {
                     let key = (role, group as u16, draw.blend);
                     let bucket = self
                         .batch_buckets
