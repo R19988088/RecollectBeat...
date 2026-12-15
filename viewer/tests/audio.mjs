@@ -445,9 +445,18 @@ async function scheduledSfx() {
   engine.resetSfxSchedule(0, false, 1);
   sources = engine.context.sources.length;
   engine.pumpSfxSchedule(0, 1, true);
-  assert.equal(engine.context.sources.length - sources, 32, 'one frame caps source creation');
+  assert.equal(engine.context.sources.length - sources, 40, 'one frame queues the full burst');
   engine.pumpSfxSchedule(0, 1, true);
-  assert.equal(engine.context.sources.length - sources, 40, 'the next frame drains the backlog');
+  assert.equal(engine.context.sources.length - sources, 40, 'the burst is not queued twice');
+  engine.setSfxSchedule(Float64Array.from([1, 30, 0, 0, 1]), 'auto');
+  engine.resetSfxSchedule(0, false, 1);
+  sources = engine.context.sources.length;
+  engine.pumpSfxSchedule(0.75, 1, true);
+  assert.equal(
+    engine.context.sources.length - sources,
+    1,
+    'a late frame still starts an overdue event instead of dropping it',
+  );
 
   engine.setSfxSchedule(Float64Array.from([1, 30, 0, 0, 1]), 'auto');
   engine.resetSfxSchedule(0, false, 1);

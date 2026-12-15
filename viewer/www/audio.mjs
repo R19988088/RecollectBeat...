@@ -34,7 +34,6 @@ export class AudioEngine {
     this.scheduleTimes = null;
     this.scheduledSources = new Set();
     this.scheduleLookahead = 0.25;
-    this.scheduleBurst = 32;
     this.sfxEnabled = true;
   }
 
@@ -372,12 +371,7 @@ export class AudioEngine {
     }
     const until = chartNow + this.scheduleLookahead * speed;
     let index = this.scheduleCursor;
-    while (index < this.scheduleTimes.length && this.scheduleTimes[index] < chartNow - 0.02) {
-      index += 1;
-    }
-    let burst = this.scheduleBurst;
     while (
-      burst > 0 &&
       index < this.scheduleTimes.length &&
       this.scheduleTimes[index] <= until
     ) {
@@ -392,7 +386,6 @@ export class AudioEngine {
         when,
       );
       index += 1;
-      burst -= 1;
     }
     this.scheduleCursor = index;
   }
