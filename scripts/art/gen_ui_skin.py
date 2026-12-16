@@ -399,12 +399,12 @@ def gen_buttons() -> None:
     liquid_glass_pill("main_decide_bt_base", 230, 80, T.AMETHYST_70, T.AMETHYST_60, T.AMETHYST_20, T.AMETHYST_90)
     liquid_glass_pill("select_close_bt", 224, 74, T.SAPPHIRE_70, T.SAPPHIRE_60, T.SAPPHIRE_20, T.SAPPHIRE_90)
 
-    for idx, label in [(0, "スキルレート表示へ切替"), (1, "レベル表示へ切替")]:
+    for idx, label in [(0, "切至技巧分"), (1, "切至等级")]:
         defs_cb = T.paper_defs(f"mcb{idx}")
         body_cb = f"""  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb{idx}_paper_card)" stroke="{T.GOLD_60}" stroke-width="0.95"/>
   <rect x="1.8" y="1.8" width="98.4" height="16.4" rx="8.2" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
-  <g transform="translate(51 10.2) scale(0.72 1) translate(-51 -10.2)">
-    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='{T.JP_SERIF_STACK}' font-weight="bold" font-size="11"
+  <g transform="translate(51 10.2) scale(0.92 1) translate(-51 -10.2)">
+    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='{T.CJK_SERIF_STACK}' font-weight="bold" font-size="11"
       fill="{T.AMETHYST_40}">{label}</text>
   </g>"""
         write_ui(f"main_change_bt_{idx:02d}", T.svg_doc(102, 20, body_cb, defs_cb))

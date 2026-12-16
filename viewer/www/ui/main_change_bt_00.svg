@@ -22,8 +22,8 @@
 </defs>
   <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb0_paper_card)" stroke="#C7A65E" stroke-width="0.95"/>
   <rect x="1.8" y="1.8" width="98.4" height="16.4" rx="8.2" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
-  <g transform="translate(51 10.2) scale(0.72 1) translate(-51 -10.2)">
-    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='"Noto Serif CJK JP", "Noto Serif JP", DejaVu Serif, serif' font-weight="bold" font-size="11"
-      fill="#6A23A3">スキルレート表示へ切替</text>
+  <g transform="translate(51 10.2) scale(0.92 1) translate(-51 -10.2)">
+    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='"LXGW Neo ZhiSong", "Noto Serif CJK SC", "Noto Serif SC", "Noto Serif CJK JP", DejaVu Serif, serif' font-weight="bold" font-size="11"
+      fill="#6A23A3">切至技巧分</text>
   </g>
 </svg>

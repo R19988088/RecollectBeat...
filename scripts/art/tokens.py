@@ -131,7 +131,7 @@ DIFF_PALETTES = {
 }
 
 SERIF_STACK = 'DejaVu Serif, Georgia, "Times New Roman", serif'
-JP_SERIF_STACK = '"Noto Serif CJK JP", "Noto Serif JP", DejaVu Serif, serif'
+CJK_SERIF_STACK = '"LXGW Neo ZhiSong", "Noto Serif CJK SC", "Noto Serif SC", "Noto Serif CJK JP", DejaVu Serif, serif'
 
 
 def hex_to_rgb(hx: str) -> tuple[int, int, int]:

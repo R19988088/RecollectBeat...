@@ -173,16 +173,16 @@
       "output": "player/app/src/main/assets/ui/main_change_bt_00.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "3db74858404130842c0b267e04547b7e5e29750fd1e26e941c6fe8116a1f0eeb",
-      "bytes": 7013
+      "sha256": "193867b0bd05f19ca68b387e5f58c4165c304d20efa620a05a77e1c29f9f26a7",
+      "bytes": 5608
     },
     {
       "source_svg": "viewer/www/ui/main_change_bt_01.svg",
       "output": "player/app/src/main/assets/ui/main_change_bt_01.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "d98ef4d8ee39e550db81e35fd9546d5d0eb99057035f72b858e0ed4d2f0c1c8c",
-      "bytes": 6220
+      "sha256": "3bf77e2dbf4816576267a494f1fddea80d10dc0bb075dae2f725171ba71daf95",
+      "bytes": 5282
     },
     {
       "source_svg": "viewer/www/ui/main_decide_bt_base.svg",
