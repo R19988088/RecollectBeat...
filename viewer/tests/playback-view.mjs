@@ -182,11 +182,11 @@ view.updateHud({
 assert.equal(elements.timeLabel.writes.text, timeLabelWrites + 1, 'updateHud writes timeLabel once');
 assert.equal(elements.timeLabel.textContent, '0:00.75 / 0:01.00');
 assert.equal(elements.hudTime.textContent, '00:00.750');
-assert.equal(elements.hudSub.textContent, 'frame 120 · BPM 128.00 · playing');
-assert.equal(elements.hudNotes.textContent, 'visible 5');
+assert.equal(elements.hudSub.textContent, '第 120 帧 · BPM 128.00 · 播放中');
+assert.equal(elements.hudNotes.textContent, '可见 5');
 assert.equal(elements.hash.textContent, 'abc123');
 assert.equal(elements.events.textContent, '9');
-assert.equal(elements.modeBadge.textContent, 'auto');
+assert.equal(elements.modeBadge.textContent, '自动');
 
 const hudWrites = {
   timeLabel: writeSnapshot(elements.timeLabel),
@@ -227,7 +227,7 @@ for (const [name, expected] of Object.entries(modeWrites)) {
 view.updateMode({ mode: 'preview', loaded: true });
 assert.equal(elements.showOpponent.disabled, true);
 assert.equal(elements.runToEnd.disabled, true);
-assert.equal(elements.modeBadge.textContent, 'preview');
+assert.equal(elements.modeBadge.textContent, '预览');
 assert.equal(elements.modeBadge.classList.contains('accent'), false);
 assert.equal(elements.modeBadge.writes.classToggles.get('accent'), 2);
 

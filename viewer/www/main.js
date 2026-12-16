@@ -376,13 +376,13 @@ async function main() {
     preserveDrawingBuffer: false,
   });
   if (!context) {
-    showBootError(new Error('浏览器没有可用的 WebGL2 上下文'));
+    showBootError(new Error('浏览器不支持 WebGL2'));
     return;
   }
   try {
     await init();
   } catch (error) {
-    showBootError(new Error('wasm 初始化失败：' + errorText(error)));
+    showBootError(new Error('Wasm 初始化失败：' + errorText(error)));
     return;
   }
 
@@ -586,7 +586,7 @@ async function handleUrlParams() {
       }
     }
   } catch (error) {
-    setStatus('载入失败：' + errorText(error), true, true);
+    setStatus('加载失败：' + errorText(error), true, true);
   }
   if (route.time !== null) seekTo(route.time);
   if (route.playing) startClock();
@@ -783,7 +783,7 @@ async function loadChartText(text, name, identity = name) {
     loaded = state.viewer.setChart(text, name, identity);
     state.viewer.setSpeed(state.speed);
   } catch (error) {
-    setStatus('谱面载入失败：' + errorText(error), true, true);
+    setStatus('谱面加载失败：' + errorText(error), true, true);
     throw error;
   }
   try {
@@ -799,7 +799,7 @@ async function loadChartText(text, name, identity = name) {
   // 移动端曲库是全屏覆盖: 谱面一载入就收起它露出画面(桌面并排布局不需要)。
   // 每次新谱面都收——覆盖 decide 播放、双击卡片、拖入文件与深链进入。
   if (mobileQuery.matches) layoutView.setLibraryCollapsed(true);
-  setStatus(`已载入 ${name} · ${loaded.info.notes} 个对象`, false);
+  setStatus(`已加载 ${name} · ${loaded.info.notes} 个音符`, false);
   return loaded;
 }
 
@@ -856,7 +856,7 @@ async function loadSong(song, diff) {
     updateUrl(song.id, target);
     return loaded;
   } catch (error) {
-    setStatus('载入失败：' + errorText(error), true, true);
+    setStatus('加载失败：' + errorText(error), true, true);
     return null;
   }
 }
@@ -977,11 +977,11 @@ async function applyImported(result) {
   if (result.sfx?.size > 0) parts.push(`${result.sfx.size} 个音效文件`);
   const errors = result.errors ?? [];
   if (errors.length > 0) {
-    setStatus(`导入完成（${parts.join('、') || '无可用内容'}），${errors.length} 项问题：${errors[0]}`, true, true);
+    setStatus(`导入完成（${parts.join('、') || '无可用内容'}），${errors.length} 项错误：${errors[0]}`, true, true);
   } else if (parts.length > 0) {
-    setStatus(`已导入：${parts.join('、')}（只保存在本机浏览器）`, false);
+    setStatus(`已导入 ${parts.join('、')}（仅保存在本地浏览器）`, false);
   } else {
-    setStatus('未识别到曲包、皮肤或音效内容', true);
+    setStatus('未识别到有效内容', true);
   }
 }
 
@@ -997,7 +997,7 @@ async function clearImportedResources() {
   visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   libraryView.updateCatalogSummary(catalog.snapshot());
   libraryView.render();
-  setStatus('已清除全部导入内容');
+  setStatus('已清除导入数据');
 }
 
 // ---------------------------------------------------------------- detail panel
@@ -1060,7 +1060,7 @@ async function applyOptions() {
     }
     return loaded;
   } catch (error) {
-    setStatus('选项应用失败：' + errorText(error), true, true);
+    setStatus('设置应用失败：' + errorText(error), true, true);
     return state.viewer.loaded();
   }
 }
@@ -1143,13 +1143,13 @@ function cycleAb() {
   const transition = cycleLoop(state.ab, state.time);
   state.ab = transition.loop;
   if (transition.action === 'set-a') {
-    setStatus(`A = ${formatClock(state.time)}；再点一次设置 B`);
+    setStatus(`A 点：${formatClock(state.time)}（再点一次设置 B 点）`);
   } else if (transition.action === 'update-a') {
-    setStatus(`A 已更新为 ${formatClock(state.time)}；再点一次设置 B`);
+    setStatus(`A 点已更新：${formatClock(state.time)}（再点一次设置 B 点）`);
   } else if (transition.action === 'set-b') {
     setStatus(`A–B 循环：${formatClock(state.ab.a)} – ${formatClock(state.ab.b)}`);
   } else {
-    setStatus('已清除 A–B 循环');
+    setStatus('已取消 A–B 循环');
   }
   updateTransport();
   timelineView.invalidate();
@@ -1170,7 +1170,7 @@ function loadAudioFile(file) {
     getPlayback: () => state,
     onReadError: (error) => setStatus('临时音频读取失败：' + errorText(error), true),
     onDecodeError: (label, error) =>
-      setStatus(`${label} 音频解码失败，使用墙钟：${errorText(error)}`, true),
+      setStatus(`${label} 音频解码失败，已改用系统时钟：${errorText(error)}`, true),
   });
 }
 
@@ -1179,11 +1179,11 @@ function loadSongAudio(song) {
   return audio.loadSong(song, {
     getPlayback: () => state,
     onReadError: (error) => {
-      setStatus(`${song.title} 曲目音频加载失败，使用墙钟`, true);
+      setStatus(`${song.title} 音频加载失败，已改用系统时钟`, true);
       console.warn('song audio:', error);
     },
     onDecodeError: (label, error) => {
-      setStatus(`${label} 音频解码失败，使用墙钟：${errorText(error)}`, true);
+      setStatus(`${label} 音频解码失败，已改用系统时钟：${errorText(error)}`, true);
     },
   });
 }
@@ -1313,7 +1313,7 @@ function bindUi() {
 async function runToEnd() {
   if (!state.loaded || state.loaded.options.mode === 'preview') return;
   stopClock();
-  setStatus('运行到结尾…');
+  setStatus('正在校验全曲…');
   await nextFrame();
   try {
     const result = state.viewer.runToEnd();
@@ -1322,9 +1322,9 @@ async function runToEnd() {
     state.lastNow = performance.now();
     updateHud();
     timelineView.draw();
-    setStatus(`hash ${result.hash} · frame ${result.frame} · events ${result.events}`);
+    setStatus(`校验完成 · 哈希 ${result.hash} · 第 ${result.frame} 帧 · ${result.events} 个事件`);
   } catch (error) {
-    setStatus('运行失败：' + errorText(error), true, true);
+    setStatus('校验失败：' + errorText(error), true, true);
   }
 }
 
@@ -1348,6 +1348,6 @@ function showBootError(error) {
   box.textContent =
     '启动失败：' +
     (error?.stack || error?.message || String(error)) +
-    '\n\n请确认浏览器支持 WebGL2，并先运行 scripts/build.sh 生成 www/pkg/。';
+    '\n\n请确认浏览器支持 WebGL2。';
   console.error(error);
 }

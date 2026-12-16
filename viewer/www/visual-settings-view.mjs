@@ -80,12 +80,12 @@ export class VisualSettingsView {
   syncAnimStyles(archives) {
     const { backgroundStyle, frameStyle, backgroundStyleHint, frameStyleHint } = this.controls;
     fillStyleSelect(
-      backgroundStyle, backgroundStyleHint, presentStyles(archives, 'gmbg'), '默认（纯色）',
-      '背景动画来自导入的皮肤（gmbg_00 等）：导入皮肤包后样式会出现在这里；没有时场地为纯色。',
+      backgroundStyle, backgroundStyleHint, presentStyles(archives, 'gmbg'), '默认',
+      '导入含背景动画（gmbg_00 等）的皮肤包后可选',
     );
     fillStyleSelect(
-      frameStyle, frameStyleHint, presentStyles(archives, 'gmframe'), '默认（无外框）',
-      '外框动画来自导入的皮肤（gmframe_00 等）：导入皮肤包后样式会出现在这里；没有时没有外框。',
+      frameStyle, frameStyleHint, presentStyles(archives, 'gmframe'), '无',
+      '导入含外框动画（gmframe_00 等）的皮肤包后可选',
     );
     this.getViewer()?.setBackgroundStyle(Number(backgroundStyle.value));
     this.getViewer()?.setFrameStyle(Number(frameStyle.value));

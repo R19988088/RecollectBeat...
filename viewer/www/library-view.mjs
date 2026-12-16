@@ -136,15 +136,15 @@ export class LibraryView {
     this.syncTagOptions();
     if (!this.summary.source || !this.summary.stats) return;
     if (loaded.source === 'arcade') {
-      this.summary.source.textContent = loaded.data.data_version || '原版曲库';
-      this.summary.stats.textContent = `${this.catalog.songs.length} 首 · ${this.catalog.chartCount()} 谱面 · ${this.catalog.jacketCount()} 曲绘 · ${this.catalog.audioCount()} 音频 · ${this.catalog.type4ChartCount()} type 4`;
+      this.summary.source.textContent = loaded.data.data_version || '本地曲库';
+      this.summary.stats.textContent = `${this.catalog.songs.length} 首 · ${this.catalog.chartCount()} 谱面 · ${this.catalog.jacketCount()} 封面 · ${this.catalog.audioCount()} 音频 · ${this.catalog.type4ChartCount()} 开关长条`;
     } else if (loaded.source === 'files') {
       this.summary.source.textContent = '文件列表';
-      this.summary.stats.textContent = `${this.catalog.songs.length} 个 JSON（未导出原版曲库）`;
+      this.summary.stats.textContent = `${this.catalog.songs.length} 个谱面`;
     } else {
       // Static hosting: the file picker and drag/drop remain the entry points.
       this.summary.source.textContent = '';
-      this.summary.stats.textContent = '未导出曲库';
+      this.summary.stats.textContent = '暂无曲库';
     }
   }
 

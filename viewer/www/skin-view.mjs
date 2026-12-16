@@ -45,7 +45,7 @@ export class SkinView {
         this.console.warn(`Cannot load ${kind} atlas`, error);
       }
     }
-    if (!report) this.elements.stats.textContent = '未导入皮肤（几何示意）';
+    if (!report) this.elements.stats.textContent = '内置几何';
     try {
       const archives = await this.catalog.animationArchives?.() ?? [];
       this.animationArchiveNamesList = archives;
@@ -59,12 +59,12 @@ export class SkinView {
         if (result.status === 'fulfilled') this.animationCount += result.value ?? 0;
         else {
           this.console.warn('Animation import failed', result.reason);
-          this.onStatus(`动画导入失败：${result.reason?.message ?? result.reason}`);
+          this.onStatus(`动画加载失败：${result.reason?.message ?? result.reason}`);
         }
       }
     } catch (error) {
       this.console.warn('Animation import failed:', error);
-      this.onStatus(`动画导入失败：${error.message ?? error}`);
+      this.onStatus(`动画加载失败：${error.message ?? error}`);
     }
     return report;
   }
@@ -94,14 +94,14 @@ export class SkinView {
     const report = viewer.setSkin(entry.manifest, entry.pixels, entry.width, entry.height);
     const arcade = kind === 'arcade';
     this.loaded = { ...report, builtin: !arcade };
-    this.elements.badge.textContent = arcade ? `skin ${report.sprites}` : `svg ${report.sprites}`;
+    this.elements.badge.textContent = arcade ? `外部 ${report.sprites}` : `内置 ${report.sprites}`;
     this.elements.stats.textContent =
-      `${report.sprites} sprites · ${entry.width}×${entry.height}${arcade ? '' : ' · 自制 SVG'}`;
+      `${report.sprites} 个图元 · ${entry.width}×${entry.height}${arcade ? '' : ' · 内置'}`;
     this.onSkinReady(report, { arcade });
     if (!this.announced) {
       this.onStatus(arcade
-        ? `导入皮肤已加载：${report.sprites} 个 sprite`
-        : `自制 SVG 皮肤已加载：${report.sprites} 个 sprite`);
+        ? `已加载外部皮肤（${report.sprites} 个图元）`
+        : `已加载内置皮肤（${report.sprites} 个图元）`);
       this.announced = true;
     }
     return report;
@@ -116,7 +116,7 @@ export class SkinView {
     if (!this.cache?.[kind]) {
       this.getViewer()?.setSkinEnabled?.(false);
       this.loaded = null;
-      this.elements.stats.textContent = '未导入皮肤（几何示意）';
+      this.elements.stats.textContent = '内置几何';
       this.elements.badge.textContent = '';
       return null;
     }

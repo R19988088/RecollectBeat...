@@ -75,7 +75,7 @@ export class DetailView {
       diffnameImg.alt = this.diffNames[browse.diff] || '';
       diffnameImg.classList.remove('hidden');
     } else {
-      this.element('detailTitle').textContent = '从下方选择乐曲';
+      this.element('detailTitle').textContent = '请选择乐曲';
       this.element('detailArtist').textContent = '—';
       this.element('detailBpm').textContent = '—';
       diffnameImg.classList.add('hidden');
@@ -119,7 +119,7 @@ export class DetailView {
       orb.classList.toggle('available', Boolean(chart));
       orb.classList.toggle('current', current);
       orb.title = chart
-        ? `${this.diffNames[shownDiff] || shownDiff} · level ${chart.level ?? '?'}`
+        ? `${this.diffNames[shownDiff] || shownDiff} · Lv.${chart.level ?? '?'}`
         : `${this.diffNames[slot.diffs[0]]} · 无此难度`;
 
       if (stacked) {
@@ -127,7 +127,7 @@ export class DetailView {
         const backKey = difficultyFamily(backDiff);
         const back = this.document.createElement('span');
         back.className = 'dslot-back';
-        back.title = `${this.diffNames[backDiff]} · level ${backChart.level ?? '?'}`;
+        back.title = `${this.diffNames[backDiff]} · Lv.${backChart.level ?? '?'}`;
         const backBanner = this.document.createElement('img');
         backBanner.className = 'dslot-back-banner';
         backBanner.alt = '';
@@ -168,7 +168,7 @@ export class DetailView {
       if (chart?.type4) {
         const mark = this.document.createElement('span');
         mark.className = 'lv-type4-mark';
-        mark.title = 'type 4（开关长条）';
+        mark.title = '含开关长条';
         orb.appendChild(mark);
       }
       if (chart) {

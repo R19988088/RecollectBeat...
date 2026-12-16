@@ -46,7 +46,7 @@ export class AudioView {
     this.controls.clearAudio.addEventListener('click', () => {
       this.audio.clear();
       this.controls.audioFile.value = '';
-      this.onStatus('已移除音频，使用墙钟');
+      this.onStatus('已移除临时音频');
     });
     this.controls.audioOffset.addEventListener('change', () => {
       this.audio.setOffset((Number(this.controls.audioOffset.value) || 0) / 1000);
@@ -81,7 +81,7 @@ export class AudioView {
       this.controls.useSfx.checked = false;
       this.controls.useSfx.disabled = true;
       this.controls.audioHint.textContent =
-        '未导入打击音：请导入音效包（ZIP）或准备本地数据根的 sfx/。曲目音频仍会从曲包音频加载。';
+        '未导入打击音，可在导入音效包后启用';
       this.onSfxChange(false);
       return;
     }

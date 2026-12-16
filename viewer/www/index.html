@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>RecollectBeat Viewer · 谱面预览</title>
+  <title>RecollectBeat · 谱面预览</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -13,24 +13,24 @@
     <aside id="library" class="library" aria-label="曲库">
       <header class="library-head">
         <div class="brand">
-          <h1>MUSIC <span>SELECT</span></h1>
+          <h1>选曲</h1>
           <div class="brand-side">
             <div class="badges">
-              <span id="backend" class="badge">renderer…</span>
-              <span id="modeBadge" class="badge accent">auto</span>
-              <span id="skinBadge" class="badge">geometry</span>
+              <span id="backend" class="badge">渲染器…</span>
+              <span id="modeBadge" class="badge accent">自动</span>
+              <span id="skinBadge" class="badge">内置</span>
             </div>
-            <a class="pill pill-small" href="./anim.html" title="逐帧检查外部 AFP 动画">动画预览</a>
+            <a class="pill pill-small" href="./anim.html" title="帧级检查外部动画">动画预览</a>
             <button id="libraryClose" class="drawer-close" type="button" title="收起曲库 (L)" aria-label="收起曲库">×</button>
           </div>
         </div>
         <div class="search-row">
-          <input id="search" type="search" placeholder="搜索曲名 / 艺术家 / ID…" autocomplete="off" aria-label="搜索曲目">
-          <button id="openChart" class="pill pill-small" type="button" title="打开谱面 JSON…" aria-label="打开谱面 JSON">＋</button>
+          <input id="search" type="search" placeholder="搜索曲名 / 曲师 / ID…" autocomplete="off" aria-label="搜索曲目">
+          <button id="openChart" class="pill pill-small" type="button" title="打开谱面 JSON" aria-label="打开谱面 JSON">＋</button>
           <input id="chartFile" type="file" accept=".json,application/json" hidden>
-          <button id="openImport" class="pill pill-small" type="button" title="导入资源（曲包/皮肤/音效 ZIP，可多选）…">导入</button>
+          <button id="openImport" class="pill pill-small" type="button" title="导入曲包 / 皮肤 / 音效 (ZIP)">导入 ZIP</button>
           <input id="importZip" type="file" accept=".zip,application/zip" multiple hidden>
-          <button id="openImportDir" class="pill pill-small" type="button" title="导入资源文件夹（曲包/皮肤/音效）…">导入文件夹</button>
+          <button id="openImportDir" class="pill pill-small" type="button" title="导入资源文件夹">导入目录</button>
           <input id="importDir" type="file" webkitdirectory multiple hidden>
         </div>
       </header>
@@ -41,12 +41,12 @@
           <div class="detail-jacket" id="detailJacket"></div>
           <div class="detail-fields">
             <div class="detail-row detail-bpm"><span class="detail-value mono" id="detailBpm">—</span></div>
-            <div class="detail-row detail-music"><span class="detail-value" id="detailTitle">从下方选择乐曲</span></div>
+            <div class="detail-row detail-music"><span class="detail-value" id="detailTitle">请选择乐曲</span></div>
             <div class="detail-row detail-artist"><span class="detail-value" id="detailArtist">—</span></div>
             <div class="detail-row detail-diffname"><img id="detailDiffname" alt=""></div>
             <div class="detail-orbs" id="detailOrbs" role="group" aria-label="难度"></div>
           </div>
-          <button id="decide" class="decide" type="button" disabled><span>播放这首乐曲</span></button>
+          <button id="decide" class="decide" type="button" disabled><span>开始</span></button>
         </div>
       </section>
 
@@ -61,12 +61,12 @@
           <option value="h">HARD</option>
           <option value="s">SPECIAL</option>
           <option value="w">WHITE HARD</option>
-          <option value="t4">含 type 4</option>
+          <option value="t4">含开关长条</option>
         </select>
         <select id="sort" aria-label="排序">
-          <option value="title">按曲名排序</option>
-          <option value="level">按等级排序</option>
-          <option value="id">按 ID 排序</option>
+          <option value="title">按曲名</option>
+          <option value="level">按等级</option>
+          <option value="id">按 ID</option>
           <option value="new">新曲优先</option>
         </select>
         <button id="resetFilters" class="pill pill-small" type="button" title="重置筛选" aria-label="重置筛选">↺</button>
@@ -80,8 +80,8 @@
 
       <div id="songList" class="song-list" role="list"></div>
       <div id="libraryEmpty" class="library-empty hidden">
-        <p>没有可显示的谱面。</p>
-        <p class="muted">把谱面 JSON 拖进右侧画面，或用搜索框旁的 ＋ 打开单个文件。</p>
+        <p>暂无谱面</p>
+        <p class="muted">拖入谱面 JSON，或点击 ＋ 打开文件。</p>
       </div>
     </aside>
 
@@ -89,24 +89,24 @@
       <section id="viewport" class="viewport">
         <canvas id="canvas" aria-label="谱面播放画面"></canvas>
 
-        <button id="libraryTab" class="tab-handle tab-library" type="button" title="展开曲库 (L)" aria-label="展开曲库">‹ MUSIC SELECT</button>
+        <button id="libraryTab" class="tab-handle tab-library" type="button" title="展开曲库 (L)" aria-label="展开曲库">‹ 选曲</button>
         <button id="transportTab" class="tab-handle tab-transport" type="button" title="展开播放条" aria-label="展开播放条">▴</button>
 
         <div class="hud hud-left">
           <div id="hudTrack" class="hud-track"></div>
           <div id="hudTime" class="hud-time mono">--:--.---</div>
-          <div id="hudSub" class="hud-sub mono">frame — · BPM —</div>
+          <div id="hudSub" class="hud-sub mono">第 — 帧 · BPM —</div>
         </div>
         <div class="hud hud-right">
           <div id="hudFps" class="mono">— fps</div>
-          <div id="hudNotes" class="mono muted">visible —</div>
+          <div id="hudNotes" class="mono muted">可见 —</div>
         </div>
 
         <div id="empty" class="empty">
           <div class="empty-card">
-            <h2>从左侧曲库选择一首歌</h2>
-            <p>默认以 AutoPlay 运行：双侧对象都在到达帧判定为 JUST，长条与开关长条全程保持。点卡片选择乐曲、点难度宝珠切换难度，再按「播放这首乐曲」或双击卡片载入。</p>
-            <p class="muted">也可以把社区 JSON 拖进这里，或用曲库搜索框旁的 ＋ 打开单个文件。</p>
+            <h2>请从左侧选择乐曲</h2>
+            <p>默认自动演示；点击卡片选曲，点击难度球切换难度，按「开始」或双击卡片载入。</p>
+            <p class="muted">也可拖入谱面 JSON，或点击 ＋ 打开文件。</p>
           </div>
         </div>
 
@@ -124,7 +124,7 @@
 
           <div class="track">
             <div id="trackTitle" class="track-title">未载入谱面</div>
-            <div id="trackSub" class="track-sub">从左侧曲库选择一首歌</div>
+            <div id="trackSub" class="track-sub">请从左侧选择乐曲</div>
           </div>
 
           <div id="timeLabel" class="time mono">0:00.00 / 0:00.00</div>
@@ -153,15 +153,15 @@
   <div id="settingsOverlay" class="settings-overlay hidden" role="dialog" aria-label="设置">
     <div class="settings-window">
       <header class="settings-title">
-        <span class="settings-title-text">设置 CUSTOMIZE</span>
-        <span class="settings-title-sub">设置与调试 · 沿用原版 カスタマイズ 布局</span>
+        <span class="settings-title-text">设置</span>
+        <span class="settings-title-sub">显示、音频与调试选项</span>
       </header>
       <div class="settings-scroll">
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">显示与游玩</span><span class="csec-desc">游玩画面相关。音符大小与多押特效只影响绘制，不影响判定。</span></header>
+          <header class="csec-head"><span class="csec-name">显示与游玩</span><span class="csec-desc">音符大小与特效仅影响画面，不影响判定</span></header>
           <div class="csec-body">
             <div class="crow">
-              <label for="hiSpeed" class="cname">HI-SPEED 流速</label>
+              <label for="hiSpeed" class="cname">流速</label>
               <select id="hiSpeed" class="cinput short">
                 <option value="1" selected>1.0</option>
                 <option value="1.1">1.1</option>
@@ -185,21 +185,21 @@
                 <option value="2.9">2.9</option>
                 <option value="3">3.0</option>
               </select>
-              <span class="cnote">原版 1.0–3.0，0.1 一档；等级 s=(倍率−1)×10，e4c/e48 按原版公式</span>
+              <span class="cnote">1.0–3.0，步进 0.1</span>
             </div>
             <div class="crow">
-              <label class="cname" for="gaugeMode">量表 GAUGE</label>
+              <label class="cname" for="gaugeMode">量表</label>
               <select id="gaugeMode" class="cinput short">
-                <option value="standard" selected>CLEAR GAUGE 标准</option>
-                <option value="hard">HARD / HP</option>
+                <option value="standard" selected>标准</option>
+                <option value="hard">HP</option>
               </select>
-              <span class="cnote">普通模式可选规则：HARD 显示 YOUR/RIVAL HP、HARD HUD 与 HP ≤ 30% 的 DANGER 演出；与难度无关</span>
+              <span class="cnote">HP 模式在血量低于 30% 时显示危险提示</span>
             </div>
             <div class="crow">
               <span class="cname">音符大小</span>
               <input id="objectSize" type="range" min="-3" max="1" step="1" value="0" aria-label="音符大小">
               <span class="cvalue mono" id="objectSizeValue">0</span>
-              <span class="cnote">MINI −3 … 0 … +1 MAX，与原版一致；只影响绘制，不影响判定</span>
+              <span class="cnote">-3（最小）至 +1（最大），仅影响显示</span>
             </div>
             <div class="crow">
               <span class="cname">多押特效</span>
@@ -207,27 +207,27 @@
                 <button type="button" class="cseg-btn on" data-fx="standard">标准</button>
                 <button type="button" class="cseg-btn" data-fx="classic">经典</button>
               </div>
-              <span class="cnote">同押音符的金环样式：标准是扁平金环，经典加放射光芒（与原版一致）</span>
+              <span class="cnote">同时到达音符的光环样式</span>
             </div>
             <div class="crow">
-              <label class="cname" for="justCollection">Just Collection · 标记未达 JUST 的音符</label>
+              <label class="cname" for="justCollection">未达 JUST 标记</label>
               <input id="justCollection" type="checkbox">
             </div>
             <div class="crow">
-              <label class="ccheck"><input id="judgeAreaOverlay" type="checkbox"> 判定区域显示</label>
-              <span class="cnote">在判定范围的四角画小角标（金色为普通音符，白色为长条，青色为滑动），默认关闭</span>
+              <label class="ccheck"><input id="judgeAreaOverlay" type="checkbox"> 显示判定范围</label>
+              <span class="cnote">标出各类型音符的触控有效区</span>
             </div>
             <div class="crow">
               <label class="cname" for="backgroundStyle">场地背景</label>
               <select id="backgroundStyle" class="cinput short">
-                <option value="-1" selected>默认（纯色）</option>
+                <option value="-1" selected>默认</option>
               </select>
             </div>
             <p id="backgroundStyleHint" class="hint" hidden></p>
             <div class="crow">
               <label class="cname" for="frameStyle">场地外框</label>
               <select id="frameStyle" class="cinput short">
-                <option value="-1" selected>默认（无外框）</option>
+                <option value="-1" selected>无</option>
               </select>
             </div>
             <p id="frameStyleHint" class="hint" hidden></p>
@@ -246,43 +246,43 @@
               </select>
             </div>
             <div class="crow">
-              <label class="ccheck"><input id="showOpponent" type="checkbox"> 绘制对面半场</label>
-              <label class="ccheck"><input id="useSkin" type="checkbox" disabled> 原版贴图</label>
+              <label class="ccheck"><input id="showOpponent" type="checkbox"> 显示对手半场</label>
+              <label class="ccheck"><input id="useSkin" type="checkbox" disabled> 使用外部皮肤</label>
             </div>
             <div class="crow">
-              <label for="playerSide" class="cname">本地谱面侧</label>
+              <label for="playerSide" class="cname">游玩侧</label>
               <select id="playerSide" class="cinput short">
-                <option value="0" selected>side 0 · 红侧</option>
-                <option value="1">side 1 · 蓝侧</option>
+                <option value="0" selected>红侧</option>
+                <option value="1">蓝侧</option>
               </select>
               <label for="mode" class="cname">模式</label>
               <select id="mode" class="cinput">
-                <option value="auto" selected>AutoPlay</option>
-                <option value="game">Game</option>
-                <option value="preview">Preview</option>
+                <option value="auto" selected>自动演示</option>
+                <option value="game">手动游玩</option>
+                <option value="preview">静态预览</option>
               </select>
             </div>
             <p id="modeHint" class="hint"></p>
             <div class="crow">
               <label for="seed" class="cname">随机种子</label>
               <input id="seed" class="cinput mono seed" type="text" value="0x6b04d9dc" spellcheck="false">
-              <button id="reroll" class="pill pill-small" type="button" title="生成新种子">↻</button>
-              <span class="cnote">只影响随机 lane；同谱面/种子/侧必须复现同一哈希</span>
+              <button id="reroll" class="pill pill-small" type="button" title="随机生成">↻</button>
+              <span class="cnote">决定随机轨道分配</span>
             </div>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">音频</span><span class="csec-desc">曲目音频与打击音。主音量同时作用于两者。</span></header>
+          <header class="csec-head"><span class="csec-name">音频</span><span class="csec-desc">曲目与打击音共用主音量</span></header>
           <div class="csec-body">
             <div class="crow">
-              <label class="ccheck"><input id="useSongAudio" type="checkbox" checked> 自动加载曲目音频（audio.ogg）</label>
-              <label class="ccheck"><input id="useSfx" type="checkbox" checked> 打击音效</label>
+              <label class="ccheck"><input id="useSongAudio" type="checkbox" checked> 加载曲目音频</label>
+              <label class="ccheck"><input id="useSfx" type="checkbox" checked> 打击音</label>
             </div>
             <div class="crow">
               <label for="sfxSet" class="cname">打击音色</label>
               <select id="sfxSet" class="cinput audio-set">
-                <option value="default1">default1</option>
+                <option value="default1">默认</option>
               </select>
               <label for="audioOffset" class="cname">音频偏移</label>
               <input id="audioOffset" class="cinput short mono" type="number" value="0" step="1" inputmode="numeric">
@@ -292,42 +292,41 @@
               <span class="cname">音量</span>
               <input id="volume" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
               <span class="cvalue mono" id="volumeValue">80</span>
-              <span class="cnote">曲目与打击音共用的主音量</span>
             </div>
             <div class="crow">
               <input id="audioFile" type="file" accept="audio/*">
               <button id="clearAudio" class="pill pill-small" type="button">移除临时音频</button>
             </div>
-            <p id="audioHint" class="hint">曲目音频从曲包里的 <code>audio.ogg</code> 加载；不加载时用 <code>performance.now()</code>。加载后谱面时间跟随音频时钟，速度滑块同时作用于音频。文件选择器可临时覆盖曲目音频。</p>
+            <p id="audioHint" class="hint">默认读取曲包音频，可在此临时替换；未加载时使用系统时钟。</p>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">谱面信息</span><span class="csec-desc">当前载入谱面的结构统计。</span></header>
+          <header class="csec-head"><span class="csec-name">谱面信息</span><span class="csec-desc">当前谱面统计</span></header>
           <div class="csec-body">
-            <dl id="chartInfo" class="info"><dt>尚未载入谱面</dt><dd>从左侧曲库选择。</dd></dl>
+            <dl id="chartInfo" class="info"><dt>尚未载入谱面</dt><dd>请从左侧选择。</dd></dl>
             <div id="type4Warn" class="warn hidden"></div>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">验证</span><span class="csec-desc">开发用判定验证与资源状态。</span></header>
+          <header class="csec-head"><span class="csec-name">调试与验证</span><span class="csec-desc">判定校验与资源统计</span></header>
           <div class="csec-body">
-            <div class="row split"><span class="muted">判定日志哈希</span><code id="hash" class="mono">—</code></div>
+            <div class="row split"><span class="muted">判定哈希</span><code id="hash" class="mono">—</code></div>
             <div class="row split"><span class="muted">模拟事件</span><code id="events" class="mono">—</code></div>
             <div class="row split"><span class="muted">时间轴密度</span><code id="timelineStats" class="mono">—</code></div>
             <div class="row split"><span class="muted">曲库</span><code id="libraryStats" class="mono">—</code></div>
-            <div class="row split"><span class="muted">贴图</span><code id="skinStats" class="mono">—</code></div>
+            <div class="row split"><span class="muted">皮肤</span><code id="skinStats" class="mono">—</code></div>
             <div class="crow">
-              <button id="runToEnd" class="pill" type="button" disabled>跑到结尾并核对哈希</button>
-              <button id="clearImports" class="pill pill-small" type="button" title="清除浏览器中导入的曲包/皮肤/音效">清除全部导入内容</button>
+              <button id="runToEnd" class="pill" type="button" disabled>校验全曲哈希</button>
+              <button id="clearImports" class="pill pill-small" type="button" title="清除浏览器中保存的曲包、皮肤与音效">清除导入数据</button>
             </div>
-            <p class="hint">AutoPlay / Game 模式可用。相同谱面 / 种子 / 本地侧在原生 <code>rbviewer-hash</code> 与本页面必须得到相同哈希。调试 API：<code>window.__rbViewer</code>。</p>
+            <p class="hint">适用于自动演示或手动游玩模式。</p>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">快捷键</span><span class="csec-desc">快捷键一览。</span></header>
+          <header class="csec-head"><span class="csec-name">快捷键</span><span class="csec-desc">键盘操作说明</span></header>
           <div class="csec-body keys">
             <div class="keyrow"><kbd>Space</kbd><span>播放 / 暂停</span></div>
             <div class="keyrow"><kbd>←</kbd><kbd>→</kbd><span>快退 / 快进 2 秒（+Shift 逐帧）</span></div>
@@ -335,11 +334,11 @@
             <div class="keyrow"><kbd>Home</kbd><span>回到开头</span></div>
             <div class="keyrow"><kbd>A</kbd><span>设置 A–B 循环点</span></div>
             <div class="keyrow"><kbd>H</kbd><span>流速 +0.5（+Shift 反向）</span></div>
-            <div class="keyrow"><kbd>O</kbd><span>切换对面半场</span></div>
+            <div class="keyrow"><kbd>O</kbd><span>切换对手半场</span></div>
             <div class="keyrow"><kbd>C</kbd><span>打开 / 关闭设置</span></div>
             <div class="keyrow"><kbd>L</kbd><span>收起 / 展开曲库</span></div>
-            <div class="keyrow"><kbd>1</kbd>–<kbd>4</kbd><span>切换已选乐曲难度（B/M/H/W）</span></div>
-            <div class="keyrow"><kbd>Enter</kbd><span>播放已选乐曲</span></div>
+            <div class="keyrow"><kbd>1</kbd>–<kbd>4</kbd><span>切换难度（B/M/H/W）</span></div>
+            <div class="keyrow"><kbd>Enter</kbd><span>开始播放</span></div>
             <div class="keyrow"><kbd>Esc</kbd><span>关闭设置</span></div>
           </div>
         </section>
@@ -357,7 +356,7 @@
       const box = document.getElementById('boot-error');
       box.classList.remove('hidden');
       box.textContent = '启动失败：' + (error && error.message ? error.message : error) +
-        '\n请先运行 scripts/build.sh 生成 www/pkg/。';
+        '\n请确认浏览器支持 WebGL2。';
       console.error(error);
     });
   </script>

@@ -86,10 +86,10 @@ const summaryView = new LibraryView({
 });
 summaryView.updateCatalogSummary({ source: 'arcade', data: { data_version: 'v1' } });
 assert.equal(summary.source.textContent, 'v1');
-assert.equal(summary.stats.textContent, '2 首 · 4 谱面 · 2 曲绘 · 1 音频 · 1 type 4');
+assert.equal(summary.stats.textContent, '2 首 · 4 谱面 · 2 封面 · 1 音频 · 1 开关长条');
 summaryView.updateCatalogSummary({ source: 'files' });
-assert.equal(summary.stats.textContent, '2 个 JSON（未导出原版曲库）');
+assert.equal(summary.stats.textContent, '2 个谱面');
 summaryView.updateCatalogSummary({ source: 'none' });
-assert.equal(summary.stats.textContent, '未导出曲库');
+assert.equal(summary.stats.textContent, '暂无曲库');
 
 console.log('viewer library view tests passed');

@@ -28,6 +28,16 @@ export function errorText(error) {
   return text.split('\n')[0];
 }
 
+const MODE_LABELS = Object.freeze({
+  auto: '自动',
+  game: '游玩',
+  preview: '预览',
+});
+
+function modeLabel(mode) {
+  return MODE_LABELS[mode] ?? mode;
+}
+
 function setTextIfChanged(element, value) {
   if (!element) return;
   const text = String(value);
@@ -73,7 +83,7 @@ export class PlaybackView {
     setTextIfChanged(this.elements.timeLabel, `${formatClock(time)} / ${formatClock(end)}`);
     setTextIfChanged(
       this.elements.timelineStats,
-      density ? `${density.bins} bins · ${density.total} objects` : '—',
+      density ? `${density.bins} 分段 · ${density.total} 音符` : '—',
     );
   }
 
@@ -84,15 +94,15 @@ export class PlaybackView {
   updateMode({ mode, loaded }) {
     setDisabledIfChanged(this.elements.showOpponent, mode === 'preview');
     setDisabledIfChanged(this.elements.runToEnd, !loaded || mode === 'preview');
-    setTextIfChanged(this.elements.modeBadge, mode);
+    setTextIfChanged(this.elements.modeBadge, modeLabel(mode));
     setClassIfChanged(this.elements.modeBadge, 'accent', mode !== 'preview');
     setTextIfChanged(
       this.elements.modeHint,
       mode === 'auto'
-        ? 'AutoPlay：双侧对象都在到达帧判定为 JUST，长条/开关长条全程保持，分数与量表按完美演奏累计；默认模式，用于预览和与原版对拍。'
+        ? '自动全 JUST 演示，用于预览与核对。'
         : mode === 'game'
-          ? '播放时可在判定位置点按、长按和滑动。对手默认准时击打。'
-          : '仅用于读谱：所有对象按谱面 start 生成，不判定、不消失，双侧同时绘制；不代表游戏规则。',
+          ? '播放时可点按、长按与滑动游玩。'
+          : '仅静态显示全部音符，不判定不消失。',
     );
   }
 
@@ -111,12 +121,12 @@ export class PlaybackView {
       setTextIfChanged(this.elements.trackTitle, loaded.name);
       setTextIfChanged(
         this.elements.trackSub,
-        `type ${loaded.info.format_type} · ${loaded.info.notes} objects · ${formatClock(loaded.end_time - loaded.first_time)}`,
+        `${loaded.info.notes} 个音符 · ${formatClock(loaded.end_time - loaded.first_time)}`,
       );
       setTextIfChanged(this.elements.hudTrack, loaded.name);
     } else {
       setTextIfChanged(this.elements.trackTitle, '未载入谱面');
-      setTextIfChanged(this.elements.trackSub, '从左侧曲库选择一首歌');
+      setTextIfChanged(this.elements.trackSub, '请从左侧选择乐曲');
       setTextIfChanged(this.elements.hudTrack, '');
     }
   }
@@ -134,21 +144,21 @@ export class PlaybackView {
     };
 
     add('文件', loaded.name);
-    add('格式', `type ${info.format_type} · ${(info.length_ms / 1000).toFixed(2)} s`);
-    add('对象', `${info.notes}（tap ${info.kinds.tap} / long ${info.kinds.long} / slide ${info.kinds.slide} / switch ${info.kinds.switch_long}）`);
-    add('两侧', `side 0: ${info.sides[0]} · side 1: ${info.sides[1]}`);
-    add('顶部', String(info.top));
+    add('时长', `${(info.length_ms / 1000).toFixed(2)} 秒`);
+    add('音符', `${info.notes}（普通 ${info.kinds.tap} / 长条 ${info.kinds.long} / 滑动 ${info.kinds.slide} / 开关 ${info.kinds.switch_long}）`);
+    add('两侧分布', `side 0: ${info.sides[0]} · side 1: ${info.sides[1]}`);
+    add('顶部音符', String(info.top));
     add('源 / 反弹', `${info.sources} / ${info.reflected}`);
-    add('随机 lane', String(info.random_lane));
-    add('BPM', `${info.start_bpm} 起始 · ${info.min_bpm}–${info.max_bpm}`);
-    add('事件', `BPM ${info.bpm_changes} · 时间标记 ${info.time_markers}`);
+    add('随机轨道', String(info.random_lane));
+    add('BPM', `${info.start_bpm}（${info.min_bpm}–${info.max_bpm}）`);
+    add('变速事件', `BPM ${info.bpm_changes} · 时间标记 ${info.time_markers}`);
     add('SO 点', String(info.so_points));
-    add('种子 / 本地侧', `${loaded.options.seed_hex} / side ${loaded.options.player_side}`);
+    add('种子 / 游玩侧', `${loaded.options.seed_hex} / ${loaded.options.player_side === 0 ? '红侧' : '蓝侧'}`);
 
     if (info.has_switch_long) {
       setTextIfChanged(
         this.elements.type4Warn,
-        '含 type 4 开关长条：模拟器按单源描述实现，尚无原版对拍样本；参考模拟器 rbsimulator 把 type 4 当作滑动。',
+        '含开关长条，按单源规格模拟。',
       );
       setClassIfChanged(this.elements.type4Warn, 'hidden', false);
     } else {
@@ -164,14 +174,14 @@ export class PlaybackView {
     setTextIfChanged(this.elements.hudTime, formatTime(time));
     setTextIfChanged(
       this.elements.hudSub,
-      `frame ${hud.frame} · BPM ${Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—'} · ${playing ? 'playing' : 'paused'}`,
+      `第 ${hud.frame} 帧 · BPM ${Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—'} · ${playing ? '播放中' : '已暂停'}`,
     );
     const local = hud.visible?.local ?? 0;
     const opponent = hud.visible?.opponent ?? 0;
-    setTextIfChanged(this.elements.hudNotes, `visible ${local + opponent}`);
+    setTextIfChanged(this.elements.hudNotes, `可见 ${local + opponent}`);
     setTextIfChanged(this.elements.hash, hud.hash || '—');
     setTextIfChanged(this.elements.events, hud.game ? String(hud.game.events) : '—');
-    setTextIfChanged(this.elements.modeBadge, hud.options.mode);
+    setTextIfChanged(this.elements.modeBadge, modeLabel(hud.options.mode));
     this.updateTransport({ loaded: true, playing, time, end, density, ab });
   }
 

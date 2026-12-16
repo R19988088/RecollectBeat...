@@ -90,9 +90,9 @@ assert.deepEqual(viewerCalls, [['{"version":1}', new Uint8Array(pixels.buffer), 
 assert.deepEqual(view.loaded, { sprites: 7, builtin: false });
 assert.equal(skinReady, 1);
 assert.deepEqual(readyArgs[0], { arcade: true });
-assert.equal(status[0], '导入皮肤已加载：7 个 sprite');
-assert.equal(view.elements.badge.textContent, 'skin 7');
-assert.equal(view.elements.stats.textContent, '7 sprites · 2×1');
+assert.equal(status[0], '已加载外部皮肤（7 个图元）');
+assert.equal(view.elements.badge.textContent, '外部 7');
+assert.equal(view.elements.stats.textContent, '7 个图元 · 2×1');
 assert.equal(view.hasArcade(), true);
 
 // unchecking the imported skin uploads the builtin svg atlas instead of falling back to geometry
@@ -101,7 +101,7 @@ view.select(false);
 assert.equal(viewerCalls.length, before + 1);
 assert.equal(viewerCalls[before][0], '{"version":1,"builtin":true}');
 assert.deepEqual(view.loaded, { sprites: 7, builtin: true });
-assert.equal(view.elements.badge.textContent, 'svg 7');
+assert.equal(view.elements.badge.textContent, '内置 7');
 
 // re-checking restores the arcade atlas
 view.select(true);

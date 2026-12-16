@@ -53,7 +53,7 @@ export class SongCardView {
     const title = this.document.createElement('div');
     title.className = 'song-title';
     title.textContent = song.title;
-    if (song.title_source === 'chart_stem') title.title = '原版曲名缺失，使用谱面文件名';
+    if (song.title_source === 'chart_stem') title.title = '曲名缺失，显示文件名';
     const artist = this.document.createElement('div');
     artist.className = 'song-artist';
     artist.textContent = song.artist || '—';

@@ -81,7 +81,7 @@ async function refreshArchives() {
     select.append(option);
   }
   if (!state.archives.length) {
-    status('没有找到动画归档；可打开本地 .anim.json', true);
+    status('未找到动画归档，可打开本地 .anim.json', true);
     return;
   }
   await selectArchive(state.archives[0], false);
@@ -98,11 +98,11 @@ async function selectArchive(archive, load = true) {
   state.packageJson = json;
   state.package = JSON.parse(json);
   state.scenes = state.package.scenes ?? [];
-  if (!state.scenes.length) throw new Error(`${archive}: 没有 scene`);
+  if (!state.scenes.length) throw new Error(`${archive}：未找到场景`);
   fillSceneSelects(state.scenes);
   $('sceneA').value = state.scenes[0].name;
   $('sceneB').value = state.scenes[0].name;
-  status(`${archive}: ${state.scenes.length} scenes`);
+  status(`${archive}：${state.scenes.length} 个场景`);
   if (load) await loadBoth();
 }
 
@@ -111,11 +111,11 @@ async function readJsonFile(file) {
   state.package = JSON.parse(state.packageJson);
   state.archive = state.package.archive;
   state.scenes = state.package.scenes ?? [];
-  if (!state.scenes.length) throw new Error(`${file.name}: 没有 scene`);
+  if (!state.scenes.length) throw new Error(`${file.name}：未找到场景`);
   fillSceneSelects(state.scenes);
   $('sceneA').value = state.scenes[0].name;
   $('sceneB').value = state.scenes[0].name;
-  status(`${file.name}: ${state.scenes.length} scenes，需选择纹理 PNG`);
+  status(`${file.name}：${state.scenes.length} 个场景，请选择纹理 PNG`);
 }
 
 function rememberTextures(files) {
@@ -232,7 +232,7 @@ async function loadSlot(slot) {
 }
 
 async function loadBoth() {
-  if (!state.packageJson) throw new Error('先选择服务端归档或打开 .anim.json');
+  if (!state.packageJson) throw new Error('请先选择归档或打开 .anim.json');
   stopPlayback();
   $('loadScenes').disabled = true;
   status('编译场景…');

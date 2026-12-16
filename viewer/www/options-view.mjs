@@ -98,7 +98,7 @@ export class OptionsView {
     this.controls.useSkin.disabled = !hasArcade;
     this.controls.useSkin.checked = hasArcade;
     this.controls.useSkin.title = hasArcade
-      ? '开：原版导出贴图；关：仓库内自制 SVG 皮肤'
-      : '未导出原版贴图，始终使用仓库内自制 SVG 皮肤';
+      ? '开启使用外部皮肤，关闭使用内置皮肤'
+      : '未导入外部皮肤，当前使用内置皮肤';
   }
 }
