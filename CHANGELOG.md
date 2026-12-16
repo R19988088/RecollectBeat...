@@ -5,6 +5,20 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 格式约定：每个版本一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号里写与 tag 同名的版本号，CI 按 tag 名精确匹配提取。
 
+## [v1.3.2] - 2026-12-16
+
+### 修复
+
+- 长按音效在 hold 结束后不停止播放：AutoPlay 下的 switch long 以最后一个 switch point 完成、
+  没有尾部事件，其循环从未被释放；HARD 血条耗尽进入结算时仍按住的长条循环也未被释放，会在
+  结算界面持续发声。现在 switch long 的循环在其最后判定事件收尾，进入结算时释放全部键控循环
+
+### 构建
+
+- 主机门禁所需工具链（Rust、clippy、rustfmt、ALSA、pkg-config、bash、just）声明入库到
+  `manifest.scm`，新克隆授权目录后 `direnv allow` 即可构建与测试；Android 与 wasm32 交叉
+  构建统一经 `scripts/rustup-cargo.sh` 显式调用 rustup（Guix 的 rust 只带主机 target）
+
 ## [v1.3.1] - 2026-12-16
 
 ### 修复
