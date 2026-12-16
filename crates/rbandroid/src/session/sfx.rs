@@ -147,6 +147,11 @@ pub(super) fn build_scheduled_sfx(
             .map(|note| (note.kind.is_long(), note.arrival() + note.body_frames() + 4))
     };
     let mut seen_one_shots = std::collections::HashSet::new();
+    // Local longs whose keep loop is scheduled, mapped to the frame of their latest
+    // judgement event so far: the loop ends on that last event. An ordinary long ends
+    // on its tail event; a switch long ends on its last switch point and records no
+    // tail, so a tail-only rule left its loop running for the rest of the song.
+    let mut keep_loops = std::collections::HashMap::new();
     let mut push_one_shot = |schedule: &mut Vec<ScheduledSfx>,
                              frame: i32,
                              note_index: usize,
@@ -194,6 +199,9 @@ pub(super) fn build_scheduled_sfx(
                     continue;
                 }
             }
+        }
+        if let Some(end) = keep_loops.get_mut(&event.note_index) {
+            *end = event.frame;
         }
         match event.kind {
             EventKind::Hit | EventKind::PointKeep => {
@@ -250,32 +258,36 @@ pub(super) fn build_scheduled_sfx(
                                 layer: ScheduledLayer::Hit { rival: false },
                             },
                         });
+                        keep_loops.insert(event.note_index, event.frame);
                     }
                 }
             }
-            EventKind::TailKeep | EventKind::TailMiss
+            EventKind::TailKeep
                 if !rival && note_meta(event.note_index).is_some_and(|(long, _)| long) =>
             {
-                schedule.push(ScheduledSfx {
-                    frame: event.frame,
-                    note_index: event.note_index,
-                    action: ScheduledAction::LoopEnd,
-                });
-                if event.kind == EventKind::TailKeep {
-                    push_one_shot(
-                        &mut schedule,
-                        event.frame,
-                        event.note_index,
-                        "long_end",
-                        None,
-                        SoundSide::Local,
-                        ScheduledLayer::Hit { rival: false },
-                    );
-                }
+                push_one_shot(
+                    &mut schedule,
+                    event.frame,
+                    event.note_index,
+                    "long_end",
+                    None,
+                    SoundSide::Local,
+                    ScheduledLayer::Hit { rival: false },
+                );
             }
             _ => {}
         }
     }
+    // Queued after every loop start so the mixer finds the voice it releases, then sorted
+    // back into frame order (stable: a start keeps its place before its end).
+    for (note_index, frame) in keep_loops {
+        schedule.push(ScheduledSfx {
+            frame,
+            note_index,
+            action: ScheduledAction::LoopEnd,
+        });
+    }
+    schedule.sort_by_key(|entry| entry.frame);
     Ok(schedule)
 }
 
@@ -335,7 +347,8 @@ impl Session {
     /// - long-note heads additionally open the `long_on` accent and the keyed `long_loop`
     ///   voice when the family ships them (exported arcade families do);
     /// - switch-point keeps replay the graded one-shot (the families ship no point sound);
-    /// - a TickMiss/PointMiss or the tail ends the keep and releases the loop.
+    /// - the tail ends the keep and releases the loop. A switch long records no tail: the
+    ///   sweep below ends its loop once its body is over.
     ///
     /// Misses themselves stay silent — the absence is the feedback.
     pub(super) fn sound_new_judgements(&mut self) {

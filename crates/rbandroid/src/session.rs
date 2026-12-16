@@ -655,6 +655,10 @@ impl Session {
             .is_some_and(|age| age >= FAILED_SHUTTER_FRAMES);
         if t >= self.playback.end_time() || failed_out {
             self.phase = Phase::Ended;
+            // No step judges past the end, so a hold still down here never sees the
+            // event that ends its loop: drop every keyed loop before the result screen.
+            self.active_holds.clear();
+            self.audio.release_all_sfx_loops();
             self.result = self.playback.game_state().map(|state| FinishedResult {
                 collection: None,
                 rate: rbsim::score::ResultRate::from_achievement(state.achievement),

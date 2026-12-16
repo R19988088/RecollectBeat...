@@ -869,6 +869,205 @@ fn pause_keeps_a_manual_hold_loop_for_resume() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// Keyed loops opened and never released, in open order.
+fn unreleased_loops(log: &AudioLog) -> Vec<String> {
+    let mut open: Vec<String> = Vec::new();
+    for event in &log.loops {
+        let (id, action) = event.rsplit_once(':').unwrap();
+        if action == "long_loop" {
+            open.push(id.to_owned());
+        } else if let Some(index) = open.iter().rposition(|open| open == id) {
+            open.remove(index);
+        }
+    }
+    open
+}
+
+/// Step the session in one-frame increments until chart time reaches `chart_s`.
+fn run_chart_until(session: &mut Session, chart_s: f64) {
+    let target = ((session::LEAD_S + chart_s) * 1e9).round() as u128;
+    let mut now = ((session::LEAD_S + session.chart_time()) * 1e9).round() as u128;
+    while now < target {
+        now = (now + 16_666_667).min(target);
+        session.advance(now).unwrap();
+    }
+}
+
+#[test]
+fn autoplay_releases_a_switch_long_loop_at_its_last_point() {
+    let dir = write_song_dir("autoplay-switch-long-loop");
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        session::OpponentVisibility::Hidden,
+        session::AutoPlay::On,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+
+    session.play(0).unwrap();
+
+    // Fixture note 4 is a switch long: it completes on its last switch point and
+    // records no tail event, so a tail-only release leaves its loop running forever.
+    let log = audio_log.lock().unwrap();
+    assert!(
+        log.loops.iter().any(|event| event == "keep4:long_loop"),
+        "the switch-long head opens its keyed loop: {:?}",
+        log.loops
+    );
+    assert!(
+        log.loops.iter().any(|event| event == "keep4:release"),
+        "the switch long releases its loop once it is complete: {:?}",
+        log.loops
+    );
+    assert!(
+        unreleased_loops(&log).is_empty(),
+        "every AutoPlay loop is released: {:?}",
+        log.loops
+    );
+    drop(log);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn manual_play_releases_a_switch_long_loop_after_its_last_point() {
+    let dir = write_song_dir("manual-switch-long-loop");
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Standard,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0).unwrap();
+
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(4)) * 1e9).round() as i64;
+    let (x, y) = session.target_point(4).unwrap();
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: arrival_ns,
+    });
+    run_chart_until(&mut session, 6.0);
+
+    let log = audio_log.lock().unwrap();
+    assert!(
+        log.loops.iter().any(|event| event == "keep4:long_loop"),
+        "the switch-long head opens its keyed loop: {:?}",
+        log.loops
+    );
+    assert!(
+        unreleased_loops(&log).is_empty(),
+        "the switch long releases its loop after its last point: {:?}",
+        log.loops
+    );
+    drop(log);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_hard_failure_releases_the_hold_loop_at_the_result() {
+    // A long hold kept through a run whose later taps all miss: HARD life runs out
+    // while the hold is still down, so no tail event ever releases its loop.
+    let mut notes: Vec<_> = (0..3)
+        .map(|i| test_note(i, 500 + 300 * i32::from(i), 600, 0, i as i16))
+        .collect();
+    notes.push(long_note(3, 1000, 600, 0, 3, 20_000));
+    notes.extend(
+        (0..40u8).map(|i| test_note(4 + i, 2000 + 300 * i32::from(i), 600, 0, (i % 8) as i16)),
+    );
+    let dir = write_song_dir_with_chart(
+        "hard-failure-hold-loop",
+        &chart_with_test_notes(notes, vec![]),
+    );
+    let audio_log: Arc<Mutex<AudioLog>> = Default::default();
+    let sink_log = Arc::clone(&audio_log);
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_audio_gauge(
+        loaded,
+        0,
+        1.0,
+        rbsim::GaugeMode::Hard,
+        session::OpponentVisibility::Shown,
+        session::AutoPlay::Off,
+        100,
+        rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        move |_| Box::new(AudioLogSink(sink_log)),
+    )
+    .unwrap();
+    session.set_sfx_config(session::SfxConfig {
+        hit_gain: 1.0,
+        correct_gain: 0.0,
+    });
+    session.set_surface(768, 1360);
+    session.play(0).unwrap();
+
+    let arrival_ns = ((session::LEAD_S + session.arrival_time_s(3)) * 1e9).round() as i64;
+    let (x, y) = session.target_point(3).unwrap();
+    session.push_touch(input::RawTouch {
+        pointer: 1,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: arrival_ns + 33_333_333,
+    });
+    run_chart_until(&mut session, 5.0);
+    assert!(
+        audio_log
+            .lock()
+            .unwrap()
+            .loops
+            .iter()
+            .any(|event| event == "keep3:long_loop"),
+        "the hold head opens its keyed loop"
+    );
+
+    run_chart_until(&mut session, 30.0);
+    assert_eq!(session.phase(), Phase::Ended, "the failed play ends");
+    assert!(
+        session.scene().failed_age.is_some(),
+        "the run ended on the HARD gauge"
+    );
+    let log = audio_log.lock().unwrap();
+    assert_eq!(
+        log.released_all, 1,
+        "the result screen drops every keyed loop"
+    );
+    assert!(
+        unreleased_loops(&log).is_empty(),
+        "no keep loop may ring on the result screen: {:?}",
+        log.loops
+    );
+    drop(log);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn ready_plays_before_the_chart_clock_and_resumes_at_the_same_tick() {
     let dir = write_song_dir("ready-motion");
