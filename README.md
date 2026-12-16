@@ -133,7 +133,14 @@ A **skin pack (`.zip`)** can override any subset of the built-in visuals (with a
 
 ### For Developers
 
-The repository uses `direnv` + `guix` (`.envrc` / `.denv`) for reproducible toolchains, and builds out of the box from a fresh clone with zero external game data required:
+The repository uses `direnv` + `guix` (`.envrc` / `.denv`) for reproducible toolchains: the complete host toolchain is declared in the committed `manifest.scm`, so a fresh clone builds and tests with zero private local data. Authorize the directory of a fresh clone before `direnv allow`:
+
+```sh
+echo "$PWD" >> ~/.config/guix/shell-authorized-directories
+direnv allow
+```
+
+Android and wasm32 cross builds run on rustup stable (the Guix `rust` ships neither target). On other systems the host gate needs rustup stable plus ALSA development files, `pkg-config` and a C linker (on Ubuntu, `libasound2-dev pkg-config build-essential`).
 
 ```sh
 # Rust workspace checks & tests (external fixture tests skip cleanly when unset)

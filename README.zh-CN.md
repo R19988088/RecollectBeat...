@@ -128,7 +128,18 @@
 
 ### 开发者构建与测试
 
-仓库使用 `direnv` + `guix`（`.envrc` / `.denv`）管理环境，全新克隆无需任何本机私有数据即可直接构建与测试：
+仓库使用 `direnv` + `guix`（`.envrc` / `.denv`）管理环境：主机门禁的整套工具链声明在入库的
+`manifest.scm`，全新克隆无需任何本机私有数据即可直接构建与测试。新克隆后先授权目录，再
+`direnv allow`：
+
+```sh
+echo "$PWD" >> ~/.config/guix/shell-authorized-directories
+direnv allow
+```
+
+Android 与 wasm32 交叉构建用 rustup stable（Guix 的 `rust` 不带这两个 target）。非 Guix 系统跑主机
+门禁只需 rustup stable，外加 ALSA 开发文件、`pkg-config` 与 C 链接器（如 Ubuntu 的
+`libasound2-dev pkg-config build-essential`）。
 
 ```sh
 # Rust workspace 格式化、静态检查与测试（缺外部夹具时相关测试自动跳过）

@@ -3,7 +3,7 @@
 #
 # The repo-local toolchain env (git-ignored, see .agents/workfile/toolchain/)
 # is sourced when present so cargo/gradle/NDK resolve the same way as a manual
-# shell. Without it, recipes assume the direnv+guix environment is active.
+# shell. Without it, recipes run on the direnv+guix toolchain of manifest.scm.
 
 set shell := ["bash", "-cu"]
 
@@ -27,7 +27,7 @@ clippy:
 
 # Android-target clippy for rbandroid (jni_bridge only compiles there).
 clippy-android:
-    {{env_setup}}for abi in aarch64-linux-android x86_64-linux-android; do cargo clippy -p rbandroid --target $abi --all-targets -- -D warnings || exit 1; done
+    {{env_setup}}for abi in aarch64-linux-android x86_64-linux-android; do scripts/rustup-cargo.sh "$abi" -- clippy -p rbandroid --target $abi --all-targets -- -D warnings || exit 1; done
 
 # Full gate: format check + host clippy + android clippy + tests.
 check: fmt-check clippy clippy-android test

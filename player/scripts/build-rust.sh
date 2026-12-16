@@ -51,9 +51,9 @@ for target in $TARGETS; do
   # cargo invocation only — exporting it would leak into clang/Gradle children.
   if [[ -d "$HOME/.guix-home/profile/lib" ]]; then
     LD_LIBRARY_PATH="$HOME/.guix-home/profile/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
-      cargo build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
+      "$ROOT/scripts/rustup-cargo.sh" $TARGETS -- build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
   else
-    cargo build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
+    "$ROOT/scripts/rustup-cargo.sh" $TARGETS -- build -p rbandroid --target "$target" --profile "$PROFILE" "$@"
   fi
   mkdir -p "$OUT/$abi"
   "$TOOLCHAIN/llvm-strip" "$ROOT/target/$target/$PROFILE/librecollectbeat_player.so" \

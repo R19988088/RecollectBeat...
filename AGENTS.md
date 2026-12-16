@@ -28,6 +28,8 @@
 | `viewer/scripts` | 本地服务 `serve.py` 与构建脚本（只写本机忽略目录） |
 | `viewer/tests` | 浏览器端到端测试与合成谱面 fixture |
 | `viewer/docs` | viewer 的复用边界说明 |
+| `manifest.scm` | 主机门禁的整套工具链声明（Rust、ALSA、pkg-config、bash、just），由 `.envrc` 的 `use guix` 加载 |
+| `scripts/rustup-cargo.sh` | 交叉构建入口：校验 rustup 与所需 target，按路径调用 rustup 的 cargo 与 rustc（Android、wasm32 target 不在 Guix 的 `rust` 里） |
 | `docs/assets.md` | 素材清单与契约：仓库内自制来源、玩家导入格式、运行时加载顺序、缺失降级、分发边界 |
 | `docs/anim-format.md` | 导入动画归档格式（`.anim.json` IR） |
 | `docs/ui-design.md` | 客户端界面设计决策 |
@@ -66,7 +68,20 @@
 
 ## 构建与测试
 
-环境用 direnv + guix 管理（`.envrc` / `.denv`），进入目录后 `direnv allow` 一次即可。
+环境用 direnv + guix 管理（`.envrc` / `.denv`），主机门禁的整套工具链（Rust、clippy、rustfmt、
+ALSA、pkg-config、bash、just）声明在入库的 `manifest.scm`。新克隆后先授权目录再 `direnv allow`：
+guix 只自动加载已授权目录的 manifest。
+
+```sh
+echo "$PWD" >> ~/.config/guix/shell-authorized-directories
+direnv allow
+```
+
+交叉构建（Android、wasm32）与 CI 用 rustup stable：Guix 的 `rust` 只带 x86_64-unknown-linux-gnu
+target，固定版本的 wasm-bindgen CLI 也只有 rustup 能装。交叉构建一律经 `scripts/rustup-cargo.sh`
+（`player/scripts/build-rust.sh`、`viewer/scripts/build.sh`、`just clippy-android`）按路径调用 rustup
+的 cargo 与 rustc，不受 direnv 前置的 Guix 工具链影响。
+
 常用开发指令已用 just 包装在根目录 `justfile`（`just --list` 查看，如 `just check` 全量门禁、`just viewer-tests`）；下面是等价的裸命令。
 内置音效（`assets/sfx/**` 的 wav/ogg）在 Git LFS 里，克隆后先 `git lfs pull` 拉取，
 否则 APK 会把指针文件当音效打包。

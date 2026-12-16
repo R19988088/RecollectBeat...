@@ -4,8 +4,12 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
+# The same optional local toolchain the Android scripts use (git-ignored).
+# shellcheck disable=SC1091
+[[ -f "$ROOT/.agents/workfile/toolchain/env.sh" ]] && source "$ROOT/.agents/workfile/toolchain/env.sh"
+
 TARGET=wasm32-unknown-unknown
-cargo build -p rbviewer-web --target "$TARGET" --profile wasm-release
+"$ROOT/scripts/rustup-cargo.sh" "$TARGET" -- build -p rbviewer-web --target "$TARGET" --profile wasm-release
 
 WASM_BINDGEN="${WASM_BINDGEN:-$(command -v wasm-bindgen || true)}"
 CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/recollectbeat/wasm-bindgen"

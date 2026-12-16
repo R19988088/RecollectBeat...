@@ -21,7 +21,7 @@ Material 3 Expressive 的设计风格与可用素材，选歌界面布局参考 
 | Kotlin / Compose | 2.3.10 / BOM 2025.12.01，material3 **1.5.0**（M3E 正式组件只在 1.5.x 线） |
 | compileSdk / targetSdk / minSdk | 37.2 / 36 / 31 |
 | Android SDK / NDK | 通过 `ANDROID_HOME` / `ANDROID_SDK_ROOT` 环境变量指向你自己的 SDK（示例：`ANDROID_HOME=/path/to/Android/SDK`），NDK 27+ |
-| Rust | 系统 rustup 或 Guix 提供的工具链即可（两个 Android target）；`build-rust.sh` 仅在本机存在时顺带 source 仓库内被忽略的隔离工具链环境，缺失不影响构建 |
+| Rust | 系统 rustup stable，装 `aarch64-linux-android` 与 `x86_64-linux-android` 两个 target（Guix 的 `rust` 包只带主机 target）；`build-rust.sh` 经 `scripts/rustup-cargo.sh` 按路径调用 rustup 的 cargo，仅在本机存在时顺带 source 仓库内被忽略的隔离工具链环境，缺失不影响构建 |
 | GRADLE_USER_HOME | Gradle 默认用户目录即可，无需特殊设置 |
 
 网络受限时（直连仓库 TLS 不通）可用镜像：`settings.gradle.kts` 已把镜像排在
@@ -98,8 +98,8 @@ Gradle 把仓库根 `assets/` 整体打进 APK assets（aapt ignore 掉皮肤构
 可在两者间切换，仅作 A/B 对照；它和 `assets/skin/` 的图集不共用文件。
 
 主机侧测试：`cargo test -p rbandroid`（`tests/session.rs`，用合成谱面与 `SilentSink`）。`crates/rbaudio`
-在 Linux 主机链接 ALSA：本机 alsa-lib 不在 Guix profile 里，`.agents/workfile/toolchain/env.sh` 把
-pkg-config 指到 store 里的 x86-64 副本；治本是把它加进 home profile。
+在 Linux 主机链接 ALSA：`alsa-lib` 与 `pkg-config` 由入库的 `manifest.scm` 提供（经 direnv 或
+`guix shell`）。
 
 强制竖屏：`AndroidManifest` 已 `screenOrientation="portrait"`。视觉语言统一为鎏金衬线
 （`GameUi.kt`：`GameTheme` 色板、`goldFrame` 面板、`OrnamentDivider`、`GameSkinButton` 用
