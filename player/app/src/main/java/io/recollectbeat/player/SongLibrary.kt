@@ -337,13 +337,13 @@ fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
         }
         val target = File(folderDir, entry.dir.name)
         if (target.exists()) {
-            errors += "${entry.dir.name}: target exists"
+            errors += "${entry.dir.name}：目标已存在"
             stayed++
             continue
         }
         if (moveDirectory(entry.dir, target)) moved++
         else {
-            errors += "${entry.dir.name}: move failed"
+            errors += "${entry.dir.name}：移动失败"
             stayed++
         }
     }
@@ -356,13 +356,13 @@ fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
  */
 fun movePackage(root: File, entry: SongEntry, targetFolder: String?): String? {
     if (targetFolder != null && !isValidFolderName(targetFolder)) {
-        return "invalid folder name: $targetFolder"
+        return "文件夹名无效：$targetFolder"
     }
     val folderDir = targetFolder?.let { File(root, it) } ?: root
     if (entry.dir.parentFile?.canonicalFile == folderDir.canonicalFile) return null
     val target = File(folderDir, entry.dir.name)
-    if (target.exists()) return "target exists: ${targetFolder ?: UNCLASSIFIED_FOLDER}/${entry.dir.name}"
-    return if (moveDirectory(entry.dir, target)) null else "move failed: ${entry.dir.name}"
+    if (target.exists()) return "目标已存在：${targetFolder ?: UNCLASSIFIED_FOLDER}/${entry.dir.name}"
+    return if (moveDirectory(entry.dir, target)) null else "移动失败：${entry.dir.name}"
 }
 
 data class ImportResult(
@@ -389,12 +389,12 @@ private fun copyVerified(
     }.exceptionOrNull()
     if (failure != null) {
         out.delete()
-        return failure.message ?: "write failed"
+        return failure.message ?: "写入失败"
     }
-    if (!out.isFile) return "not written"
+    if (!out.isFile) return "未写入"
     if (sourceSize >= 0 && out.length() != sourceSize) {
         out.delete()
-        return "truncated (${out.length()}/$sourceSize bytes)"
+        return "文件不完整 (${out.length()}/$sourceSize 字节)"
     }
     return null
 }
@@ -440,10 +440,10 @@ fun importTree(
     target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
 ): ImportResult {
     val root = DocumentFile.fromTreeUri(context, tree)
-        ?: return ImportResult(0, 0, 0, listOf("cannot open tree"))
+        ?: return ImportResult(0, 0, 0, listOf("无法打开目录"))
     val packages = collectPackages(root)
     if (packages.isEmpty()) {
-        return ImportResult(0, 0, 0, listOf("no song.json found in the selected tree"))
+        return ImportResult(0, 0, 0, listOf("所选目录中未找到 song.json"))
     }
     var files = 0
     val errors = mutableListOf<String>()
@@ -503,9 +503,9 @@ fun importZipStream(
                     zip.closeEntry()
                 }
             }
-        } ?: return ImportResult(0, 0, 0, listOf("cannot open archive"))
+        } ?: return ImportResult(0, 0, 0, listOf("无法打开压缩包"))
     }.exceptionOrNull()
-    if (scanError != null) return ImportResult(0, 0, 0, listOf("cannot read archive: ${scanError.message}"))
+    if (scanError != null) return ImportResult(0, 0, 0, listOf("无法读取压缩包：${scanError.message}"))
 
     fun isUnsafe(name: String): Boolean =
         name.startsWith('/') || name.contains("\\") || name.split('/').any { it == ".." }
@@ -517,7 +517,7 @@ fun importZipStream(
             roots += name.removeSuffix("song.json").trimEnd('/')
         }
     }
-    if (roots.isEmpty()) return ImportResult(0, 0, 0, listOf("no song.json in the archive"))
+    if (roots.isEmpty()) return ImportResult(0, 0, 0, listOf("压缩包中未找到 song.json"))
 
     // Root directory -> destination folder/leaf path; later duplicates get a numeric suffix.
     val targetOf = HashMap<String, String>(roots.size)
@@ -562,7 +562,7 @@ fun importZipStream(
             }
         }
     }.exceptionOrNull()
-    if (copyError != null) errors += "read error: ${copyError.message}"
+    if (copyError != null) errors += "读取失败：${copyError.message}"
     return ImportResult(roots.size, files, 0, errors)
 }
 
@@ -629,9 +629,9 @@ fun importSkinZip(context: Context, uri: Uri, dest: File): SkinImport {
                     zip.closeEntry()
                 }
             }
-        } ?: return SkinImport(0, listOf("cannot open archive"))
+        } ?: return SkinImport(0, listOf("无法打开压缩包"))
     }.exceptionOrNull()
-    if (copyError != null) errors += "read error: ${copyError.message}"
+    if (copyError != null) errors += "读取失败：${copyError.message}"
     return SkinImport(files, errors)
 }
 
@@ -675,9 +675,9 @@ fun importSfxZip(context: Context, uri: Uri, dest: File): SkinImport {
                     zip.closeEntry()
                 }
             }
-        } ?: return SkinImport(0, listOf("cannot open archive"))
+        } ?: return SkinImport(0, listOf("无法打开压缩包"))
     }.exceptionOrNull()
-    if (copyError != null) errors += "read error: ${copyError.message}"
+    if (copyError != null) errors += "读取失败：${copyError.message}"
     return SkinImport(files, errors)
 }
 

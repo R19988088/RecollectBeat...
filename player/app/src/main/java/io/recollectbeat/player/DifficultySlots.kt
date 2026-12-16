@@ -122,7 +122,7 @@ private fun SkillRateButton(skillMode: Boolean, track: ScorePanelTrack?, frame: 
             }
         }
         Box(Modifier.fillMaxSize().clickable(
-            onClickLabel = if (skillMode) "レベル表示へ切替" else "スキルレート表示へ切替",
+            onClickLabel = if (skillMode) "切至等级" else "切至技巧分",
             interactionSource = null, indication = null,
         ) {
             press += 1
@@ -177,13 +177,13 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
                     //One-digit coefficients keep the main_difas slot with the wide
                     // main_skillas_a glyph; two digits move to the narrow b pair.
                     skillGlyph(occupied, 'a', coefficient, archive)?.let {
-                        Image(it, "${DIFF_NAMES[occupied]} 系数 $coefficient", Modifier.fillMaxSize(),
+                        Image(it, "${DIFF_NAMES[occupied]} 技巧系数 $coefficient", Modifier.fillMaxSize(),
                             contentScale = ContentScale.FillBounds)
                     }
                 }
             } else {
                 levelGlyph(occupied, shownLevel, archive)?.let {
-                    Image(it, "${DIFF_NAMES[occupied]} Lv.$level", Modifier.fillMaxSize(),
+                    Image(it, "${DIFF_NAMES[occupied]} 等级 $level", Modifier.fillMaxSize(),
                         contentScale = ContentScale.FillBounds, colorFilter = if (special) digitTint(occupied) else null)
                 }
             }
@@ -198,7 +198,7 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
             }
             ResultPlacement(track, frame, "main_skillas_01", unit, 48, 41, 20, 32) {
                 skillGlyph(occupied, 'b', shownCoefficient % 10, archive)?.let {
-                    Image(it, "${DIFF_NAMES[occupied]} 系数 $shownCoefficient",
+                    Image(it, "${DIFF_NAMES[occupied]} 技巧系数 $shownCoefficient",
                         Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                 }
             }

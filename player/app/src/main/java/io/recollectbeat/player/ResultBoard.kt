@@ -79,12 +79,12 @@ internal fun ResultBoard(
         val buttons = rememberResultButtons(layout, pose, music, details, back, retry)
         Box(Modifier.size(unit * 768, unit * 1360).then(buttons)) {
             uiBitmap("bg_select")?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            BoardText("RESULT", unit * 28, GameTheme.GoldBright, frame(unit, 116, 35, 162, 46))
+            BoardText("结算", unit * 28, GameTheme.GoldBright, frame(unit, 116, 35, 162, 46))
             if (state.autoplay) {
-                BoardText("AUTOPLAY — 成绩不记录", unit * 18, GameTheme.Gold, frame(unit, 384, 35, 260, 46), true)
+                BoardText("自动游玩 · 不记录成绩", unit * 18, GameTheme.Gold, frame(unit, 384, 35, 260, 46), true)
             }
             if (state.judgeAreaPercent != 100) {
-                BoardText("自定义判定 ${state.judgeAreaPercent}%", unit * 18, GameTheme.Gold, frame(unit, 650, 35, 220, 46), true)
+                BoardText("判定范围 ${state.judgeAreaPercent}%", unit * 18, GameTheme.Gold, frame(unit, 650, 35, 220, 46), true)
             }
             ResultPlacement(layout, pose, "music", unit, 384, 247, 752, 270) {
                 @Composable fun At(key: String, x: Int, y: Int, w: Int, h: Int, body: @Composable () -> Unit) =
@@ -109,7 +109,7 @@ internal fun ResultBoard(
                     else ResultTitle(state.normalClear, title, state.resultStartNs, Modifier.fillMaxSize())
                 }
                 At("result_next_bt", 616, 207, 240, 90) {
-                    GameSkinButton("Back", back, Modifier.fillMaxSize(), base = button)
+                    GameSkinButton("返回", back, Modifier.fillMaxSize(), base = button)
                 }
             }
             ResultPlacement(layout, pose, "score_you_00", unit, 198, 717, 376, 636) {
@@ -127,7 +127,7 @@ internal fun ResultBoard(
                     CollectionNumbers(totals, state.resultSide, skill, state.resultStartNs, numberTick)
                 }
             }
-            GameSkinButton("Retry", retry, frame(unit, 570, 1145, 240, 90), base = button)
+            GameSkinButton("重试", retry, frame(unit, 570, 1145, 240, 90), base = button)
         }
     }
 }
@@ -148,7 +148,7 @@ private fun ScoreBoard(
             ResultPlacement(card, pose, key, unit, x, y, w, h, body)
         At("you", 188, 39, 350, 39) {
             if (banner != null) Image(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            else BoardText(name.uppercase(), unit * 21, Color.White, Modifier.fillMaxSize().background(
+            else BoardText(if (rival) "对手" else "我方", unit * 21, Color.White, Modifier.fillMaxSize().background(
  if (red) Color(0xFF94354B) else Color(0xFF355C85)), centered = true)
         }
         val portrait = if (rival) "characard_s_008" else "characard_s_000"
@@ -160,7 +160,7 @@ private fun ScoreBoard(
             } else ResultRank(values.rank, startNs, Modifier.fillMaxSize())
         }
         At("name", 271, 287, 155, 20) {
-            BoardText(if (rival) "CPU" else "PLAYER", unit * 15, GameTheme.ArcadeInk, Modifier.fillMaxSize())
+            BoardText(if (rival) "对手" else "玩家", unit * 15, GameTheme.ArcadeInk, Modifier.fillMaxSize())
         }
         if (newRecord) At("newrecord", 93, 326, 132, 24) {
             if (recordArt) ResultMovieSurface(ResultSlot.Record, Modifier.fillMaxSize(), "NEW RECORD")

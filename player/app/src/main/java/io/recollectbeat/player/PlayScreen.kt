@@ -418,13 +418,13 @@ fun PlayScreen(
             if (missing.isEmpty()) {
                 installedHitSound = settings.hitSound
             } else {
-                val failure = "Judgement sounds unavailable in SoundPool: " +
+                val failure = "判定音效加载失败：" +
                     missing.sorted().joinToString()
                 hitSfxFailure = failure
                 Log.w(TAG, failure)
             }
         }.onFailure {
-            val failure = "Judgement sound install failed: ${it.message}"
+            val failure = "判定音效安装失败：${it.message}"
             hitSfxFailure = failure
             Log.w(TAG, failure, it)
         }
@@ -626,7 +626,7 @@ fun PlayScreen(
             }
             if (hud?.autoplay == true) {
                 Text(
-                    "AUTOPLAY",
+                    "自动游玩",
                     fontFamily = GameSerif,
                     color = GameTheme.Gold,
                     style = MaterialTheme.typography.titleSmall,
@@ -794,7 +794,7 @@ private fun PauseMenu(onResume: () -> Unit, onRetry: () -> Unit, onExit: () -> U
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    "PAUSED",
+                    "已暂停",
                     fontFamily = GameSerif,
                     color = GameTheme.GoldBright,
                     style = MaterialTheme.typography.headlineSmall,
@@ -817,9 +817,9 @@ private fun PauseMenu(onResume: () -> Unit, onRetry: () -> Unit, onExit: () -> U
 private fun FailureCard(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Load failed", style = MaterialTheme.typography.titleMedium)
+            Text("加载失败", style = MaterialTheme.typography.titleMedium)
             Text(message, style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onRetry) { Text("Retry") }
+            Button(onClick = onRetry) { Text("重试") }
         }
     }
 }
@@ -872,7 +872,7 @@ private fun ScoreBlock(
  color = Color(0xFFFF6FA8),
             )
             Text(
-                "YOUR SCORE",
+                "得分",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = GameSerif,
  color = Color(0xCCA04070),
@@ -886,7 +886,7 @@ private fun ScoreBlock(
                 color = GameTheme.InkLight,
             )
             Text(
-                "COMBO",
+                "连击",
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
@@ -935,10 +935,9 @@ private fun ReadyPanel(
         )
         OrnamentDivider(Modifier.padding(vertical = 2.dp))
         if (!settings.dualPlay) {
-            // HI-SPEED stepper in 0.5 steps, the arcade's − ×N.N ＋ row.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "HI-SPEED",
+                    "流速",
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -975,25 +974,24 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "点按 ±0.1，长按 ±0.5",
+                "点按 ±0.1 · 长按 ±0.5",
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.End),
             )
-            // カラーセレクト: pink / RANDOM / blue orb buttons.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "カラーセレクト",
+                    "游玩侧",
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                ColorOrb("粉", Color(0xFFFF5FA2), settings.playColor == PlayColor.Red) {
+                ColorOrb("红", Color(0xFFFF5FA2), settings.playColor == PlayColor.Red) {
                     onSettings(settings.copy(playColor = PlayColor.Red)); onReload()
                 }
-                ColorOrb("RND", Color(0xFF9A9A9A), settings.playColor == PlayColor.Random) {
+                ColorOrb("随机", Color(0xFF9A9A9A), settings.playColor == PlayColor.Random) {
                     onSettings(settings.copy(playColor = PlayColor.Random)); onReload()
                 }
                 ColorOrb("蓝", Color(0xFF53A8FF), settings.playColor == PlayColor.Blue) {
@@ -1001,10 +999,9 @@ private fun ReadyPanel(
                 }
             }
         }
-            // 量表（ゲージ）: 普通模式可选规则，不随难度变化。默认标准 CLEAR GAUGE。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "ゲージ",
+                    "量表",
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -1012,7 +1009,7 @@ private fun ReadyPanel(
                 )
                 for (rule in GaugeRule.entries) {
                     ColorOrb(
-                        label = if (rule == GaugeRule.Hard) "HP" else "CLEAR",
+                        label = rule.label,
  color = if (rule == GaugeRule.Hard) Color(0xFFE2453C) else Color(0xFF53A8FF),
                         selected = settings.gaugeRule == rule,
                     ) {
@@ -1021,17 +1018,15 @@ private fun ReadyPanel(
                 }
             }
             Text(
-                "HARD 量表：显示 YOUR/RIVAL HP，HP ≤ 30% 时出现 DANGER 演出",
+                "HP 模式在血量低于 30% 时显示危险提示",
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
                 modifier = Modifier.align(Alignment.End),
             )
-            // AUTOPLAY 是每曲设置（原版 AUTO 也按曲选择）：切换重新装载谱面，因为引擎模式
-            // 在装载时定死。机器游玩不写成绩与 Just Collection。
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "AUTOPLAY",
+                    "自动游玩",
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -1046,7 +1041,7 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "机器全 JUST 演示游玩；照常进结算但不写入成绩与 Just Collection",
+                "自动全 JUST 演示，不计入成绩",
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -1068,7 +1063,7 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "击中 bigbang（横条）对象时界面震动",
+                "击中滑动横条时界面震动",
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -1076,7 +1071,7 @@ private fun ReadyPanel(
             )
         Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
             GameSkinButton(
-                label = "PLAY",
+                label = "开始",
                 onClick = onPlay,
                 base = uiBitmap("main_decide_bt_base"),
             )
@@ -1091,7 +1086,7 @@ private fun ReadyPanel(
                 onCheckedChange = { onSettings(settings.copy(skipReadyPanel = it)) },
             )
             Text(
-                "下次不再提醒（进曲直接开始）",
+                "下次直接开始",
                 style = MaterialTheme.typography.bodySmall,
                 color = GameTheme.InkMuted,
             )

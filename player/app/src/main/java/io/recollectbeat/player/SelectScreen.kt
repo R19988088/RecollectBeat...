@@ -382,8 +382,8 @@ data class BrowsePick(val song: SongEntry, val diff: String)
 enum class SongSortMode(val menuLabel: String, val shortLabel: String) {
     Title("标题", "标题"),
     Artist("曲师", "曲师"),
-    Level("等级（当前难度）", "等级"),
-    Record("成绩评价", "评价"),
+    Level("等级", "等级"),
+    Record("评价", "评价"),
     Bpm("BPM", "BPM"),
 }
 
@@ -1116,7 +1116,7 @@ fun SelectScreen(
                                     rate?.let { add(String.format(java.util.Locale.ROOT, "%.2f%%", it / 100.0)) }
                                     rank?.let { add(it) }
                                     combo?.let { add("$it 连击") }
-                                    if (area != null && area != 100) add("判定 $area%")
+                                    if (area != null && area != 100) add("判定范围 $area%")
                                 }
                                 Text(
                                     parts.joinToString(" · "),
@@ -1297,7 +1297,7 @@ private fun SettingsDialog(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(1 to "表示", 2 to "音效", 3 to "判定", 4 to "导入").forEach { (index, label) ->
+                    listOf(1 to "显示", 2 to "音效", 3 to "判定", 4 to "导入").forEach { (index, label) ->
                         SettingChoice(
                             label = label,
                             selected = page == index,
@@ -1317,11 +1317,11 @@ private fun SettingsDialog(
                         onCheckedChange = { onChange(settings.copy(dualPlay = it)) },
                     )
                 }
-                SettingsHint("两侧判定线都由触摸判定，HI-SPEED 锁定 1x（原版规则）；分数与槽合并显示，HARD 的 HP 按谱面半侧分别扣除")
+                SettingsHint("双侧同屏手打，流速锁定 1.0x")
 
                 if (!settings.dualPlay) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SettingsLabel("游玩侧（カラーセレクト）", Modifier.weight(1f))
+                        SettingsLabel("游玩侧", Modifier.weight(1f))
                         SelectMenuButton(
                             label = "",
                             value = settings.playColor.label,
@@ -1330,7 +1330,7 @@ private fun SettingsDialog(
                             onSelect = { onChange(settings.copy(playColor = it)) },
                         )
                     }
-                    SettingsHint("红侧对应谱面 side 0，蓝侧对应 side 1。选择随机时，每次加载曲目会选定一侧。")
+                    SettingsHint("选定红侧或蓝侧，随机则每首重抽")
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1341,33 +1341,29 @@ private fun SettingsDialog(
                         enabled = !settings.dualPlay,
                     )
                 }
-                if (settings.dualPlay) {
-                    SettingsHint("双人模式两侧都由触摸判定，对手半场始终显示")
-                } else {
-                    SettingsHint("开启时显示原版上半 CPU 的物件、判定线与 RIVAL 计分（尚未与实机录像对齐，默认关闭）；关闭后单人游玩只显示本地半场，成绩结算不受影响")
-                }
+                SettingsHint(if (settings.dualPlay) "双人模式下始终显示" else "显示上半区对手音符与得分")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("AUTOPLAY（自动游玩）", Modifier.weight(1f))
+                    SettingsLabel("自动游玩", Modifier.weight(1f))
                     Switch(
                         checked = settings.autoplay,
                         onCheckedChange = { onChange(settings.copy(autoplay = it)) },
                     )
                 }
-                SettingsHint("机器全 JUST 演示游玩，开局前的 READY 面板也能临时改；照常进结算但不写入成绩与 Just Collection")
+                SettingsHint("自动全 JUST 演示，不计入成绩")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("跳过 READY 面板", Modifier.weight(1f))
+                    SettingsLabel("跳过准备页", Modifier.weight(1f))
                     Switch(
                         checked = settings.skipReadyPanel,
                         onCheckedChange = { onChange(settings.copy(skipReadyPanel = it)) },
                     )
                 }
-                SettingsHint("进曲直接开始；关掉了才能再调每曲的 HI-SPEED 与红蓝侧")
+                SettingsHint("选曲后直接开始，不显示开局设置")
 
-                SettingsLabel("HI-SPEED ${"%.1f".format(if (settings.dualPlay) 1.0f else settings.hiSpeed)}x")
+                SettingsLabel("流速 ${"%.1f".format(if (settings.dualPlay) 1.0f else settings.hiSpeed)}x")
                 if (settings.dualPlay) {
-                    SettingsHint("双人模式下锁定 1x")
+                    SettingsHint("双人模式锁定 1.0x")
                 }
                 // 0.1 granularity matches the original's ±0.1 fine tuning (user request);
                 // the READY stepper keeps 0.5 as the long-press coarse step.
@@ -1392,7 +1388,7 @@ private fun SettingsDialog(
                 )
 
                 SettingsLabel("音符大小 ${settings.noteSizeSteps}")
-                SettingsHint("MINI -3 … 0 … +1 MAX，只影响绘制")
+                SettingsHint("仅影响显示，不影响判定")
                 Slider(
                     value = settings.noteSizeSteps.toFloat(),
                     onValueChange = { raw ->
@@ -1410,8 +1406,8 @@ private fun SettingsDialog(
                     steps = 3,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SettingsHint("MINI -3")
-                    SettingsHint("MAX +1")
+                    SettingsHint("-3 最小")
+                    SettingsHint("+1 最大")
                 }
 
                 // Judgement captions: user request — they read oversized and low on phones,
@@ -1436,7 +1432,7 @@ private fun SettingsDialog(
                     steps = 14,
                 )
                 SettingsLabel("判定文字位置 ${settings.judgeTextPos}%")
-                SettingsHint("0% 贴判定线，100% 贴判定环；50% 上下等距")
+                SettingsHint("0% 贴判定线，100% 贴判定环")
                 Slider(
                     value = settings.judgeTextPos.toFloat(),
                     onValueChange = { raw ->
@@ -1457,8 +1453,8 @@ private fun SettingsDialog(
                 // Judgement area: one factor scales every touch rectangle (width and height
                 // together); timing windows are untouched. Applies to the next song loaded;
                 // a run away from 100% is marked on the result screen and in the record.
-                SettingsLabel("判定区域 ${settings.judgeAreaPercent}%")
-                SettingsHint("点击范围按此比例缩放（100% 为原版）；开启「判定区域显示」后，判定线上各车道与判定环上会画出判定范围（金色角标为普通音符，白色为长条，青色为滑动）")
+                SettingsLabel("判定范围 ${settings.judgeAreaPercent}%")
+                SettingsHint("缩放触控有效区（100% 为标准），不影响判定时窗")
                 Slider(
                     value = settings.judgeAreaPercent.toFloat(),
                     onValueChange = { raw ->
@@ -1477,7 +1473,7 @@ private fun SettingsDialog(
                 )
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("Just Collection · 标记未达 JUST 的音符", Modifier.weight(1f))
+                    SettingsLabel("未达 JUST 标记", Modifier.weight(1f))
                     Switch(
                         checked = settings.justCollection,
                         onCheckedChange = { onChange(settings.copy(justCollection = it)) },
@@ -1489,37 +1485,37 @@ private fun SettingsDialog(
                 val backgroundStyles = remember { scanAnimStyles(context, "gmbg", 3) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SettingsLabel("场地背景", Modifier.weight(1f))
-                    val bgOptions = listOf(-1 to "默认（纯色）") +
+                    val bgOptions = listOf(-1 to "默认") +
                         backgroundStyles.map { it to "样式 ${it + 1}" }
                     SelectMenuButton(
                         label = "",
                         value = bgOptions.firstOrNull { it.first == settings.backgroundStyle }?.second
-                            ?: "默认（纯色）",
+                            ?: "默认",
                         options = bgOptions,
                         selected = settings.backgroundStyle,
                         onSelect = { onChange(settings.copy(backgroundStyle = it)) },
                     )
                 }
                 if (backgroundStyles.isEmpty()) {
-                    SettingsHint("背景动画来自导入的皮肤：把 gmbg_00.anim.json 等放进应用目录 skin/anim/ 后即可在此选择；未导入时场地为纯色")
+                    SettingsHint("导入含背景动画的皮肤包后可选")
                 }
 
                 val frameStyles = remember { scanAnimStyles(context, "gmframe", 6) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SettingsLabel("场地外框", Modifier.weight(1f))
-                    val frameOptions = listOf(-1 to "默认（无外框）") +
+                    val frameOptions = listOf(-1 to "无") +
                         frameStyles.map { it to "样式 ${it + 1}" }
                     SelectMenuButton(
                         label = "",
                         value = frameOptions.firstOrNull { it.first == settings.frameStyle }?.second
-                            ?: "默认（无外框）",
+                            ?: "无",
                         options = frameOptions,
                         selected = settings.frameStyle,
                         onSelect = { onChange(settings.copy(frameStyle = it)) },
                     )
                 }
                 if (frameStyles.isEmpty()) {
-                    SettingsHint("外框动画来自导入的皮肤：把 gmframe_00.anim.json 等放进应用目录 skin/anim/ 后即可在此选择；未导入时没有外框")
+                    SettingsHint("导入含外框动画的皮肤包后可选")
                 }
 
                 SettingsLabel("多押特效")
@@ -1542,14 +1538,14 @@ private fun SettingsDialog(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("下半场使用第二套击打特效", Modifier.weight(1f))
+                    SettingsLabel("下半场备用击打特效", Modifier.weight(1f))
                     Switch(
                         checked = settings.alternateLowerHits,
                         onCheckedChange = { onChange(settings.copy(alternateLowerHits = it)) },
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("上半场使用第二套击打特效", Modifier.weight(1f))
+                    SettingsLabel("上半场备用击打特效", Modifier.weight(1f))
                     Switch(
                         checked = settings.alternateUpperHits,
                         onCheckedChange = { onChange(settings.copy(alternateUpperHits = it)) },
@@ -1563,16 +1559,16 @@ private fun SettingsDialog(
                         onCheckedChange = { onChange(settings.copy(laneGuide = it)) },
                     )
                 }
-                SettingsHint("提前在判定槽位亮起光柱，预告有音符将落到该处")
+                SettingsHint("音符到达前亮起引导光柱")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("判定区域显示", Modifier.weight(1f))
+                    SettingsLabel("显示判定范围", Modifier.weight(1f))
                     Switch(
                         checked = settings.judgeAreaOverlay,
                         onCheckedChange = { onChange(settings.copy(judgeAreaOverlay = it)) },
                     )
                 }
-                SettingsHint("在判定范围的四角画小角标标出「点在这里才算点中」：金色为普通音符（各车道在判定线上、TOP 音符在判定环上），白色为长条，青色为滑动，均随判定区域设置缩放；默认关闭，关闭后不显示这些角标")
+                SettingsHint("标出各类型音符的触控有效区")
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SettingsLabel("同押连线", Modifier.weight(1f))
@@ -1581,7 +1577,7 @@ private fun SettingsDialog(
                         onCheckedChange = { onChange(settings.copy(simBeam = it)) },
                     )
                 }
-                SettingsHint("原版没有的扩展显示：用横线连接同刻到达的物件；关闭后只保留同押环")
+                SettingsHint("用横线连接同时到达的音符")
                 if (settings.simBeam) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -1603,19 +1599,6 @@ private fun SettingsDialog(
                         }
                     }
                 }
-                }
-
-                if (page == 3) {
-                SettingsGroup("调试")
-
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("调试模式", Modifier.weight(1f))
-                    Switch(
-                        checked = settings.debugMode,
-                        onCheckedChange = { onChange(settings.copy(debugMode = it)) },
-                    )
-                }
-                SettingsHint("游玩屏显示精确时间轴与快照导出按钮，快照写入应用私有目录 files/debug-dumps/")
                 }
 
                 if (page == 2) {
@@ -1663,11 +1646,11 @@ private fun SettingsDialog(
                     )
                 }
                 if (hitSounds.isEmpty()) {
-                    SettingsHint("把音效放进应用目录 sfx/hit/ 即可在此选择（目录为家族，单文件三档同音）")
+                    SettingsHint("导入音效包后可选")
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("正解音（判定音）", Modifier.weight(1f))
+                    SettingsLabel("正解音", Modifier.weight(1f))
                     Switch(
                         checked = settings.correctSfxEnabled,
                         onCheckedChange = { onChange(settings.copy(correctSfxEnabled = it)) },
@@ -1692,7 +1675,7 @@ private fun SettingsDialog(
                 )
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("UI 音效", Modifier.weight(1f))
+                    SettingsLabel("界面音效", Modifier.weight(1f))
                     Switch(
                         checked = settings.uiSounds,
                         onCheckedChange = { onChange(settings.copy(uiSounds = it)) },
@@ -1702,10 +1685,10 @@ private fun SettingsDialog(
                 }
 
                 if (page == 3) {
-                SettingsGroup("判定与校准")
+                SettingsGroup("校准")
 
                 SettingsLabel("音频偏移 ${settings.audioOffsetMs} ms")
-                SettingsHint("正值 = 音符更晚到达")
+                SettingsHint("正值延后音符到达，感觉偏早可调大")
                 Slider(
                     value = settings.audioOffsetMs.toFloat(),
                     onValueChange = { raw ->
@@ -1715,7 +1698,17 @@ private fun SettingsDialog(
                     valueRange = -100f..100f,
                     steps = 39,
                 )
-                SettingsHint("先用默认 0；游玩中如果总感觉早/晚，再回到这里微调。")
+
+                SettingsGroup("调试")
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel("调试模式", Modifier.weight(1f))
+                    Switch(
+                        checked = settings.debugMode,
+                        onCheckedChange = { onChange(settings.copy(debugMode = it)) },
+                    )
+                }
+                SettingsHint("显示时间与帧数，支持导出场景快照")
                 }
 
                 if (page == 4) {
@@ -1747,7 +1740,7 @@ private fun SettingsDialog(
                 val newFolderInvalid = targetChoice == "new" && !isValidFolderName(newFolderName.trim())
 
                 fun classifyLabel(key: ClassifyKey): String = when (key) {
-                    ClassifyKey.Tags -> "标签（首个）"
+                    ClassifyKey.Tags -> "首标签"
                     ClassifyKey.Artist -> "曲师"
                     ClassifyKey.None -> "不分类"
                 }
@@ -1756,7 +1749,7 @@ private fun SettingsDialog(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsLabel("自动分类依据", Modifier.weight(1f))
+                    SettingsLabel("分类依据", Modifier.weight(1f))
                     SelectMenuButton(
                         label = "依据",
                         value = classifyLabel(classifyKey),
@@ -1771,14 +1764,14 @@ private fun SettingsDialog(
                 ) {
                     SettingsLabel("导入到", Modifier.weight(1f))
                     val options = buildList<Pair<String, String>> {
-                        add("auto" to "按依据自动分类")
+                        add("auto" to "自动分类")
                         add("root" to UNCLASSIFIED_FOLDER)
                         existingFolders.forEach { add("folder:$it" to it) }
                         add("new" to "新建文件夹…")
                     }
                     SelectMenuButton(
                         label = "目标",
-                        value = options.firstOrNull { it.first == targetChoice }?.second ?: "按依据自动分类",
+                        value = options.firstOrNull { it.first == targetChoice }?.second ?: "自动分类",
                         options = options,
                         selected = targetChoice,
                         onSelect = { targetChoice = it },
@@ -1794,7 +1787,7 @@ private fun SettingsDialog(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (newFolderInvalid) {
-                        SettingsHint("文件夹名不能为空、不能含 / \\，也不能叫「$UNCLASSIFIED_FOLDER」")
+                        SettingsHint("名称不能为空、不能含 / \\，也不能叫「$UNCLASSIFIED_FOLDER」")
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1823,7 +1816,7 @@ private fun SettingsDialog(
                         }
                     }
                 }
-                SettingsHint(ImportCenter.results["organize"] ?: "把根目录的曲包按上面的依据移进对应文件夹；已分类的不动")
+                SettingsHint(ImportCenter.results["organize"] ?: "按上述依据整理根目录曲包")
 
                 // Inventory recounts whenever an import finishes anywhere in this session.
                 val inventory = androidx.compose.runtime.produceState(
@@ -1835,7 +1828,7 @@ private fun SettingsDialog(
                         val skinCount = skinDir(context).walk().count { it.isFile }
                         val hitRoot = File(sfxDir(context), "hit")
                         val hitCount = hitRoot.listFiles()?.size ?: 0
-                        "曲库 $songCount 首 · 皮肤文件 $skinCount · 打击音效家族 $hitCount"
+                        "曲库 $songCount 首 · 皮肤 $skinCount 个 · 音效 $hitCount 套"
                     }
                 }
                 Text(
@@ -1852,7 +1845,7 @@ private fun SettingsDialog(
                             "songsDir",
                             work = {
                                 val r = importTree(context, uri, songsDir(context), importTarget)
-                                "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+                                "已导入 ${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
                             },
                             onDone = { onLibraryChanged() },
                         )
@@ -1866,7 +1859,7 @@ private fun SettingsDialog(
                             "songsZip",
                             work = {
                                 val r = importZip(context, uri, songsDir(context), importTarget)
-                                "${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+                                "已导入 ${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
                             },
                             onDone = { onLibraryChanged() },
                         )
@@ -1883,8 +1876,9 @@ private fun SettingsDialog(
                                 // Atlases live in native memory; reload so the skin applies
                                 // without a restart, then drop the cached chrome bitmaps.
                                 val log = installSkin(context)
+                                Log.i(TAG, "skin reload: $log")
                                 UiBitmaps.clear()
-                                "${r.files} 个文件，$log" + errSuffix(r.errors)
+                                "已导入 ${r.files} 个文件" + errSuffix(r.errors)
                             },
                         )
                     }
@@ -1897,7 +1891,7 @@ private fun SettingsDialog(
                             "sfx",
                             work = {
                                 val r = importSfxZip(context, uri, sfxDir(context))
-                                "${r.files} 个文件" + errSuffix(r.errors)
+                                "已导入 ${r.files} 个文件" + errSuffix(r.errors)
                             },
                         )
                     }
@@ -1914,18 +1908,18 @@ private fun SettingsDialog(
                             )
                         } else {
                             TextButton(onClick = action) {
-                                Text("选择文件", color = GameTheme.Gold, fontFamily = GameSerif)
+                                Text("选择", color = GameTheme.Gold, fontFamily = GameSerif)
                             }
                         }
                     }
-                    SettingsHint(ImportCenter.results[key] ?: "尚未导入")
+                    ImportCenter.results[key]?.let { SettingsHint(it) }
                 }
 
                 importRow("songsDir", "曲包（目录）") { if (!newFolderInvalid) treeImporter.launch(null) }
-                importRow("songsZip", "曲包（压缩包）") { if (!newFolderInvalid) zipSongImporter.launch(zipMime) }
-                importRow("skin", "皮肤压缩包") { skinZipImporter.launch(zipMime) }
-                importRow("sfx", "音效压缩包") { sfxZipImporter.launch(zipMime) }
-                SettingsHint("曲包是含 song.json 的歌曲目录或其集合；导入会覆盖同名文件，重复导入即更新。")
+                importRow("songsZip", "曲包（ZIP）") { if (!newFolderInvalid) zipSongImporter.launch(zipMime) }
+                importRow("skin", "皮肤（ZIP）") { skinZipImporter.launch(zipMime) }
+                importRow("sfx", "音效（ZIP）") { sfxZipImporter.launch(zipMime) }
+                SettingsHint("重复导入将覆盖同名文件")
                 }
             }
         },
@@ -2061,8 +2055,8 @@ private fun FilterDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SettingsLabel("谱面等级（当前难度）")
-                SettingsHint("填一个数即该等级；都空为不限")
+                SettingsLabel("谱面等级")
+                SettingsHint("只填一项即精确匹配，留空不限")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = levelMin,
@@ -2100,7 +2094,7 @@ private fun FilterDialog(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                SettingsLabel("我的成绩")
+                SettingsLabel("成绩")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RecordKind.entries.forEach { kind ->
                         SettingChoice(
@@ -2131,7 +2125,7 @@ private fun FilterDialog(
                 }
                 if (tagCounts.isNotEmpty()) {
                     SettingsLabel("标签")
-                    SettingsHint("选中的标签命中任意一个即可")
+                    SettingsHint("命中任一标签即可")
                     val tagNames = tagCounts.map { it.key }
                     chipRow(
                         labels = tagCounts.map { (tag, count) -> "$tag ($count)" to (tag in tags) },
@@ -2140,12 +2134,12 @@ private fun FilterDialog(
                         tags = if (tag in tags) tags - tag else tags + tag
                     }
                 }
-                SettingsLabel("曲师包含")
+                SettingsLabel("曲师")
                 OutlinedTextField(
                     value = artistQuery,
                     onValueChange = { artistQuery = it },
                     singleLine = true,
-                    placeholder = { Text("不填为不限") },
+                    placeholder = { Text("不限") },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -2166,7 +2160,7 @@ private fun FilterDialog(
                     artistQuery = ""
                     recordKind = RecordKind.Any
                 }) {
-                    Text("清除", color = GameTheme.InkMuted, fontFamily = GameSerif)
+                    Text("清空", color = GameTheme.InkMuted, fontFamily = GameSerif)
                 }
                 TextButton(onClick = onDismiss) {
                     Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
@@ -2205,14 +2199,14 @@ private fun EmptyLibrary() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "曲库为空",
+            "暂无曲目",
             style = MaterialTheme.typography.titleLarge,
             fontFamily = GameSerif,
             color = GameTheme.GoldBright,
         )
         OrnamentDivider(Modifier.padding(horizontal = 60.dp))
         Text(
-            "打开 设置 → 导入 导入曲包：可选一个含 song.json 的目录，或一个 zip 压缩包。",
+            "请打开「设置 → 导入」，选择曲包目录或 ZIP 压缩包。",
             style = MaterialTheme.typography.bodyMedium,
             color = GameTheme.InkMuted,
         )
@@ -2377,7 +2371,7 @@ private fun DetailPanel(
                 )
             }
             Text(
-                "游玩这首",
+                "开始",
                 style = MaterialTheme.typography.titleSmall,
                 fontFamily = GameSerif,
                 maxLines = 1,

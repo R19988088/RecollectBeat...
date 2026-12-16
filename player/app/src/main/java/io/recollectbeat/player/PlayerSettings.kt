@@ -29,8 +29,8 @@ enum class PlayColor(val savedValue: Int, val label: String) {
 
 /** 普通模式量表规则。与原版一致：0 是 CLEAR GAUGE，HARD 是 HP/DANGER；与难度无关。 */
 enum class GaugeRule(val savedValue: Int, val label: String, val nativeName: String) {
-    Standard(0, "CLEAR GAUGE", "standard"),
-    Hard(1, "HARD / HP", "hard");
+    Standard(0, "标准", "standard"),
+    Hard(1, "HP", "hard");
 
     companion object {
         fun fromSaved(value: Int): GaugeRule = entries.firstOrNull { it.savedValue == value } ?: Standard
