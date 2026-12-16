@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +31,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,7 +67,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -71,7 +78,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -510,6 +520,109 @@ private fun songComparator(
     }
 }
 
+/** Geometry of the horizontal song grid mapped to the quick scrollbar. */
+internal data class ScrollbarGeometry(
+    val totalColumns: Int,
+    val visibleColumns: Int,
+    val firstColumn: Int,
+) {
+    val maxFirstColumn: Int get() = (totalColumns - visibleColumns).coerceAtLeast(0)
+}
+
+internal fun scrollbarGeometry(
+    itemCount: Int,
+    rows: Int,
+    firstVisibleItemIndex: Int,
+    visibleItemCount: Int,
+): ScrollbarGeometry {
+    val rowCount = rows.coerceAtLeast(1)
+    val total = ((itemCount.coerceAtLeast(0) + rowCount - 1) / rowCount).coerceAtLeast(1)
+    val visible = ((visibleItemCount.coerceAtLeast(0) + rowCount - 1) / rowCount).coerceIn(1, total)
+    val maxFirst = (total - visible).coerceAtLeast(0)
+    val first = (firstVisibleItemIndex.coerceAtLeast(0) / rowCount).coerceIn(0, maxFirst)
+    return ScrollbarGeometry(total, visible, first)
+}
+
+/** Item index to hand to LazyGridState.scrollToItem for a pointer fraction across the track. */
+internal fun scrollbarTargetIndex(
+    geometry: ScrollbarGeometry,
+    fraction: Float,
+    rows: Int,
+    itemCount: Int,
+): Int {
+    if (itemCount <= 0) return 0
+    val first = if (geometry.maxFirstColumn == 0) {
+        0
+    } else {
+        (fraction.coerceIn(0f, 1f) * geometry.maxFirstColumn).roundToInt()
+    }
+    return (first * rows.coerceAtLeast(1)).coerceAtMost(itemCount - 1)
+}
+
+/** A thumb along the bottom of the grid: press or drag anywhere to jump to that column. */
+@Composable
+private fun QuickScrollbar(
+    gridState: LazyGridState,
+    rows: Int,
+    itemCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    Canvas(
+        modifier
+            .height(24.dp)
+            .pointerInput(gridState, rows, itemCount) {
+                fun seek(x: Float) {
+                    if (itemCount <= 0) return
+                    val width = size.width
+                    if (width <= 0) return
+                    val visible = gridState.layoutInfo.visibleItemsInfo.size
+                    val geometry = scrollbarGeometry(itemCount, rows, gridState.firstVisibleItemIndex, visible)
+                    val target = scrollbarTargetIndex(geometry, x / width, rows, itemCount)
+                    scope.launch { gridState.scrollToItem(target) }
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    seek(down.position.x)
+                    down.consume()
+                    horizontalDrag(down.id) { change ->
+                        seek(change.position.x)
+                        change.consume()
+                    }
+                }
+            }
+            .semantics { contentDescription = "曲目快捷滚动条" }
+    ) {
+        if (itemCount <= 0) return@Canvas
+        val visible = gridState.layoutInfo.visibleItemsInfo.size
+        val geometry = scrollbarGeometry(itemCount, rows, gridState.firstVisibleItemIndex, visible)
+        val width = size.width
+        val trackHeight = 4.dp.toPx()
+        val thumbHeight = 10.dp.toPx()
+        val centerY = size.height / 2
+        drawRoundRect(
+            color = GameTheme.GoldDim.copy(alpha = 0.45f),
+            topLeft = Offset(0f, centerY - trackHeight / 2),
+            size = Size(width, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2),
+        )
+        val thumbWidth = maxOf(32.dp.toPx(), width * geometry.visibleColumns / geometry.totalColumns)
+            .coerceAtMost(width)
+        val fraction = if (geometry.maxFirstColumn == 0) 0f else geometry.firstColumn.toFloat() / geometry.maxFirstColumn
+        val left = (width - thumbWidth) * fraction
+        drawRoundRect(
+            brush = Brush.horizontalGradient(
+                listOf(GameTheme.Gold, GameTheme.GoldBright, GameTheme.Gold),
+                startX = left,
+                endX = left + thumbWidth,
+            ),
+            topLeft = Offset(left, centerY - thumbHeight / 2),
+            size = Size(thumbWidth, thumbHeight),
+            cornerRadius = CornerRadius(thumbHeight / 2),
+        )
+    }
+}
+
 /**
  * Browse state of the song select, held by the app root so it survives select→play→select
  * navigation (the select tree is disposed on the way out). The browse difficulty is not here:
@@ -521,8 +634,8 @@ class SelectUiState {
     /** Selected package by directory path (ids repeat across folders). */
     var browsePath by mutableStateOf<String?>(null)
     var query by mutableStateOf("")
-    /** Search and filtering span the whole library instead of the current folder. */
-    var allLibrary by mutableStateOf(false)
+    /** Whether the grid spans the whole library (the default) instead of the current folder. */
+    var allLibrary by mutableStateOf(true)
     var sortMode by mutableStateOf(SongSortMode.Title)
     var filter by mutableStateOf(SongFilter())
 }
@@ -757,7 +870,7 @@ fun SelectScreen(
                 }
             }
         }
-        if (state.folder != null) {
+        if (state.folder != null && !state.allLibrary) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -784,14 +897,13 @@ fun SelectScreen(
             }
             lib != null && lib.songCount == 0 -> EmptyLibrary()
             else -> {
-                if (state.folder == null) {
-                    val shownFolders = if (state.query.isNotBlank() && !state.allLibrary) {
+                if (state.folder == null && !state.allLibrary) {
+                    val shownFolders = if (state.query.isNotBlank()) {
                         matchingFolders
                     } else {
                         lib?.folders.orEmpty()
                     }
-                    val showRootChip = lib != null && lib.rootSongs.isNotEmpty() &&
-                        (state.query.isBlank() || !state.allLibrary)
+                    val showRootChip = lib != null && lib.rootSongs.isNotEmpty()
                     if (shownFolders.isNotEmpty() || showRootChip) {
                         Row(
                             modifier = Modifier
@@ -871,7 +983,7 @@ fun SelectScreen(
                     }
                 }
                 val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp).clipToBounds()) {
+                BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clipToBounds()) {
                     val (columnPitch, rowPitch) = MenuMovies.cardPitch
                     // Width sets the card density exactly as before (720dp of usable width is
                     // the reference 3x248 layout); the row count adapts to the leftover height
@@ -879,7 +991,8 @@ fun SelectScreen(
                     // overflows, the cards squash vertically rather than crop.
                     val cardScale = maxWidth / 744f
                     val paddingY = cardScale * 8f
-                    val freeH = (maxHeight - paddingY).value.coerceAtLeast(0f)
+                    val scrollbarReserve = 24.dp
+                    val freeH = (maxHeight - paddingY - scrollbarReserve).value.coerceAtLeast(0f)
                     val scale = cardScale.value
                     val idealRowH = scale * rowPitch
                     val rowGap = scale * (rowPitch - 152f)
@@ -937,6 +1050,12 @@ fun SelectScreen(
                             )
                         }
                     }
+                    QuickScrollbar(
+                        gridState = gridState,
+                        rows = rows,
+                        itemCount = list.size,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    )
                 }
             }
         }
