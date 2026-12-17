@@ -35,19 +35,27 @@ internal fun rememberResultButtons(
     val onBack by rememberUpdatedState(back)
     val onRetry by rememberUpdatedState(retry)
     return Modifier.pointerInput(Unit) {
-        fun buttonAt(position: Offset): Int {
+        fun panelPoint(position: Offset): Offset? {
             val x = position.x * 768f / size.width
             val y = position.y * 1360f / size.height
             val point = floatArrayOf(x, y)
-            inverse?.mapPoints(point) ?: return 0
+            inverse?.mapPoints(point) ?: return null
             val lx = point[0] + 376f
             val ly = point[1] + 135f
-            if (abs(lx - 616f) <= 112f && abs(ly - 133f) <= 39f) return 2
-            if (abs(lx - 616f) <= 112f && abs(ly - 221f) <= 39f) return 1
+            if (lx < 0f || lx > 752f || ly < 0f || ly > 270f) return null
+            return Offset(lx, ly)
+        }
+        fun buttonAt(position: Offset): Int {
+            val local = panelPoint(position) ?: return 0
+            if (abs(local.x - 616f) <= 112f && abs(local.y - 133f) <= 39f) return 2
+            if (abs(local.x - 616f) <= 112f && abs(local.y - 221f) <= 39f) return 1
             return 0
         }
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // Only the projected music panel needs manual hit testing; leave touches outside it
+            // (for example the result timing card's Apply/Dismiss buttons) unclaimed for Compose.
+            if (panelPoint(first.position) == null) return@awaitEachGesture
             val button = buttonAt(first.position)
             first.consume()
             var tap = true
