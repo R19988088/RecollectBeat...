@@ -126,6 +126,8 @@ viewer/scripts/dev.sh # 本地服务 http://127.0.0.1:8787/
 
 - 版本号只在 `player/app/build.gradle.kts`：`versionCode` 递增 1，`versionName` 与 tag 去掉 `v` 后一致；
  Cargo workspace 的 `version` 不随发版变动。
+- `versionName` 遵循 Semantic Versioning（`MAJOR.MINOR.PATCH`）：向后兼容的新功能递增 MINOR
+ （如 `1.3.2 → 1.4.0`），仅修 bug 递增 PATCH，破坏性变更递增 MAJOR。
 - `CHANGELOG.md` 顶部加一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号内与 tag 逐字相同；CI 用
  `player/scripts/extract-changelog.py` 按 tag 精确匹配该节作为 Release 正文，缺节直接失败。
 - 发布顺序：功能与文档先各自提交 → 单独一个 `chore(player): bump to vX.Y.Z with the changelog`
