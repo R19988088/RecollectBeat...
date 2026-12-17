@@ -38,6 +38,7 @@ import { parseViewerUrl, songUrl } from './url.mjs';
 import { TimelineView } from './timeline-view.mjs';
 import { LibraryView } from './library-view.mjs';
 import { AudioView } from './audio-view.mjs';
+import { TimingRunState, TimingView } from './timing-view.mjs';
 import { normalizeGauge, normalizeMode } from './options.mjs';
 import { OptionsView } from './options-view.mjs';
 import { LayoutView } from './layout-view.mjs';
@@ -72,6 +73,11 @@ const state = {
   trackMeta: null,
   density: null,
   playing: false,
+  starting: false,
+  audioPending: false,
+  audioLoadToken: 0,
+  songLoadToken: 0,
+  clockToken: 0,
   seeking: false,
   time: 0,
   first: 0,
@@ -144,6 +150,7 @@ const playbackView = new PlaybackView({
   },
 });
 
+const runState = new TimingRunState();
 const audioView = new AudioView({
   audio,
   catalog,
@@ -154,6 +161,7 @@ const audioView = new AudioView({
     audioFile: $('audioFile'),
     clearAudio: $('clearAudio'),
     audioOffset: $('audioOffset'),
+    audioOffsetReset: $('audioOffsetReset'),
     volume: $('volume'),
     volumeValue: $('volumeValue'),
     audioHint: $('audioHint'),
@@ -161,10 +169,23 @@ const audioView = new AudioView({
   getPlayback: () => ({ time: state.time, speed: state.speed, playing: state.playing }),
   onSongAudioChange: (enabled) => {
     state.useSongAudio = enabled;
-    if (!enabled && audio.kindName() === 'song') audio.clear();
+    if (!enabled) {
+      // Closing song audio cancels any in-flight decode gate immediately; the old load promise
+      // must not keep blocking play after the user turned audio off.
+      state.audioLoadToken += 1;
+      state.audioPending = false;
+      updateTransport();
+      audio.clear();
+    }
     if (enabled) {
       const song = state.selection ? catalog.findSong(state.selection.id) : null;
-      if (song) loadSongAudio(song);
+      if (song?.audio && song?.dir) {
+        // Enabling audio while not playing must also gate startClock until the decode finishes.
+        const token = !state.playing ? beginAudioPending() : null;
+        Promise.resolve(loadSongAudio(song)).finally(() => {
+          if (token !== null) endAudioPending(token);
+        });
+      }
     }
   },
   onSfxChange: (enabled) => {
@@ -179,6 +200,54 @@ const audioView = new AudioView({
   },
   onAudioFile: loadAudioFile,
   onStatus: setStatus,
+  onOffsetChange: (ms) => {
+    // Any live offset change against the run baseline marks the whole run mixed_offset and
+    // disables calibration; the panel can still surface its explicit Apply confirmation.
+    runState.noteOffsetChange(ms, {
+      live:
+        Boolean(state.loaded) &&
+        runState.runStarted &&
+        (state.playing || state.time < state.end - 1e-6),
+    });
+    updateHud();
+  },
+});
+const timingView = new TimingView({
+  controls: {
+    hudTiming: $('hudTiming'),
+    showTiming: $('showTiming'),
+    calibrationBody: $('timingCalibrationBody'),
+    calibrationStatus: $('timingCalibrationStatus'),
+    calibrationSuggestion: $('timingCalibrationSuggestion'),
+    applySuggestion: $('timingApplyOffset'),
+    dismissSuggestion: $('timingDismissSuggestion'),
+  },
+  getOffsetMs: () => audioView.offsetMs(),
+  getRunOffsetMs: () => runState.runOffsetMs,
+  getCalibration: () =>
+    runState.runStarted
+      ? state.viewer?.calibration(runState.audioDriven, runState.contaminated) ?? null
+      : null,
+  getRunStarted: () => runState.runStarted,
+  onApplyOffset: (ms) => audioView.setOffsetMs(ms, { source: 'calibration' }),
+  onShowTimingChange: () => updateHud(),
+});
+audio.subscribe((event) => {
+  let samples = Number(state.hud?.timing?.samples ?? 0);
+  if (event.type === 'source' && event.reason === 'natural') {
+    try {
+      const exact = state.viewer?.state()?.game?.timing?.samples;
+      if (Number.isFinite(exact)) samples = exact;
+    } catch {
+      // Fall back to the last HUD summary sample count.
+    }
+  }
+  runState.noteAudioEvent(event, {
+    playing: state.playing,
+    stateTime: state.time,
+    samples,
+  });
+  updateHud();
 });
 const optionsView = new OptionsView({
   controls: {
@@ -330,6 +399,7 @@ const playbackControlsView = new PlaybackControlsView({
     loaded: Boolean(state.loaded),
     playing: state.playing,
     first: state.first,
+    canPlay: Boolean(state.loaded) && !state.audioPending,
   }),
   onOpenChart: () => fileInputView.openChart(),
   onPlay: startClock,
@@ -423,6 +493,7 @@ function refreshLocalizedUi() {
   updateTransport();
   timelineView.hideTip();
   audioView.populateSfxSets();
+  timingView.refreshLocalized();
   optionsView.refreshSkinTooltip(skinView.hasArcade());
   visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   skinView.refreshLabels();
@@ -442,6 +513,8 @@ async function main() {
   updateTrackLabel();
   updateTransport();
   audioView.initializeHint();
+  audioView.start();
+  timingView.start();
   skinView.initializeLabels();
   sizeCanvas();
   // Create the context before wgpu so the browser honours the game-oriented attributes.
@@ -528,6 +601,9 @@ async function main() {
     async loadChartText(text, name) {
       return loadChartText(text, name);
     },
+    clearChart() {
+      return clearChart();
+    },
     async loadChartPath(path) {
       return loadChartFromPath(path);
     },
@@ -577,12 +653,23 @@ async function main() {
     timeline: () => state.density,
     transport: () => ({
       playing: state.playing,
+      starting: state.starting,
+      audioPending: state.audioPending,
       speed: state.speed,
       time: state.time,
       first: state.first,
       end: state.end,
       ab: { ...state.ab },
+      runStarted: runState.runStarted,
+      audioDriven: runState.audioDriven,
+      contaminated: runState.contaminated,
+      audioEnded: runState.audioEnded,
     }),
+    timingRun: () => runState.snapshot(),
+    calibration: () =>
+      runState.runStarted && state.viewer
+        ? state.viewer.calibration(runState.audioDriven, runState.contaminated)
+        : null,
     library: () => ({
       source: catalog.source,
       total: catalog.songs.length,
@@ -669,7 +756,7 @@ async function handleUrlParams() {
     setStatus('error.load_failed', { reason: errorDescriptor(error) }, true, true);
   }
   if (route.time !== null) seekTo(route.time);
-  if (route.playing) startClock();
+  if (route.playing) await startClock();
 }
 
 // ---------------------------------------------------------------- canvas / clock
@@ -721,12 +808,14 @@ function stepFrame(now) {
     boundaryFields.end = state.end;
     boundaryFields.loop = state.ab;
     const boundary = resolveBoundary(boundaryFields, boundaryResult);
-    state.time = boundary.time;
     if (boundary.action === 'loop') {
       seekTo(state.ab.a, true);
-    } else if (boundary.action === 'stop') {
-      finished = true;
-      stopClock();
+    } else {
+      state.time = boundary.time;
+      if (boundary.action === 'stop') {
+        finished = true;
+        stopClock();
+      }
     }
   }
 
@@ -781,29 +870,50 @@ function sampleClock(now) {
   clockFields.lastNow = state.lastNow;
   clockFields.now = now;
   clockFields.speed = state.speed;
-  clockFields.audioTime = audio.isPlaying()
+  clockFields.audioTime = audio.isDrivingClock()
     ? audio.clockTime(state.time, state.speed) : null;
   return advanceClock(clockFields, clockResult);
 }
 
-function startClock() {
-  if (!state.loaded) return;
-  if (state.time >= state.end - 1e-6) seekTo(state.first, true);
-  state.playing = true;
+async function startClock() {
+  if (!state.loaded || state.audioPending || state.starting) return;
+  if (state.time >= state.end - 1e-6) seekTo(state.first);
+  state.starting = true;
+  const token = ++state.clockToken;
   audio.ensureContext();
   audio.ensureSfxLoaded(state.useSfx, audio.sfxSetName(), catalog.sfxManifest?.sets?.[audio.sfxSetName()]);
   ensureSfxSchedule();
+  // The first suspended -> running transition is asynchronous; only start once it resolves (or
+  // times out) so wall-clock fallback cannot run ahead of the decoded song audio.
+  await audio.ensureRunning();
+  if (token !== state.clockToken || !state.loaded || state.audioPending) {
+    state.starting = false;
+    updateTransport();
+    return;
+  }
+  state.playing = true;
   if (audio.hasBuffer()) {
     audio.startAt(state.time, state.speed);
   }
+  const snapshot = {
+    offsetMs: audioView.offsetMs(),
+    audioId: audio.resource().id,
+    driving: audio.isDrivingClock(),
+  };
+  if (runState.runStarted) runState.resume(snapshot);
+  else runState.startNew(snapshot);
   audio.resetSfxSchedule(state.time, true, state.speed);
   // Context creation and schedule setup may block; start the fallback clock after they finish.
   state.lastNow = performance.now();
   updateTransport();
+  updateHud();
+  state.starting = false;
 }
 
 function stopClock() {
   resetPlayfieldInput?.();
+  state.clockToken += 1;
+  state.starting = false;
   state.playing = false;
   audio.stopSource();
   audio.stopScheduledSfx();
@@ -821,11 +931,26 @@ function synchronizeViewerAt(time) {
 function seekTo(time, keepPlaying = false) {
   if (!state.loaded) return;
   resetPlayfieldInput?.();
-  state.time = clamp(Number.isFinite(time) ? time : state.first, state.first, state.end);
+  const target = clamp(Number.isFinite(time) ? time : state.first, state.first, state.end);
+  const rewound = frameAtTime(target) < frameAtTime(state.time);
+  state.time = target;
   audio.seek(state.time, state.playing, state.speed);
   audio.resetSfxSchedule(state.time, state.playing, state.speed);
   state.lastNow = performance.now();
   synchronizeViewerAt(state.time);
+  if (rewound) {
+    if (state.playing) {
+      runState.startNew({
+        offsetMs: audioView.offsetMs(),
+        audioId: audio.resource().id,
+        driving: audio.isDrivingClock(),
+      });
+      timingView.resetRun();
+    } else {
+      runState.reset();
+      timingView.resetRun();
+    }
+  }
   updateHud();
   timelineView.invalidate();
   timelineView.draw();
@@ -845,19 +970,32 @@ function updateTransport() {
     end: state.end,
     density: state.density,
     ab: state.ab,
+    canPlay: Boolean(state.loaded) && !state.audioPending,
   });
 }
 
 // ---------------------------------------------------------------- chart loading
 
-async function loadChartText(text, name, identity = name) {
+function invalidatePendingLoads() {
+  state.songLoadToken += 1;
+  state.audioLoadToken += 1;
+  state.audioPending = false;
+  updateTransport();
+}
+
+async function loadChartText(text, name, identity = name, isCurrent = null) {
   if (!state.viewer) throw new Error('renderer not ready');
+  if (!isCurrent) invalidatePendingLoads();
+  if (isCurrent && !isCurrent()) return null;
   stopClock();
-  if (audio.kindName() === 'song') audio.clear();
+  runState.reset();
+  timingView.resetRun();
+  audio.clear();
   state.eventCursor = null;
   syncOptionsBeforeLoad();
   setStatus('status.parsing_chart');
   await nextFrame();
+  if (isCurrent && !isCurrent()) return null;
   let loaded;
   try {
     loaded = state.viewer.setChart(text, name, identity);
@@ -883,8 +1021,10 @@ async function loadChartText(text, name, identity = name) {
   return loaded;
 }
 
-async function loadChartFromPath(path, meta = null) {
+async function loadChartFromPath(path, meta = null, isCurrent = null) {
+  if (!isCurrent) invalidatePendingLoads();
   const text = await catalog.chartText(path);
+  if (isCurrent && !isCurrent()) return null;
   const name = path.split('/').pop() || path;
   if (!meta) {
     const found = catalog.findSongByPath(path);
@@ -904,7 +1044,7 @@ async function loadChartFromPath(path, meta = null) {
     }
   }
   state.trackMeta = meta;
-  const loaded = await loadChartText(text, name, path);
+  const loaded = await loadChartText(text, name, path, isCurrent);
   return loaded;
 }
 
@@ -927,18 +1067,60 @@ async function loadSong(song, diff) {
   detailView.render();
   updateTrackLabel();
   libraryView.reveal(song.id);
+  const hasAudio = Boolean(state.useSongAudio && song.audio && song.dir);
+  const loadToken = ++state.songLoadToken;
+  const pendingToken = ++state.audioLoadToken;
+  state.audioPending = hasAudio;
+  updateTransport();
   try {
-    const loaded = await loadChartFromPath(chart.path, state.trackMeta);
+    const loaded = await loadChartFromPath(
+      chart.path,
+      state.trackMeta,
+      () => loadToken === state.songLoadToken,
+    );
+    if (loadToken !== state.songLoadToken) return null;
+    if (!loaded) return null;
     // Ring count follows the original difficulty split (docs/ui-design.md): BASIC/MEDIUM use
     // the two outer slots, HARD/WHITE HARD all three.
     state.viewer?.setRingXs(target === 'b' || target === 'm' ? [128, 640] : [128, 384, 640]);
-    loadSongAudio(song);
+    await loadSongAudio(song);
+    if (loadToken !== state.songLoadToken) return null;
     updateUrl(song.id, target);
     return loaded;
   } catch (error) {
     setStatus('error.load_failed', { reason: errorDescriptor(error) }, true, true);
     return null;
+  } finally {
+    // Only the newest load owns the pending flag; a superseded load must not clear it while a
+    // newer song's audio is still decoding.
+    if (pendingToken === state.audioLoadToken) {
+      state.audioPending = false;
+      updateTransport();
+    }
   }
+}
+
+function clearChart() {
+  stopClock();
+  runState.reset();
+  timingView.resetRun();
+  invalidatePendingLoads();
+  audio.clear();
+  state.viewer?.clearChart();
+  state.loaded = null;
+  state.hud = null;
+  state.eventCursor = null;
+  state.trackMeta = null;
+  state.time = 0;
+  state.first = 0;
+  state.end = 1;
+  state.density = null;
+  updateTrackLabel();
+  updateModeUi();
+  updateTransport();
+  updateHud();
+  timelineView.invalidate();
+  timelineView.draw();
 }
 
 function syncOptionsBeforeLoad() {
@@ -1137,6 +1319,8 @@ async function applyOptions() {
     );
     state.viewer.setSpeed(state.speed);
     if (state.loaded) {
+      runState.reset();
+      timingView.resetRun();
       applyLoaded(loaded, true);
       refreshSfxSchedule();
       state.time = clamp(time, state.first, state.end);
@@ -1160,6 +1344,7 @@ function updateModeUi() {
 // ---------------------------------------------------------------- HUD / timeline
 
 function updateHud() {
+  const canPlay = Boolean(state.loaded) && !state.audioPending;
   if (!state.viewer || !state.loaded) {
     playbackView.updateHud({
       hud: null,
@@ -1169,16 +1354,40 @@ function updateHud() {
       end: state.end,
       density: state.density,
       ab: state.ab,
+      canPlay: false,
     });
+    timingView.updateHud({
+      hud: null,
+      loaded: false,
+      playing: state.playing,
+      timing: null,
+    });
+    runState.observeSamples(0);
     return;
   }
   let hud;
   try {
     hud = state.viewer.hud();
   } catch {
+    timingView.updateHud({ hud: null, loaded: false, playing: state.playing, timing: null });
     return;
   }
   state.hud = hud;
+  const timing = hud?.timing ?? null;
+  const samples = Number(timing?.samples ?? 0);
+  if (state.playing) {
+    runState.noteAudioEvent(
+      { type: 'clock', resource: audio.resource(), driving: audio.isDrivingClock() },
+      { playing: state.playing, stateTime: state.time, samples },
+    );
+  }
+  runState.observeSamples(samples);
+  timingView.updateHud({
+    hud,
+    loaded: state.loaded,
+    playing: state.playing,
+    timing,
+  });
   playbackView.updateHud({
     hud,
     loaded: state.loaded,
@@ -1187,6 +1396,7 @@ function updateHud() {
     end: state.end,
     density: state.density,
     ab: state.ab,
+    canPlay,
   });
 }
 
@@ -1252,14 +1462,33 @@ function setAbLoop(a, b) {
 
 // ---------------------------------------------------------------- audio
 
-function loadAudioFile(file) {
-  return audio.loadFile(file, {
-    getPlayback: () => state,
-    onReadError: (error) =>
-      setStatus('error.temp_audio_read_failed', { reason: errorDescriptor(error) }, true),
-    onDecodeError: (label, error) =>
-      setStatus('error.audio_decode_fallback', { label, reason: errorDescriptor(error) }, true),
-  });
+function beginAudioPending() {
+  const token = ++state.audioLoadToken;
+  state.audioPending = true;
+  updateTransport();
+  return token;
+}
+
+function endAudioPending(token) {
+  if (token !== state.audioLoadToken) return;
+  state.audioPending = false;
+  updateTransport();
+}
+
+async function loadAudioFile(file) {
+  const pending = !state.playing;
+  const token = pending ? beginAudioPending() : null;
+  try {
+    return await audio.loadFile(file, {
+      getPlayback: () => state,
+      onReadError: (error) =>
+        setStatus('error.temp_audio_read_failed', { reason: errorDescriptor(error) }, true),
+      onDecodeError: (label, error) =>
+        setStatus('error.audio_decode_fallback', { label, reason: errorDescriptor(error) }, true),
+    });
+  } finally {
+    if (token !== null) endAudioPending(token);
+  }
 }
 
 function loadSongAudio(song) {
@@ -1282,9 +1511,10 @@ function setSpeed(value) {
   playbackControlsView.syncSpeed(speed);
   if (state.playing && audio.isPlaying()) {
     const now = audio.clockTime(state.time, state.speed);
-    audio.stopSource();
     state.speed = speed;
     state.time = clamp(now, state.first, state.end);
+    // startAt replaces the old source atomically (state committed before its restart event), so
+    // no transient empty-source HUD sample can look like audio dropped out.
     audio.startAt(state.time, state.speed);
   } else {
     state.speed = speed;
@@ -1329,6 +1559,7 @@ function bindUi() {
   }, () => flushLocalInput());
   libraryView.bind();
   audioView.bind();
+  timingView.bind();
   optionsView.bind();
   layoutView.bind();
   fileInputView.bind();

@@ -76,6 +76,7 @@ viewer-tests:
     cd viewer && node tests/files.mjs
     cd viewer && node tests/library-view.mjs
     cd viewer && node tests/audio-view.mjs
+    cd viewer && node tests/timing-view.mjs
     cd viewer && node tests/options-view.mjs
     cd viewer && node tests/layout-view.mjs
     cd viewer && node tests/file-input-view.mjs

@@ -20,7 +20,9 @@ export class AudioEngine {
     this.token = 0;
     this.startOffset = 0;
     this.startContext = 0;
-    this.offset = 0;
+    this.userOffset = 0;
+    this.bufferId = 0;
+    this.listeners = new Set();
     this.volume = 0.8;
     this.sfxBuffers = new Map();
     this.sfxToken = 0;
@@ -51,9 +53,57 @@ export class AudioEngine {
       this.masterGain = this.context.createGain();
       this.masterGain.gain.value = this.volume;
       this.masterGain.connect(this.context.destination);
+      this.context.onstatechange = () => {
+        this.emit({
+          type: 'context',
+          reason: 'statechange',
+          resource: this.resource(),
+          driving: this.isDrivingClock(),
+        });
+      };
     }
     if (this.context.state === 'suspended') this.context.resume().catch(() => {});
     return this.context;
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => this.unsubscribe(listener);
+  }
+
+  unsubscribe(listener) {
+    this.listeners.delete(listener);
+  }
+
+  emit(event) {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(event);
+      } catch {
+        // One broken listener must never fail the calling audio operation or decode.
+      }
+    }
+  }
+
+  /// Wait until the context is actually running (covers the async suspended -> running window).
+  async ensureRunning(timeoutMs = 500) {
+    if (!this.context) return false;
+    if (this.context.state === 'running') return true;
+    let timer = null;
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(resolve, timeoutMs);
+    });
+    try {
+      await Promise.race([
+        Promise.resolve()
+          .then(() => this.context.resume())
+          .catch(() => {}),
+        timeout,
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    return this.context.state === 'running';
   }
 
   setVolume(volume) {
@@ -67,6 +117,27 @@ export class AudioEngine {
 
   isPlaying() {
     return this.source !== null;
+  }
+
+  /// Whether the song source is live and its context is actually running the clock.
+  isDrivingClock() {
+    return (
+      this.source !== null &&
+      this.context !== null &&
+      this.context.state === 'running'
+    );
+  }
+
+  resource() {
+    const duration = this.buffer?.duration ?? null;
+    return {
+      id: this.bufferId,
+      kind: this.kind,
+      src: this.src,
+      hasBuffer: this.buffer !== null,
+      duration,
+      endChartTime: duration === null ? null : duration - this.userOffset,
+    };
   }
 
   isPending() {
@@ -93,13 +164,17 @@ export class AudioEngine {
     return this.sfxPlayed;
   }
 
-  setOffset(offset) {
-    this.offset = Number.isFinite(offset) ? offset : 0;
+  setUserOffset(offset) {
+    this.userOffset = Number.isFinite(offset) ? offset : 0;
   }
 
   clockTime(fallback, speed) {
     if (!this.context) return fallback;
-    return this.startOffset + (this.context.currentTime - this.startContext) * speed + this.offset;
+    return (
+      this.startOffset +
+      (this.context.currentTime - this.startContext) * speed -
+      this.userOffset
+    );
   }
 
   async loadFile(file, options) {
@@ -133,6 +208,7 @@ export class AudioEngine {
   async decode(data, kind, label, src, token, options) {
     const context = this.ensureContext();
     if (!context) return;
+    let decoded = false;
     try {
       const buffer = await context.decodeAudioData(data);
       if (token !== this.token) return;
@@ -141,6 +217,8 @@ export class AudioEngine {
       this.kind = kind;
       this.src = src;
       this.ok = true;
+      this.bufferId += 1;
+      decoded = true;
       const playback = options.getPlayback?.() ?? options;
       this.seek(playback.time, playback.playing, playback.speed);
     } catch (error) {
@@ -148,6 +226,15 @@ export class AudioEngine {
         this.ok = false;
         options.onDecodeError?.(label, error);
       }
+      return;
+    }
+    if (decoded && token === this.token) {
+      this.emit({
+        type: 'buffer',
+        reason: 'decoded',
+        resource: this.resource(),
+        driving: this.isDrivingClock(),
+      });
     }
   }
 
@@ -157,24 +244,45 @@ export class AudioEngine {
       this.startAt(time, speed);
     } else {
       this.stopSource();
-      this.startOffset = Math.max(0, Math.min(time - this.offset, this.buffer.duration));
+      this.startOffset = Math.max(
+        0,
+        Math.min(time + this.userOffset, this.buffer.duration),
+      );
       this.startContext = this.context ? this.context.currentTime : 0;
     }
   }
 
   startAt(time, speed) {
     const context = this.ensureContext();
-    if (!context || !this.buffer) return;
-    this.stopSource();
-    const position = time - this.offset;
-    if (position >= this.buffer.duration) return;
+    if (!context || !this.buffer) return false;
+    const hadSource = this.source !== null;
+    if (hadSource) this.detachSource();
+    const position = time + this.userOffset;
+    if (position >= this.buffer.duration) {
+      if (hadSource) {
+        this.emit({
+          type: 'source',
+          reason: 'stopped',
+          resource: this.resource(),
+          driving: false,
+        });
+      }
+      return false;
+    }
     const offset = Math.max(0, position);
     const source = context.createBufferSource();
     source.buffer = this.buffer;
     source.playbackRate.value = speed;
     source.connect(this.masterGain || context.destination);
     source.onended = () => {
-      if (this.source === source) this.source = null;
+      if (this.source !== source) return;
+      this.source = null;
+      this.emit({
+        type: 'source',
+        reason: 'natural',
+        resource: this.resource(),
+        driving: false,
+      });
     };
     const now = context.currentTime;
     const start = now + Math.max(0, -position) / speed;
@@ -182,9 +290,17 @@ export class AudioEngine {
     this.source = source;
     this.startOffset = offset;
     this.startContext = start;
+    // State is committed before the event: listeners see the new source already driving.
+    this.emit({
+      type: 'source',
+      reason: 'restart',
+      resource: this.resource(),
+      driving: this.isDrivingClock(),
+    });
+    return true;
   }
 
-  stopSource() {
+  detachSource() {
     const source = this.source;
     this.source = null;
     if (!source) return;
@@ -197,6 +313,18 @@ export class AudioEngine {
     source.disconnect();
   }
 
+  stopSource(reason = 'stopped') {
+    const hadSource = this.source !== null;
+    this.detachSource();
+    if (!hadSource) return;
+    this.emit({
+      type: 'source',
+      reason,
+      resource: this.resource(),
+      driving: false,
+    });
+  }
+
   clear() {
     this.token += 1;
     this.stopScheduledSfx();
@@ -205,6 +333,12 @@ export class AudioEngine {
     this.src = null;
     this.kind = null;
     this.ok = false;
+    this.bufferId += 1;
+    this.emit({
+      type: 'clear',
+      resource: this.resource(),
+      driving: false,
+    });
   }
 
   async loadSfxSet(set, manifest) {

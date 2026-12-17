@@ -60,9 +60,11 @@ export class PlaybackControlsView {
   }
 
   togglePlayback() {
-    const { loaded, playing } = this.getState();
+    const { loaded, playing, canPlay = true } = this.getState();
     if (!loaded) {
       this.onOpenChart();
+    } else if (canPlay === false) {
+      return;
     } else if (playing) {
       this.onPause();
     } else {

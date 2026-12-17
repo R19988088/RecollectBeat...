@@ -98,7 +98,12 @@ impl Viewer {
     pub fn hud_json(&self) -> String {
         let mode = self.options.mode.as_str();
         let Some(playback) = &self.playback else {
-            return json!({ "loaded": false, "options": { "mode": mode } }).to_string();
+            return json!({
+                "loaded": false,
+                "options": { "mode": mode },
+                "timing": Value::Null,
+            })
+            .to_string();
         };
         let local = self
             .last_scene
@@ -130,7 +135,19 @@ impl Viewer {
             "visible": { "local": local, "opponent": total - local },
             "game": game,
             "options": { "mode": mode },
+            "timing": playback.timing_summary(),
         })
         .to_string()
+    }
+
+    /// Shared calibration eligibility for the current run. `audio_driven` and `contaminated`
+    /// come from the page's timing run state; `null` when no chart is loaded.
+    pub fn calibration_json(&self, audio_driven: bool, contaminated: bool) -> String {
+        match &self.playback {
+            Some(playback) => {
+                json!(playback.calibration_status(audio_driven, contaminated)).to_string()
+            }
+            None => "null".to_owned(),
+        }
     }
 }

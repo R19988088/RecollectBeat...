@@ -8,6 +8,29 @@ import { t } from './i18n.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
+export const AUDIO_OFFSET_MIN_MS = -300;
+export const AUDIO_OFFSET_MAX_MS = 300;
+export const AUDIO_OFFSET_KEY = 'recollectbeat.audioOffsetMs';
+
+/** Integer milliseconds clamped to the shared ±300 range; invalid input falls back to 0. */
+export function normalizeAudioOffsetMs(value) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return 0;
+  return clamps(number, AUDIO_OFFSET_MIN_MS, AUDIO_OFFSET_MAX_MS);
+}
+
+function clamps(value, lo, hi) {
+  return clamp(Math.round(value), lo, hi);
+}
+
+function defaultStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export class AudioView {
   constructor({
     audio,
@@ -18,6 +41,8 @@ export class AudioView {
     onSfxChange,
     onAudioFile,
     onStatus,
+    storage = defaultStorage(),
+    onOffsetChange = () => {},
     documentRef = globalThis.document,
   }) {
     this.audio = audio;
@@ -28,7 +53,51 @@ export class AudioView {
     this.onSfxChange = onSfxChange;
     this.onAudioFile = onAudioFile;
     this.onStatus = onStatus;
+    this.storage = storage;
+    this.onOffsetChange = onOffsetChange;
     this.document = documentRef;
+    this.offset = 0;
+  }
+
+  start() {
+    let stored = null;
+    try {
+      stored = this.storage?.getItem?.(AUDIO_OFFSET_KEY) ?? null;
+    } catch {
+      stored = null;
+    }
+    return this.setOffsetMs(stored, { persist: true, source: 'storage' });
+  }
+
+  offsetMs() {
+    return this.offset;
+  }
+
+  setOffsetMs(value, { persist = true, source = 'user' } = {}) {
+    const ms = normalizeAudioOffsetMs(value);
+    this.offset = ms;
+    if (this.controls.audioOffset) this.controls.audioOffset.value = String(ms);
+    if (persist) {
+      try {
+        this.storage?.setItem?.(AUDIO_OFFSET_KEY, String(ms));
+      } catch {
+        // Storage can be blocked in private or sandboxed contexts; the in-memory value stays.
+      }
+    }
+    this.audio.setUserOffset(ms / 1000);
+    const playback = this.getPlayback();
+    if (this.audio.hasBuffer()) {
+      if (playback.playing) this.audio.startAt(playback.time, playback.speed);
+      else this.audio.stopSource();
+    }
+    this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
+    this.onOffsetChange?.(ms, { source });
+    return ms;
+  }
+
+  clear() {
+    this.audio.clear();
+    if (this.controls.audioFile) this.controls.audioFile.value = '';
   }
 
   bind() {
@@ -46,20 +115,14 @@ export class AudioView {
       if (file) this.onAudioFile(file);
     });
     this.controls.clearAudio.addEventListener('click', () => {
-      this.audio.clear();
-      this.controls.audioFile.value = '';
+      this.clear();
       this.onStatus('audio.temp_removed');
     });
     this.controls.audioOffset.addEventListener('change', () => {
-      this.audio.setOffset((Number(this.controls.audioOffset.value) || 0) / 1000);
-      const playback = this.getPlayback();
-      if (!this.audio.hasBuffer()) {
-        this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
-        return;
-      }
-      if (playback.playing) this.audio.startAt(playback.time, playback.speed);
-      else this.audio.stopSource();
-      this.audio.resetSfxSchedule(playback.time, playback.playing, playback.speed);
+      this.setOffsetMs(this.controls.audioOffset.value, { persist: true, source: 'user' });
+    });
+    this.controls.audioOffsetReset?.addEventListener?.('click', () => {
+      this.setOffsetMs(0, { persist: true, source: 'reset' });
     });
     this.controls.volume.addEventListener('input', () => {
       const value = Number(this.controls.volume.value) || 0;

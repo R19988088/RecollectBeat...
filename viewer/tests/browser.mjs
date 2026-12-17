@@ -385,7 +385,7 @@ async function main() {
           song.checked = false;
           song.dispatchEvent(new Event('change', { bubbles: true }));
           window.__rbViewer.seekTo(0.5);
-          window.__rbViewer.play();
+          await window.__rbViewer.play();
           let now = performance.now();
           for (let i = 0; i < 8; i += 1) {
             now += 250;
@@ -409,9 +409,12 @@ async function main() {
         const ab = window.__rbViewer.setAbLoop(1.0, 2.0);
         const label = document.getElementById('timeLabel').textContent;
         window.__rbViewer.setAbLoop(null, null);
-        window.__rbViewer.play();
-        await new Promise((resolve) => setTimeout(resolve, 80));
-        const playing = window.__rbViewer.transport().playing;
+        await window.__rbViewer.play();
+        let playing = window.__rbViewer.transport().playing;
+        for (let i = 0; i < 50 && !playing; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          playing = window.__rbViewer.transport().playing;
+        }
         window.__rbViewer.pause();
         const after = window.__rbViewer.transport();
         window.__rbViewer.setSpeed(1);
@@ -435,7 +438,11 @@ async function main() {
       sessionId,
       `(async () => {
         document.getElementById('playPause').click();
-        const playing = window.__rbViewer.transport().playing;
+        let playing = window.__rbViewer.transport().playing;
+        for (let i = 0; i < 50 && !playing; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 10));
+          playing = window.__rbViewer.transport().playing;
+        }
         document.getElementById('playPause').click();
         const paused = !window.__rbViewer.transport().playing;
         const wrap = document.getElementById('timelineWrap');
@@ -938,6 +945,583 @@ async function main() {
     } else {
       results.arcade_run1a = null;
       console.error('run1a fixture missing: route-level capture comparison skipped');
+    }
+
+    // ---- timing deviation, audio offset and calibration panel --------------------------------
+    await evaluate(
+      cdp,
+      sessionId,
+      `(() => {
+        localStorage.setItem('recollectbeat.audioOffsetMs', '9999');
+        localStorage.setItem('recollectbeat.showTiming', 'false');
+        return true;
+      })()`,
+    );
+    await cdp.send('Page.navigate', { url: base }, sessionId);
+    await waitFor(cdp, sessionId, 'window.__rbViewer && window.__rbViewer.ready');
+    const restoredTimingPrefs = await evaluate(
+      cdp,
+      sessionId,
+      `(() => ({
+        offsetInput: document.getElementById('audioOffset').value,
+        storedOffset: localStorage.getItem('recollectbeat.audioOffsetMs'),
+        showTiming: document.getElementById('showTiming').checked,
+        storedShowTiming: localStorage.getItem('recollectbeat.showTiming'),
+      }))()`,
+    );
+    assert.deepEqual(restoredTimingPrefs, {
+      offsetInput: '300',
+      storedOffset: '300',
+      showTiming: false,
+      storedShowTiming: 'false',
+    });
+
+    const offsetControls = await evaluate(
+      cdp,
+      sessionId,
+      `(() => {
+        const input = document.getElementById('audioOffset');
+        input.value = '-9999';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const clampedInput = input.value;
+        const clampedStored = localStorage.getItem('recollectbeat.audioOffsetMs');
+        input.value = '50';
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        const stored50 = localStorage.getItem('recollectbeat.audioOffsetMs');
+        document.getElementById('audioOffsetReset').click();
+        const resetInput = input.value;
+        const resetStored = localStorage.getItem('recollectbeat.audioOffsetMs');
+        const show = document.getElementById('showTiming');
+        show.checked = true;
+        show.dispatchEvent(new Event('change', { bubbles: true }));
+        const showStored = localStorage.getItem('recollectbeat.showTiming');
+        return { clampedInput, clampedStored, stored50, resetInput, resetStored, showStored };
+      })()`,
+    );
+    assert.deepEqual(offsetControls, {
+      clampedInput: '-300',
+      clampedStored: '-300',
+      stored50: '50',
+      resetInput: '0',
+      resetStored: '0',
+      showStored: 'true',
+    });
+
+    // Direct chart without song audio: empty before play, no_audio afterwards and no Apply.
+    await cdp.send(
+      'Page.navigate',
+      { url: `${base}?chart=synthetic.json&mode=game` },
+      sessionId,
+    );
+    await waitFor(
+      cdp,
+      sessionId,
+      `window.__rbViewer && window.__rbViewer.ready && window.__rbViewer.loaded().loaded && window.__rbViewer.state().options.mode === 'game'`,
+    );
+    const noAudioBefore = await evaluate(
+      cdp,
+      sessionId,
+      `({
+        runStarted: window.__rbViewer.transport().runStarted,
+        calibration: window.__rbViewer.calibration(),
+        status: document.getElementById('timingCalibrationStatus').textContent,
+        suggestionHidden: document.getElementById('timingCalibrationSuggestion').classList.contains('hidden'),
+        applyHidden: document.getElementById('timingApplyOffset').classList.contains('hidden'),
+        bodyHidden: document.getElementById('timingCalibrationBody').classList.contains('hidden'),
+        hudHidden: document.getElementById('hudTiming').classList.contains('hidden'),
+      })`,
+    );
+    assert.equal(noAudioBefore.runStarted, false);
+    assert.equal(noAudioBefore.calibration, null);
+    assert.equal(noAudioBefore.status, '开始手动游玩后显示本局偏差统计与校准建议');
+    assert.equal(noAudioBefore.suggestionHidden, true);
+    assert.equal(noAudioBefore.applyHidden, true);
+    assert.equal(noAudioBefore.bodyHidden, false);
+    assert.equal(noAudioBefore.hudHidden, true);
+
+    const noAudioPlayed = await evaluate(
+      cdp,
+      sessionId,
+      `(async () => {
+        await window.__rbViewer.play();
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        return {
+          transport: window.__rbViewer.transport(),
+          run: window.__rbViewer.timingRun(),
+          calibration: window.__rbViewer.calibration(),
+          suggestion: document.getElementById('timingCalibrationSuggestion').textContent,
+          suggestionHidden: document.getElementById('timingCalibrationSuggestion').classList.contains('hidden'),
+          applyHidden: document.getElementById('timingApplyOffset').classList.contains('hidden'),
+          hudHidden: document.getElementById('hudTiming').classList.contains('hidden'),
+          status: document.getElementById('timingCalibrationStatus').textContent,
+        };
+      })()`,
+    );
+    assert.equal(noAudioPlayed.transport.playing, true);
+    assert.equal(noAudioPlayed.transport.runStarted, true);
+    assert.equal(noAudioPlayed.transport.audioDriven, false);
+    assert.equal(noAudioPlayed.run.audioDriven, false);
+    assert.equal(noAudioPlayed.calibration.status, 'no_audio');
+    assert.equal(Object.hasOwn(noAudioPlayed.calibration, 'delta_ms'), false);
+    assert.equal(noAudioPlayed.suggestion, '曲目音频不可用或未参与时钟，无法校准音频偏移');
+    assert.equal(noAudioPlayed.suggestionHidden, false);
+    assert.equal(noAudioPlayed.applyHidden, true);
+    assert.equal(noAudioPlayed.hudHidden, false);
+
+    results.timing = { restoredTimingPrefs, offsetControls, noAudioBefore, noAudioPlayed };
+
+    if (testLibrary.hasAudio) {
+      await cdp.send(
+        'Page.navigate',
+        { url: `${base}?chart=synthetic.json&paused=1&mode=game` },
+        sessionId,
+      );
+      await waitFor(
+        cdp,
+        sessionId,
+        `window.__rbViewer && window.__rbViewer.ready && window.__rbViewer.loaded().loaded && window.__rbViewer.state().options.mode === 'game'`,
+      );
+      const pendingLoad = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const pending = window.__rbViewer.loadSong('synthetic', 'h');
+          const during = window.__rbViewer.transport();
+          const disabled = document.getElementById('playPause').disabled;
+          const playRequest = window.__rbViewer.play();
+          const playingDuring = window.__rbViewer.transport().playing;
+          const loaded = await pending;
+          await playRequest;
+          const after = window.__rbViewer.transport();
+          const audio = window.__rbViewer.audio();
+          return {
+            duringAudioPending: during.audioPending,
+            disabled,
+            playingDuring,
+            afterAudioPending: after.audioPending,
+            loaded: Boolean(loaded),
+            audioKind: audio.kind,
+            hasDuration: audio.duration > 0,
+          };
+        })()`,
+      );
+      assert.deepEqual(pendingLoad, {
+        duringAudioPending: true,
+        disabled: true,
+        playingDuring: false,
+        afterAudioPending: false,
+        loaded: true,
+        audioKind: 'song',
+        hasDuration: true,
+      });
+
+      const concurrentLoads = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const p1 = window.__rbViewer.loadSong('synthetic', 'h');
+          const p2 = window.__rbViewer.loadSong('synthetic', 'h');
+          const pendingNow = window.__rbViewer.transport().audioPending;
+          const disabledNow = document.getElementById('playPause').disabled;
+          const playRequest = window.__rbViewer.play();
+          const playingNow = window.__rbViewer.transport().playing;
+          await playRequest;
+          const results = await Promise.all([p1, p2]);
+          let ready = false;
+          for (let i = 0; i < 200; i += 1) {
+            if (!window.__rbViewer.transport().audioPending) {
+              ready = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          return {
+            pendingNow,
+            disabledNow,
+            playingNow,
+            anyLoaded: results.some(Boolean),
+            pendingAfter: window.__rbViewer.transport().audioPending,
+            ready,
+            audioKind: window.__rbViewer.audio().kind,
+            audioOk: window.__rbViewer.audio().ok,
+            loaded: window.__rbViewer.loaded().loaded,
+          };
+        })()`,
+      );
+      assert.equal(concurrentLoads.pendingNow, true);
+      assert.equal(concurrentLoads.disabledNow, true);
+      assert.equal(concurrentLoads.playingNow, false);
+      assert.equal(concurrentLoads.anyLoaded, true);
+      assert.equal(concurrentLoads.pendingAfter, false);
+      assert.equal(concurrentLoads.ready, true);
+      assert.equal(concurrentLoads.audioKind, 'song');
+      assert.equal(concurrentLoads.audioOk, true);
+      assert.equal(concurrentLoads.loaded, true);
+
+      const localPreempt = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const text = await (await fetch('/api/chart?path=synthetic.json')).text();
+          const pending = window.__rbViewer.loadSong('synthetic', 'h');
+          const pendingDuring = window.__rbViewer.transport().audioPending;
+          const localPromise = window.__rbViewer.loadChartText(text, 'local.json');
+          const pendingAfterLocalStart = window.__rbViewer.transport().audioPending;
+          const localLoaded = await localPromise;
+          const loadedAfterLocal = window.__rbViewer.loaded();
+          const songResult = await pending;
+          await new Promise((resolve) => setTimeout(resolve, 80));
+          const afterPending = window.__rbViewer.transport();
+          const audioState = window.__rbViewer.audio();
+          return {
+            pendingDuring,
+            pendingAfterLocalStart,
+            localLoaded: Boolean(localLoaded),
+            localName: loadedAfterLocal.name,
+            songResult: songResult === null ? null : Boolean(songResult),
+            afterPending: afterPending.audioPending,
+            afterPlaying: afterPending.playing,
+            audioKind: audioState.kind,
+          };
+        })()`,
+      );
+      assert.equal(localPreempt.pendingDuring, true);
+      assert.equal(localPreempt.pendingAfterLocalStart, false);
+      assert.equal(localPreempt.localLoaded, true);
+      assert.equal(localPreempt.localName, 'local.json');
+      assert.equal(localPreempt.songResult, null, 'stale loadSong is superseded by local chart');
+      assert.equal(localPreempt.afterPending, false);
+      assert.equal(localPreempt.afterPlaying, false);
+      assert.equal(localPreempt.audioKind, null);
+
+      const cancelPending = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const toggle = document.getElementById('useSongAudio');
+          toggle.checked = false;
+          toggle.dispatchEvent(new Event('change', { bubbles: true }));
+          toggle.checked = true;
+          toggle.dispatchEvent(new Event('change', { bubbles: true }));
+          const during = window.__rbViewer.transport().audioPending;
+          const disabledDuring = document.getElementById('playPause').disabled;
+          toggle.checked = false;
+          toggle.dispatchEvent(new Event('change', { bubbles: true }));
+          const afterOff = window.__rbViewer.transport().audioPending;
+          const disabledAfterOff = document.getElementById('playPause').disabled;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return {
+            during,
+            disabledDuring,
+            afterOff,
+            disabledAfterOff,
+            settledPending: window.__rbViewer.transport().audioPending,
+            settledKind: window.__rbViewer.audio().kind,
+          };
+        })()`,
+      );
+      assert.deepEqual(cancelPending, {
+        during: true,
+        disabledDuring: true,
+        afterOff: false,
+        disabledAfterOff: false,
+        settledPending: false,
+        settledKind: null,
+      });
+
+      const enablePending = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const songAudio = document.getElementById('useSongAudio');
+          songAudio.checked = false;
+          songAudio.dispatchEvent(new Event('change', { bubbles: true }));
+          const clearedKind = window.__rbViewer.audio().kind;
+          songAudio.checked = true;
+          songAudio.dispatchEvent(new Event('change', { bubbles: true }));
+          const during = window.__rbViewer.transport();
+          const disabled = document.getElementById('playPause').disabled;
+          const playRequest = window.__rbViewer.play();
+          const playingDuring = window.__rbViewer.transport().playing;
+          await playRequest;
+          let ready = false;
+          for (let i = 0; i < 200; i += 1) {
+            const transport = window.__rbViewer.transport();
+            const audioState = window.__rbViewer.audio();
+            if (!transport.audioPending && audioState.ok && audioState.kind === 'song') {
+              ready = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+          return {
+            clearedKind,
+            duringAudioPending: during.audioPending,
+            disabled,
+            playingDuring,
+            ready,
+            afterAudioPending: window.__rbViewer.transport().audioPending,
+            audioKind: window.__rbViewer.audio().kind,
+          };
+        })()`,
+      );
+      assert.deepEqual(enablePending, {
+        clearedKind: null,
+        duringAudioPending: true,
+        disabled: true,
+        playingDuring: false,
+        ready: true,
+        afterAudioPending: false,
+        audioKind: 'song',
+      });
+
+      const audioPlayed = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          await window.__rbViewer.play();
+          await new Promise((resolve) => setTimeout(resolve, 120));
+          return {
+            transport: window.__rbViewer.transport(),
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+            suggestion: document.getElementById('timingCalibrationSuggestion').textContent,
+            status: document.getElementById('timingCalibrationStatus').textContent,
+            applyHidden: document.getElementById('timingApplyOffset').classList.contains('hidden'),
+          };
+        })()`,
+      );
+      assert.equal(audioPlayed.transport.playing, true);
+      assert.equal(audioPlayed.transport.audioDriven, true);
+      assert.equal(audioPlayed.run.audioDriven, true);
+      assert.equal(audioPlayed.calibration.status, 'insufficient');
+      assert.notEqual(audioPlayed.status, '开始手动游玩后显示本局偏差统计与校准建议');
+      assert.equal(audioPlayed.applyHidden, true);
+
+      const showTimingLive = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const show = document.getElementById('showTiming');
+          show.checked = false;
+          show.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const off = {
+            hud: document.getElementById('hudTiming').classList.contains('hidden'),
+            body: document.getElementById('timingCalibrationBody').classList.contains('hidden'),
+            stored: localStorage.getItem('recollectbeat.showTiming'),
+          };
+          show.checked = true;
+          show.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const on = {
+            hud: document.getElementById('hudTiming').classList.contains('hidden'),
+            body: document.getElementById('timingCalibrationBody').classList.contains('hidden'),
+            stored: localStorage.getItem('recollectbeat.showTiming'),
+          };
+          return { off, on };
+        })()`,
+      );
+      assert.deepEqual(showTimingLive, {
+        off: { hud: true, body: true, stored: 'false' },
+        on: { hud: false, body: false, stored: 'true' },
+      });
+
+      const runControls = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+          await wait(120);
+          window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home' }));
+          await wait(60);
+          const afterHome = {
+            transport: window.__rbViewer.transport(),
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+            samples: window.__rbViewer.state().game.timing.samples,
+          };
+          document.getElementById('restart').click();
+          await wait(60);
+          const afterRestart = {
+            transport: window.__rbViewer.transport(),
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+            samples: window.__rbViewer.state().game.timing.samples,
+          };
+          window.__rbViewer.setSpeed(1.5);
+          await wait(60);
+          const afterSpeed = {
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+          };
+          window.__rbViewer.setSpeed(1);
+          const offset = document.getElementById('audioOffset');
+          offset.value = '40';
+          offset.dispatchEvent(new Event('change', { bubbles: true }));
+          await wait(30);
+          const afterOffsetLive = {
+            calibration: window.__rbViewer.calibration(),
+            applyHidden: document.getElementById('timingApplyOffset').classList.contains('hidden'),
+          };
+          document.getElementById('restart').click();
+          await wait(60);
+          const restartedWithOffset = {
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+          };
+          window.__rbViewer.pause();
+          await wait(30);
+          const pausedRun = window.__rbViewer.timingRun();
+          await window.__rbViewer.play();
+          await wait(30);
+          const sameOffsetResume = {
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+            playing: window.__rbViewer.transport().playing,
+          };
+          window.__rbViewer.pause();
+          offset.value = '60';
+          offset.dispatchEvent(new Event('change', { bubbles: true }));
+          await wait(30);
+          const afterPausedOffset = {
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+          };
+          await window.__rbViewer.play();
+          await wait(30);
+          const afterChangedOffsetResume = {
+            run: window.__rbViewer.timingRun(),
+            calibration: window.__rbViewer.calibration(),
+          };
+          window.__rbViewer.pause();
+          return {
+            afterHome,
+            afterRestart,
+            afterSpeed,
+            afterOffsetLive,
+            restartedWithOffset,
+            pausedRun,
+            sameOffsetResume,
+            afterPausedOffset,
+            afterChangedOffsetResume,
+          };
+        })()`,
+      );
+      for (const [label, result] of [
+        ['home', runControls.afterHome],
+        ['restart', runControls.afterRestart],
+      ]) {
+        assert.equal(result.transport.playing, true, `${label} keeps playing`);
+        assert.equal(result.transport.runStarted, true, `${label} starts a new run`);
+        assert.equal(result.transport.contaminated, false, `${label} is clean`);
+        assert.equal(result.samples, 0, `${label} resets timing samples`);
+        assert.equal(result.calibration.status, 'insufficient', `${label} is calibratable`);
+      }
+      assert.equal(runControls.afterSpeed.run.contaminated, false, 'speed changes are not contamination');
+      assert.equal(runControls.afterSpeed.calibration.status, 'insufficient');
+      assert.equal(runControls.afterOffsetLive.calibration.status, 'mixed_offset');
+      assert.equal(runControls.afterOffsetLive.applyHidden, true);
+      assert.equal(runControls.restartedWithOffset.run.runOffsetMs, 40);
+      assert.equal(runControls.restartedWithOffset.run.contaminated, false);
+      assert.equal(runControls.restartedWithOffset.calibration.status, 'insufficient');
+      assert.equal(runControls.pausedRun.runStarted, true);
+      assert.equal(runControls.pausedRun.contaminated, false);
+      assert.equal(runControls.pausedRun.runOffsetMs, 40);
+      assert.equal(runControls.sameOffsetResume.playing, true);
+      assert.equal(runControls.sameOffsetResume.run.contaminated, false);
+      assert.equal(runControls.sameOffsetResume.calibration.status, 'insufficient');
+      assert.equal(runControls.afterPausedOffset.run.contaminated, true);
+      assert.equal(runControls.afterPausedOffset.calibration.status, 'mixed_offset');
+      assert.equal(runControls.afterChangedOffsetResume.run.contaminated, true);
+      assert.equal(runControls.afterChangedOffsetResume.calibration.status, 'mixed_offset');
+
+      const rebuiltTiming = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          window.__rbViewer.pause();
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          const loaded = await window.__rbViewer.setOptions('0x6b04d9dc', 0, false, 'game');
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return {
+            loaded: Boolean(loaded),
+            transport: window.__rbViewer.transport(),
+            samples: window.__rbViewer.state().game.timing.samples,
+            calibration: window.__rbViewer.calibration(),
+            status: document.getElementById('timingCalibrationStatus').textContent,
+            suggestionHidden: document.getElementById('timingCalibrationSuggestion').classList.contains('hidden'),
+            applyHidden: document.getElementById('timingApplyOffset').classList.contains('hidden'),
+          };
+        })()`,
+      );
+      assert.equal(rebuiltTiming.loaded, true);
+      assert.equal(rebuiltTiming.transport.runStarted, false);
+      assert.equal(rebuiltTiming.samples, 0);
+      assert.equal(rebuiltTiming.calibration, null);
+      assert.equal(rebuiltTiming.status, '开始手动游玩后显示本局偏差统计与校准建议');
+      assert.equal(rebuiltTiming.suggestionHidden, true);
+      assert.equal(rebuiltTiming.applyHidden, true);
+
+      const translatedTiming = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const select = document.getElementById('language');
+          select.value = 'en';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const english = document.getElementById('timingCalibrationStatus').textContent;
+          select.value = 'zh-CN';
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const chinese = document.getElementById('timingCalibrationStatus').textContent;
+          return { english, chinese };
+        })()`,
+      );
+      assert.equal(
+        translatedTiming.english,
+        'Play a run in Game mode to see timing stats and a calibration suggestion',
+      );
+      assert.equal(translatedTiming.chinese, '开始手动游玩后显示本局偏差统计与校准建议');
+
+      const clearedTiming = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          window.__rbViewer.clearChart();
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return {
+            loaded: window.__rbViewer.loaded().loaded,
+            status: document.getElementById('timingCalibrationStatus').textContent,
+            suggestion: document.getElementById('timingCalibrationSuggestion').textContent,
+            hudTiming: document.getElementById('hudTiming').textContent,
+            bodyHidden: document.getElementById('timingCalibrationBody').classList.contains('hidden'),
+            hudHidden: document.getElementById('hudTiming').classList.contains('hidden'),
+          };
+        })()`,
+      );
+      assert.equal(clearedTiming.loaded, false);
+      assert.equal(clearedTiming.status, '');
+      assert.equal(clearedTiming.suggestion, '');
+      assert.equal(clearedTiming.hudTiming, '');
+      assert.equal(clearedTiming.bodyHidden, true);
+      assert.equal(clearedTiming.hudHidden, true);
+
+      results.timing = {
+        ...results.timing,
+        pendingLoad,
+        concurrentLoads,
+        localPreempt,
+        cancelPending,
+        enablePending,
+        audioPlayed,
+        showTimingLive,
+        runControls,
+        rebuiltTiming,
+        translatedTiming,
+        clearedTiming,
+      };
     }
 
     // ---- page errors --------------------------------------------------------------------------

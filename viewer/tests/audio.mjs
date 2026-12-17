@@ -140,44 +140,44 @@ async function playbackLifecycle() {
     useSfx: false,
   });
 
-  engine.setOffset(0.25);
+  engine.setUserOffset(0.25);
   engine.startAt(1, 2);
   assert.equal(engine.isPlaying(), true);
-  assert.deepEqual(engine.context.sources[0].startCalls, [[10, 0.75]]);
+  assert.deepEqual(engine.context.sources[0].startCalls, [[10, 1.25]]);
   engine.context.currentTime = 10.5;
   assert.equal(engine.clockTime(0, 2), 2);
 
   engine.stopSource();
   assert.equal(engine.isPlaying(), false);
   engine.seek(2, false, 1);
-  assert.equal(engine.snapshot(false, false).startOffset, 1.75);
-  engine.startAt(-1, 1);
+  assert.equal(engine.snapshot(false, false).startOffset, 2.25);
+  assert.equal(engine.startAt(-1, 1), true);
   assert.equal(engine.isPending(), true);
   const scheduled = engine.context.sources.at(-1);
-  assert.deepEqual(scheduled.startCalls, [[11.75, 0]]);
+  assert.deepEqual(scheduled.startCalls, [[11.25, 0]]);
   assert.equal(engine.clockTime(0, 1), -1);
   engine.context.currentTime = 11.8;
   assert.equal(engine.isPending(), false);
   assert.ok(Math.abs(engine.clockTime(0, 1) - 0.3) < 1e-9);
-  engine.startAt(0.5, 1);
+  assert.equal(engine.startAt(0.5, 1), true);
   assert.equal(scheduled.stopCalls, 1);
   assert.equal(engine.isPending(), false);
-  assert.equal(engine.context.sources.at(-1).startCalls[0][1], 0.25);
+  assert.equal(engine.context.sources.at(-1).startCalls[0][1], 0.75);
   engine.context.currentTime = 12;
-  engine.setOffset(-0.25);
+  engine.setUserOffset(-0.25);
   engine.seek(-1.25, true, 2);
   const fast = engine.context.sources.at(-1);
-  assert.deepEqual(fast.startCalls, [[12.5, 0]]);
+  assert.deepEqual(fast.startCalls, [[12.75, 0]]);
   assert.equal(engine.clockTime(0, 2), -1.25);
   engine.seek(-0.5, false, 1);
   assert.equal(fast.stopCalls, 1);
   assert.equal(engine.isPending(), false);
-  engine.startAt(4, 1);
+  assert.equal(engine.startAt(4, 1), false);
   assert.equal(engine.isPlaying(), false);
   await engine.loadFile(file('late.ogg', 3), {
     getPlayback: () => ({ time: -0.75, speed: 0.5, playing: true }),
   });
-  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[13, 0]]);
+  assert.deepEqual(engine.context.sources.at(-1).startCalls, [[14, 0]]);
   engine.clear();
   assert.equal(engine.isPending(), false);
 }
@@ -471,9 +471,186 @@ async function scheduledSfx() {
   assert.equal(engine.automaticSfxOnly(), false);
 }
 
+async function ensureRunningChecks() {
+  const engine = new AudioEngine(resources(), () => FakeContext);
+  assert.equal(await engine.ensureRunning(5), false, 'no context returns false');
+  engine.ensureContext();
+  assert.equal(await engine.ensureRunning(5), true, 'running context returns true immediately');
+
+  engine.context.state = 'suspended';
+  let releaseResume;
+  engine.context.resume = () =>
+    new Promise((resolve) => {
+      releaseResume = () => {
+        engine.context.state = 'running';
+        resolve();
+      };
+    });
+  let settled = false;
+  const pending = engine.ensureRunning(1000).then((value) => {
+    settled = true;
+    return value;
+  });
+  await Promise.resolve();
+  assert.equal(settled, false, 'waits for the resume promise');
+  releaseResume();
+  assert.equal(await pending, true);
+  assert.equal(settled, true);
+
+  engine.context.state = 'suspended';
+  engine.context.resume = () => new Promise(() => {});
+  assert.equal(await engine.ensureRunning(5), false, 'timeout returns false');
+
+  engine.context.resume = () => Promise.reject(new Error('denied'));
+  assert.equal(await engine.ensureRunning(5), false, 'rejected resume remains false');
+}
+
+async function resourceIdentityAndEvents() {
+  const engine = new AudioEngine(resources(), () => FakeContext);
+  const events = [];
+  const errors = [];
+  engine.subscribe(() => {
+    throw new Error('listener boom');
+  });
+  engine.subscribe((event) => events.push(event));
+  await engine.loadFile(file('a.ogg', 4), {
+    time: 1,
+    speed: 1,
+    playing: false,
+    onDecodeError: (label, error) => errors.push([label, error]),
+  });
+  assert.equal(errors.length, 0, 'listener errors never look like decode errors');
+  assert.equal(engine.ok, true);
+  const first = engine.resource();
+  assert.deepEqual(first, {
+    id: 1,
+    kind: 'file',
+    src: null,
+    hasBuffer: true,
+    duration: 4,
+    endChartTime: 4,
+  });
+  const decoded = events.find((event) => event.type === 'buffer');
+  assert.equal(decoded.reason, 'decoded');
+  assert.equal(decoded.resource.id, 1);
+  assert.equal(decoded.driving, false);
+  assert.equal(engine.isDrivingClock(), false, 'a paused loaded buffer is not driving');
+
+  engine.setUserOffset(0.25);
+  assert.equal(engine.resource().endChartTime, 3.75);
+  engine.setUserOffset(-0.5);
+  assert.equal(engine.resource().endChartTime, 4.5);
+
+  events.length = 0;
+  assert.equal(engine.startAt(0, 1), true);
+  const restart = events.find((event) => event.type === 'source' && event.reason === 'restart');
+  assert.ok(restart, 'startAt emits a restart source event');
+  assert.equal(restart.driving, true);
+  assert.equal(engine.isDrivingClock(), true);
+
+  const firstSource = engine.context.sources.at(-1);
+  engine.stopSource();
+  const stopped = events.find((event) => event.type === 'source' && event.reason === 'stopped');
+  assert.ok(stopped, 'stopSource emits a stopped source event');
+  assert.equal(stopped.driving, false);
+  assert.equal(engine.isDrivingClock(), false);
+  assert.equal(firstSource.onended, null, 'manual stop detaches onended');
+  assert.equal(events.filter((event) => event.reason === 'natural').length, 0);
+
+  events.length = 0;
+  assert.equal(engine.startAt(0, 1), true);
+  const naturalSource = engine.context.sources.at(-1);
+  events.length = 0;
+  naturalSource.onended();
+  const natural = events.find((event) => event.type === 'source' && event.reason === 'natural');
+  assert.ok(natural, 'natural onended emits a natural source event');
+  assert.equal(natural.driving, false);
+  assert.equal(engine.source, null);
+
+  events.length = 0;
+  engine.context.state = 'suspended';
+  engine.context.onstatechange();
+  assert.equal(engine.isDrivingClock(), false);
+  const contextEvent = events.find((event) => event.type === 'context');
+  assert.equal(contextEvent.reason, 'statechange');
+  assert.equal(contextEvent.driving, false);
+  engine.context.state = 'running';
+
+  assert.equal(engine.startAt(0.5, 1), true);
+  const replaced = engine.context.sources.at(-1);
+  events.length = 0;
+  assert.equal(engine.startAt(0.75, 1), true);
+  const restarts = events.filter(
+    (event) => event.type === 'source' && event.reason === 'restart',
+  );
+  assert.equal(restarts.length, 1, 'replacing a source emits one restart event');
+  assert.equal(replaced.stopCalls, 1);
+  engine.context.state = 'suspended';
+  assert.equal(engine.isDrivingClock(), false, 'suspended context is not driving');
+
+  events.length = 0;
+  engine.clear();
+  const cleared = events.at(-1);
+  assert.equal(cleared.type, 'clear');
+  assert.equal(cleared.driving, false);
+  assert.equal(cleared.resource.hasBuffer, false);
+  assert.equal(cleared.resource.id, 2);
+  assert.equal(engine.resource().duration, null);
+  assert.equal(engine.resource().endChartTime, null);
+}
+
+async function shortAndLongAudioEventSequences() {
+  const engine = new AudioEngine(resources(), () => FakeContext);
+  engine.setUserOffset(0.25);
+  await engine.loadFile(file('short.ogg', 2), {
+    time: 0,
+    speed: 1,
+    playing: false,
+    onDecodeError() {},
+  });
+  const events = [];
+  engine.subscribe((event) => events.push(event));
+  assert.equal(engine.startAt(0, 1), true);
+  const source = engine.context.sources.at(-1);
+  assert.deepEqual(source.startCalls, [[10, 0.25]]);
+  engine.context.currentTime = 11.75;
+  // chart time at the natural audio end (audio duration - user offset = 1.75 s)
+  assert.ok(Math.abs(engine.clockTime(0, 1) - 1.75) < 1e-9);
+  source.onended();
+  const natural = events.find((event) => event.type === 'source' && event.reason === 'natural');
+  assert.equal(natural.resource.endChartTime, 1.75);
+
+  // A longer audio track is stopped by the chart end through stopSource, not a natural end.
+  const longEngine = new AudioEngine(resources(), () => FakeContext);
+  await longEngine.loadFile(file('long.ogg', 10), {
+    time: 0,
+    speed: 1,
+    playing: false,
+    onDecodeError() {},
+  });
+  const longEvents = [];
+  longEngine.subscribe((event) => longEvents.push(event));
+  assert.equal(longEngine.startAt(0, 1), true);
+  const longSource = longEngine.context.sources.at(-1);
+  longEvents.length = 0;
+  longEngine.stopSource();
+  assert.equal(
+    longEvents.filter((event) => event.type === 'source' && event.reason === 'natural').length,
+    0,
+  );
+  assert.equal(
+    longEvents.filter((event) => event.type === 'source' && event.reason === 'stopped').length,
+    1,
+  );
+  assert.equal(longSource.onended, null);
+}
+
 await playbackLifecycle();
 await songAndStaleFileRequests();
 await sfxLifecycle();
 await batchSfx();
 await scheduledSfx();
+await ensureRunningChecks();
+await resourceIdentityAndEvents();
+await shortAndLongAudioEventSequences();
 console.log('audio engine tests passed');

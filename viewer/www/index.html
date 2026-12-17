@@ -96,6 +96,7 @@
           <div id="hudTrack" class="hud-track"></div>
           <div id="hudTime" class="hud-time mono">--:--.---</div>
           <div id="hudSub" class="hud-sub mono">第 — 帧 · BPM —</div>
+          <div id="hudTiming" class="hud-sub mono hidden"></div>
         </div>
         <div class="hud hud-right">
           <div id="hudFps" class="mono">— fps</div>
@@ -299,9 +300,11 @@
                 <option value="default1" data-i18n="settings.sfx_default">默认</option>
               </select>
               <label for="audioOffset" class="cname" data-i18n="settings.audio_offset">音频偏移</label>
-              <input id="audioOffset" class="cinput short mono" type="number" value="0" step="1" inputmode="numeric">
+              <input id="audioOffset" class="cinput short mono" type="number" value="0" min="-300" max="300" step="1" inputmode="numeric">
+              <button id="audioOffsetReset" class="pill pill-small" type="button" data-i18n="settings.audio_offset_reset">重置</button>
               <span class="cnote">ms</span>
             </div>
+            <p id="audioOffsetHint" class="hint" data-i18n="settings.audio_offset_hint">正值延后音符，负值提前（范围 -300 至 +300 ms）；偏早时调大</p>
             <div class="crow">
               <span class="cname" data-i18n="settings.volume">音量</span>
               <input id="volume" type="range" min="0" max="100" step="1" value="80" aria-label="音量" data-i18n-attr="aria-label:settings.volume">
@@ -312,6 +315,24 @@
               <button id="clearAudio" class="pill pill-small" type="button" data-i18n="settings.remove_temp_audio">移除临时音频</button>
             </div>
             <p id="audioHint" class="hint">默认用曲包音频，可临时替换；无音频时用系统时钟</p>
+          </div>
+        </section>
+
+        <section class="csec">
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.calibration">判定与校准</span><span class="csec-desc" data-i18n="settings.calibration_desc">判定偏差统计与偏移建议</span></header>
+          <div class="csec-body">
+            <div class="crow">
+              <label class="ccheck"><input id="showTiming" type="checkbox" checked> <span data-i18n="settings.show_timing">显示判定偏差</span></label>
+              <span class="cnote" data-i18n="settings.show_timing_note">在游玩 HUD 与校准面板显示判定偏差</span>
+            </div>
+            <div id="timingCalibrationBody">
+              <div id="timingCalibrationStatus" class="hint"></div>
+              <p id="timingCalibrationSuggestion" class="hint hidden"></p>
+              <div class="crow">
+                <button id="timingApplyOffset" class="pill pill-small" type="button">应用建议</button>
+                <button id="timingDismissSuggestion" class="pill pill-small" type="button">忽略</button>
+              </div>
+            </div>
           </div>
         </section>
 

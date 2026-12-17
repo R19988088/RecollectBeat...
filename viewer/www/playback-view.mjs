@@ -73,9 +73,9 @@ export class PlaybackView {
     this.lastStatus = '';
   }
 
-  updateTransport({ loaded, playing, time, end, density, ab }) {
+  updateTransport({ loaded, playing, time, end, density, ab, canPlay = loaded }) {
     setClassIfChanged(this.elements.empty, 'hidden', loaded);
-    setDisabledIfChanged(this.elements.playPause, !loaded);
+    setDisabledIfChanged(this.elements.playPause, !canPlay);
     setDisabledIfChanged(this.elements.restart, !loaded);
     setDisabledIfChanged(this.elements.stop, !loaded);
     setDisabledIfChanged(this.elements.abLoop, !loaded);
@@ -195,11 +195,11 @@ export class PlaybackView {
     }
   }
 
-  updateHud({ hud, loaded, playing, time, end, density, ab }) {
+  updateHud({ hud, loaded, playing, time, end, density, ab, canPlay = loaded }) {
     if (!loaded || !hud?.loaded) {
       setTextIfChanged(this.elements.hudSub, t('playback.hud_idle_sub'));
       setTextIfChanged(this.elements.hudNotes, t('playback.hud_idle_notes'));
-      this.updateTransport({ loaded: Boolean(loaded), playing, time, end, density, ab });
+      this.updateTransport({ loaded: Boolean(loaded), playing, time, end, density, ab, canPlay });
       return;
     }
     setTextIfChanged(this.elements.hudTime, formatTime(time));
@@ -217,7 +217,7 @@ export class PlaybackView {
     setTextIfChanged(this.elements.hash, hud.hash || '—');
     setTextIfChanged(this.elements.events, hud.game ? String(hud.game.events) : '—');
     setTextIfChanged(this.elements.modeBadge, modeLabel(hud.options.mode));
-    this.updateTransport({ loaded: true, playing, time, end, density, ab });
+    this.updateTransport({ loaded: true, playing, time, end, density, ab, canPlay });
   }
 
   setStatus(text, error = false, hold = false) {

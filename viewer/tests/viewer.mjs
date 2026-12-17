@@ -27,6 +27,12 @@ function rawBinding() {
     backend: () => 'fake',
     state_json: () => json({ frame: 12 }),
     hud_json: () => json({ loaded: true, frame: 12 }),
+    calibration_json: (audioDriven, contaminated) => {
+      calls.push(['calibration_json', audioDriven, contaminated]);
+      return json({
+        status: audioDriven ? (contaminated ? 'mixed_offset' : 'insufficient') : 'no_audio',
+      });
+    },
     loaded_json: () => json({ loaded: true }),
     debug_json: () => json({ scene: null }),
     diagnostics_json: () => json({ device_lost: false }),
@@ -67,6 +73,9 @@ function adapterContract() {
   assert.equal(viewer.backend(), 'fake');
   assert.deepEqual(viewer.state(), { frame: 12 });
   assert.deepEqual(viewer.hud(), { loaded: true, frame: 12 });
+  assert.deepEqual(viewer.calibration(false, false), { status: 'no_audio' });
+  assert.deepEqual(viewer.calibration(true, false), { status: 'insufficient' });
+  assert.deepEqual(viewer.calibration(true, true), { status: 'mixed_offset' });
   assert.deepEqual(new ViewerBridge({ ...raw, hud_json: undefined }).hud(), { frame: 12 });
   assert.deepEqual(viewer.loaded(), { loaded: true });
   assert.deepEqual(viewer.debug(), { scene: null });
@@ -97,6 +106,9 @@ function adapterContract() {
   viewer.setObjectScale(1.1);
   viewer.setMultiFxClassic(false);
   assert.deepEqual(raw.calls, [
+    ['calibration_json', false, false],
+    ['calibration_json', true, false],
+    ['calibration_json', true, true],
     ['set_chart', '{}', 'chart.json'],
     ['set_options', 1, 0, 1, 'auto', 1],
     ['set_skin', '{}', new Uint8Array([0]), 1, 1],
@@ -141,6 +153,7 @@ function optionalExports() {
   assert.equal(viewer.eventsPacked(), null);
   assert.equal(viewer.sfxSchedule(), null);
   assert.equal(viewer.timeline(480), null);
+  assert.equal(viewer.calibration(true, false), null);
 }
 
 function legacyEventFallback() {

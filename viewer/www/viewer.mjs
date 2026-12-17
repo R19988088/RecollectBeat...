@@ -53,6 +53,18 @@ export class ViewerBridge {
     return parseJson(this.raw.hud_json());
   }
 
+  calibration(audioDriven, contaminated) {
+    if (typeof this.raw.calibration_json !== 'function') return null;
+    return parseJson(this.raw.calibration_json(Boolean(audioDriven), Boolean(contaminated)));
+  }
+
+  clearChart() {
+    if (typeof this.raw.clear_chart !== 'function') return false;
+    this.raw.clear_chart();
+    this.chartKey = null;
+    return true;
+  }
+
   loaded() {
     return parseJson(this.raw.loaded_json());
   }

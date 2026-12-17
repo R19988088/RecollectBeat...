@@ -151,6 +151,18 @@ const unloadedWrites = writeSnapshot(elements.playPause);
 view.updateTransport({ ...idle, loaded: false });
 assert.deepEqual(writeSnapshot(elements.playPause), unloadedWrites);
 
+// Audio pending blocks only the play button; other transport controls stay usable.
+view.updateTransport({ ...idle, canPlay: false });
+assert.equal(elements.empty.classList.contains('hidden'), true);
+assert.equal(elements.playPause.disabled, true);
+assert.equal(elements.restart.disabled, false);
+assert.equal(elements.stop.disabled, false);
+assert.equal(elements.abLoop.disabled, false);
+view.updateTransport({ ...idle, canPlay: false });
+assert.equal(elements.playPause.disabled, true);
+view.updateTransport({ ...idle, canPlay: true });
+assert.equal(elements.playPause.disabled, false);
+
 view.updateTransport({ ...idle, playing: true, time: 0.5, ab: { a: 0.1, b: 0.9 } });
 assert.equal(elements.playPause.textContent, '❚❚');
 assert.equal(elements.playPause.getAttribute('aria-label'), '暂停');
