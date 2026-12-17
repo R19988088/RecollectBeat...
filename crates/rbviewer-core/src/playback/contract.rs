@@ -7,6 +7,8 @@ use serde::Serialize;
 
 use rbsim::JUDGE_AREA_DEFAULT_PERCENT;
 
+use crate::timing::TimingSummary;
+
 /// Seed used by the RecollectBeat verification runs. Random-lane assignment is a load-time
 /// function of the seed; the same seed reproduces the same lanes.
 pub const DEFAULT_SEED: u32 = 0x6b04_d9dc;
@@ -259,4 +261,5 @@ pub struct GameState {
     pub counters: [[u32; 5]; 2],
     pub events: usize,
     pub hash: u64,
+    pub timing: TimingSummary,
 }

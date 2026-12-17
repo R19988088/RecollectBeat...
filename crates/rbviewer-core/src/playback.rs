@@ -11,6 +11,7 @@ use rbsim::Actor;
 use rbsim::Runtime;
 
 use crate::info::ChartInfo;
+use crate::timing::{calibration, CalibrationStatus, TimingSummary, TimingTracker};
 use crate::{frame_at_time, time_at_frame, LOGIC_HZ};
 
 mod capture;
@@ -52,6 +53,7 @@ pub struct Playback {
     visual_speed: f32,
     point_events: Vec<Option<Vec<(bool, i32)>>>,
     point_event_cursor: usize,
+    timing: TimingTracker,
     impact_pool: scene::ImpactPool,
     scene_spares: Vec<crate::scene::SceneNote>,
     judge_zones: Vec<crate::scene::SceneJudgeZone>,
@@ -117,6 +119,7 @@ impl Playback {
             visual_speed: 1.0,
             point_events,
             point_event_cursor: 0,
+            timing: TimingTracker::new(),
             impact_pool: Default::default(),
             scene_spares: Vec::new(),
             judge_zones,
@@ -270,6 +273,7 @@ impl Playback {
         self.motion.clear();
         self.point_events.fill(None);
         self.point_event_cursor = 0;
+        self.timing.reset();
         self.impact_pool = Default::default();
     }
 
@@ -282,8 +286,10 @@ impl Playback {
     }
 
     fn refresh_visual_events(&mut self) {
+        let mode = self.options.mode;
         let events = self.engine.judgement_events();
         for (offset, event) in events[self.point_event_cursor..].iter().enumerate() {
+            self.timing.push(event, mode);
             let note = self.runtime.note(event.note_index);
             if note.is_local() || self.options.shows_opponent() {
                 self.impact_pool
@@ -311,6 +317,17 @@ impl Playback {
     /// Judgement hash of the current game-mode state. `None` in preview mode.
     pub fn hash(&self) -> Option<u64> {
         self.engine.judgement_hash()
+    }
+
+    /// Cached timing-deviation summary of the current run (reset whenever the engine resets).
+    pub fn timing_summary(&self) -> TimingSummary {
+        self.timing.summary()
+    }
+
+    /// Calibration eligibility derived from this run's summary plus the caller's knowledge of
+    /// whether song audio drove the clock and whether the run was contaminated mid-way.
+    pub fn calibration_status(&self, audio_driven: bool, contaminated: bool) -> CalibrationStatus {
+        calibration(&self.timing_summary(), audio_driven, contaminated)
     }
 
     pub fn game_state(&self) -> Option<GameState> {
@@ -346,6 +363,7 @@ impl Playback {
             counters: [players[0].counters, players[1].counters],
             events: self.engine.judgement_events().len(),
             hash: self.engine.judgement_hash().unwrap_or_default(),
+            timing: self.timing_summary(),
         })
     }
 

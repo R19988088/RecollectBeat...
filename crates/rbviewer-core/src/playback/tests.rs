@@ -357,6 +357,78 @@ fn gauge_mode_is_a_play_option_and_misses_drive_the_hard_life() {
 }
 
 #[test]
+fn timing_summary_counts_on_time_local_hit_and_resets_on_restart_and_backward_seek() {
+    let chart = Chart::from_json(include_str!(
+        "../../../../viewer/tests/fixtures/synthetic.json"
+    ))
+    .unwrap();
+    let mut playback = Playback::new(chart, Options::default()).unwrap();
+    let note_index = playback
+        .runtime()
+        .notes()
+        .iter()
+        .position(|note| note.is_local() && !note.is_long() && note.source_index().is_none())
+        .expect("a local tap object");
+    let note = playback.runtime().note(note_index);
+    let (x, y) = note.target_point().unwrap();
+    let arrival = note.arrival();
+    let tap = |tracker: &mut PointerTracker| {
+        tracker.push(PointerEvent {
+            pointer: 1,
+            action: PointerAction::Down,
+            x,
+            y,
+            time_s: time_at_frame(arrival),
+        });
+        tracker.push(PointerEvent {
+            pointer: 1,
+            action: PointerAction::Up,
+            x,
+            y,
+            time_s: time_at_frame(arrival + 1),
+        });
+    };
+    let mut input = PointerTracker::new();
+    tap(&mut input);
+    playback
+        .advance_to_with_input(time_at_frame(arrival + 2), Some(&mut input))
+        .unwrap();
+    let state = playback.game_state().unwrap();
+    assert_eq!(state.timing.samples, 1);
+    assert_eq!(state.timing.last_ms, Some(0.0));
+    assert_eq!(state.timing.on_time, 1);
+    assert_eq!(state.timing.early, 0);
+    assert_eq!(state.timing.late, 0);
+
+    playback.restart().unwrap();
+    assert_eq!(playback.timing_summary().samples, 0);
+    assert_eq!(playback.timing_summary().last_ms, None);
+
+    let mut input = PointerTracker::new();
+    tap(&mut input);
+    playback
+        .advance_to_with_input(time_at_frame(arrival + 2), Some(&mut input))
+        .unwrap();
+    assert_eq!(playback.timing_summary().samples, 1);
+    playback.advance_to(time_at_frame(arrival - 1)).unwrap();
+    assert_eq!(playback.timing_summary().samples, 0);
+    assert_eq!(playback.timing_summary().last_ms, None);
+
+    assert_eq!(
+        playback.calibration_status(false, false),
+        CalibrationStatus::NoAudio
+    );
+    assert_eq!(
+        playback.calibration_status(true, false),
+        CalibrationStatus::Insufficient
+    );
+    assert_eq!(
+        playback.calibration_status(true, true),
+        CalibrationStatus::MixedOffset
+    );
+}
+
+#[test]
 fn reusing_scene_buffers_preserves_fresh_snapshot_values_across_seek_and_play() {
     let chart = Chart::from_json(include_str!(
         "../../../../viewer/tests/fixtures/synthetic.json"

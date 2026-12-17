@@ -28,6 +28,12 @@ pub mod info;
 pub mod layout;
 pub mod playback;
 pub mod scene;
+pub mod timing;
+
+pub use timing::{
+    calibration, summarize, CalibrationStatus, TimingSummary, TimingTracker, AUDIO_OFFSET_MAX_MS,
+    AUDIO_OFFSET_MIN_MS, CALIBRATION_MIN_SAMPLES, MS_PER_STEP,
+};
 
 pub use info::{ChartInfo, KindCounts};
 pub use playback::{
