@@ -65,6 +65,60 @@ scripts/dev.sh # 构建并启动 http://127.0.0.1:8787/
 倒计时期间，播放器按当前倍速和音频偏移提前在 WebAudio 时钟上安排歌曲起点，跨过零点的慢帧不会截掉开头。
 暂停会取消已排程的音源，跳转或调速会重新排程。音频结束后，谱面尾段从最近一次回调继续按墙钟推进。
 
+### 音频偏移、判定偏差与校准
+
+- 偏移符号与 Android 一致：正值延后谱面音符，负值提前；范围 ±300 ms、步进 1 ms、默认 0，
+  存于 `localStorage` 的 `recollectbeat.audioOffsetMs`（非法/空回退 0，越界钳制并回写归一值）。
+  设置页音频区带 `#audioOffset`（`min=-300 max=300 step=1`）、`#audioOffsetReset` 与
+  `#audioOffsetHint`；改动经 `AudioView.setOffsetMs` 写存储、更新 `AudioEngine.setUserOffset`、
+  在播放时重启音源/重置 SFX 排程，并回调 `onOffsetChange(ms,{source})`。
+- 曲目音频加载期间 `state.audioPending=true`（由递增 `audioLoadToken` 管理，仅最新任务可清除）：
+  `loadSong` 先加载谱面再 `await loadSongAudio(song)`，`finally` 清除 pending；期间播放按钮
+  禁用（`PlaybackView.canPlay`），`startClock` / 键盘 / `PlaybackControlsView.togglePlayback`
+  拒绝启动，避免先用墙钟再切音频；并发 `loadSong` 的旧任务由 `songLoadToken` 判定过期并返回
+  null，不会提前清 pending 或触发启动。不经 `loadSong` 的独立谱面加载（本地/拖放谱面文件、
+  调试 `loadChartText`/`loadChartPath`、路由 `?chart=`、`clearChart`）通过
+  `invalidatePendingLoads()` 递增 `songLoadToken`/`audioLoadToken` 并立即清 pending，配合
+  `audio.clear()` 取消在途解码，旧 `loadSong` 返回 null 且不会启动播放。`loadAudioFile` 与非播放
+  态 `onSongAudioChange(true)` 在解码期间也占用 pending，`onSongAudioChange(false)` 立即递增
+  `audioLoadToken`、清 pending 并 `audio.clear()`；`loadChartText` 先 `runState.reset()`/
+  `timingView.resetRun()` 再无条件 `audio.clear()`（同时清旧 song 与临时 file 音频）。
+- `AudioEngine` 提供 `bufferId`（成功 decode 与 `clear()` 递增）、
+  `resource()={id,kind,src,hasBuffer,duration,endChartTime}`（`endChartTime = duration - userOffset`）、
+  `isDrivingClock()`（仅 source 非空且 context running）与 `async ensureRunning(timeoutMs=500)`；
+  `startClock` 先 `await ensureRunning()` 再置 `playing` 与启播，`sampleClock` 只在
+  `isDrivingClock()` 时使用音频时钟（context 挂起时回退墙钟）。
+- `AudioEngine.subscribe/unsubscribe` 在状态提交后派发 `{type,reason,resource,driving}` 事件，
+  每个 listener 独立 try/catch 隔离异常（不会把 DOM 异常误判为 decode 失败）。事件 reason：
+  `buffer/decoded`、`clear`、`source/restart|stopped`、`source/natural`（仅自然 `onended`）、
+  `context/statechange`；`stopSource` 会先摘掉 `onended`，所以手动停源不会发 `natural`。
+- `TimingRunState`（`timing-view.mjs`）：未开局显示 `timing.calibration_empty`；`startNew` 记录
+  本局基线并显式清污染；`resume` 保留基线，offset/audioId/driving 变化则污染；`noteOffsetChange`
+  只对 live 局与偏离基线生效；`buffer/clear` 在本局中换源时污染；`source` 的
+  `restart/stopped` 忽略（`setSpeed`、播放中 seek/loop、暂停不污染）；自然 `onended` 在
+  `stateTime >= endChartTime - 0.25` 时锁定 `audioEnded` 与 `samplesAtEnd` 且不污染，显著提前则
+  污染；`audioEnded` 后新增样本（`observeSamples` 增大）置污染并 `audioDriven=false`（最终
+  `no_audio`）；`context` 仅在 playing 且 driving 变化时污染；`clock`（由 `updateHud` 合成）在
+  播放中、未自然终局、明显早于 `endChartTime` 且未驱动时污染。
+- 真实日志重置点：`loadChartText`（清音频前）、`applyOptions` 重建后、`seekTo` 后退（播放中
+  立即 `startNew` 并 `timingView.resetRun()`；非播放 reset 等下次 `startClock`）、`startClock`
+  到头重绕、`clearChart` 调试接口。通用 `applyLoaded`（含皮肤切换 `onSkinChange`）不重置。
+- Web 设置页「判定与校准」分组含 `#showTiming`（存 `recollectbeat.showTiming`，默认 true，
+  关闭同时隐藏 `#hudTiming` 与 `#timingCalibrationBody`）与动态校准面板
+  （`#timingCalibrationStatus`、`#timingCalibrationSuggestion`、`#timingApplyOffset`、
+  `#timingDismissSuggestion`，动态节点不加 `data-i18n`，由 `TimingView.refreshLocalized()` 重译）。
+  校准状态优先级与 Android/Rust 一致：`no_audio → mixed_offset → insufficient(<50) → ready`；
+  ready 时 `applied && target==current` → `applied`；否则 `ignored` 隐藏；否则 raw 越界且
+  `target==current` → `limited`；否则 `target==current` → `ok`；否则显示建议 + Apply/Dismiss
+  （Apply 钳制 ±300 后调 `onApplyOffset` 并置 applied 与本地 `appliedTargetMs`；任何实时偏移
+  变化都经 `runState.noteOffsetChange` 标记整局 `mixed_offset` 并禁用校准，避免新旧偏移样本混算
+  产生误导建议；`TimingView` 在 `mixed_offset` 且当前偏移等于 `appliedTargetMs` 时仍显示
+  `timing.calibration_applied` 确认文案（游玩/暂停/暂停恢复均可见），偏移再变则显示
+  `mixed_offset`；Dismiss 仅隐藏本局；`resetRun` 清 applied/ignored/appliedTargetMs）。
+- 已知边界：无曲目音频/墙钟回退时偏移不作用于墙钟，该局校准为 `no_audio`；单局中改偏移或音频源
+  整局标记 `mixed_offset` 禁用校准；无独立结算页（汇总/建议常驻设置分组）；不自动应用建议。
+  完整契约与 Android 侧说明见 [../docs/latency.md](../docs/latency.md)。
+
 ### 曲包导入（页面内）
 
 顶栏「导入」可选择多个 ZIP 或一整个文件夹，内容自动分类（逻辑见 `www/importer.mjs`，
@@ -100,7 +154,10 @@ recollectbeat/（默认仓库根 tmp/recollectbeat/，已被忽略）
 - `?settings=1`：启动时展开右下角设置面板（截图/排查用）。
 - `?q=...&version=6&diffFilter=t4&sort=level`：给曲库预设搜索/筛选/排序。
 - `window.__rbViewer`：`loadSong(id, diff)`、`timeline`、`transport`、`setSpeed`、
- `setAbLoop(a,b)`、`audio`、`setSfxSet`、`events`、`tick`、`library`、`songs` 等。
+ `setAbLoop(a,b)`、`audio`、`setSfxSet`、`events`、`tick`、`library`、`songs`、`clearChart` 等。
+ `transport()` 带 `playing/starting/audioPending/speed/time/first/end/ab` 以及
+ `runStarted/audioDriven/contaminated/audioEnded`；另有 `timingRun()`（返回运行态快照）与
+ `calibration()`（未开局返回 null，否则返回共享 Rust 核心的四态校准 JSON）。
  `tick` 可在无头 Chromium 里手动推进一帧（headless 会节流 rAF，浏览器测试用它验证打击音事件）。
 
 ## 部署（静态站点）
@@ -144,6 +201,7 @@ node tests/keyboard.mjs
 node tests/files.mjs
 node tests/library-view.mjs
 node tests/audio-view.mjs
+node tests/timing-view.mjs
 node tests/options-view.mjs
 node tests/layout-view.mjs
 node tests/file-input-view.mjs
@@ -163,8 +221,10 @@ node tests/browser.mjs
 
 - `tests/library.mjs` 使用注入式 fetch 验证曲库 API、文件列表回退、BPM 缓存、资源 URL 和难度
  可用/回退/循环规则，并检查 `main.js` 不重新拥有曲库端点，曲库模块保持无 DOM 依赖；
-- `tests/audio.mjs` 使用 fake AudioContext 验证音频加载、播放时钟、偏移、旧请求淘汰、SFX、
- 自动音提前排程（暂停/seek/变速/音频时钟挂起）和 `main.js` 的 WebAudio 状态边界；
+- `tests/audio.mjs` 使用 fake AudioContext 验证音频加载、播放时钟、偏移（含 `setUserOffset` 符号
+  `clockTime=startOffset+elapsed*speed-userOffset` 与 `startAt` 返回值）、`ensureRunning` 异步
+  resume/超时、`bufferId`/`resource()`、事件订阅与 listener 异常隔离、自然结束与主动停源事件、
+  旧请求淘汰、SFX、自动音提前排程（暂停/seek/变速/音频时钟挂起）和 `main.js` 的 WebAudio 状态边界；
 - `tests/skin.mjs` 使用注入式 fetch 验证 atlas/UI 资源读取、缓存策略和 `/skin` URL 边界；
 - `tests/viewer.mjs` 使用 fake wasm binding 验证 JSON 快照解析、可选导出回退和生成绑定边界；
 - `tests/timeline.mjs` 验证谱面密度回退、时间与像素换算、预卷和末端 bin 边界；
@@ -177,7 +237,15 @@ node tests/browser.mjs
 - `tests/keyboard.mjs` 验证快捷键映射、输入控件屏蔽和难度选择 payload；
 - `tests/files.mjs` 验证拖放文件的音频扩展名、JSON 谱面和 Files payload 识别；
 - `tests/library-view.mjs` 验证曲库视图的筛选归一、结果计数和曲库摘要投影；
-- `tests/audio-view.mjs` 验证音频设置视图的 SFX 集合初始化、切换和缺失降级；
+- `tests/audio-view.mjs` 验证音频设置视图的 SFX 集合初始化、切换和缺失降级，以及偏移归一/钳制/
+  存储（含 storage 异常）、change/reset、`setUserOffset` 与 `startAt`/`stopSource`/SFX 排程重启、
+  `onOffsetChange(ms,{source})` 与 clear；
+- `tests/timing-view.mjs` 验证 `TimingRunState`（reset/startNew/resume、buffer/clear/source/context/
+  clock 事件、自然终局与早终局、audioEnded 后样本、offset live 规则）与 `TimingView`（隐性条件、
+  runStarted=false 空态、showTiming 同时隐藏 HUD/校准面板、四态优先级、limited 先于 ok、
+  Apply 钳制、Dismiss/resetRun、refreshLocalized、缺 calibration 无 Apply），并与真实
+  AudioView/TimingRunState 联测 Apply 后整局标记 mixed_offset、继续命中不产生新建议且仍显示
+  applied 确认（游玩/暂停/恢复），手动改偏移显示 mixed_offset；
 - `tests/options-view.mjs` 验证播放选项表单、快照回填、HI-SPEED/对面切换和种子重抽；
 - `tests/layout-view.mjs` 验证设置遮罩、曲库/播放条抽屉和播放条高度变量；
 - `tests/file-input-view.mjs` 验证文件选择器、拖放遮罩和音频/谱面回调分发；
@@ -199,6 +267,16 @@ node tests/browser.mjs
 - 播放条 DOM（播放/暂停、时间标签、点击时间轴中点 seek）与 A–B/调速调试 API；
 - wasm 哈希与原生哈希完全一致。
 - AutoPlay 下双侧对象的头部全部 JUST，长条 tick/尾和开关长条点全部 KEEP，判定日志独立可查。
+- 延迟/校准 e2e：偏移与 `showTiming` 持久化/归一/重置；无音频 chart 播放前显示空态、播放后
+  `no_audio` 且无 Apply；有音频时 `loadSong` 未完成前 `audioPending=true`、play 禁用且 `play()`
+  不置 playing，解码后 `audioDriven`、`insufficient`；并发 `loadSong` 期间 pending 保持并由最新
+  任务清除、过期任务不启动；加载曲目期间直接加载本地/调试谱面会使旧 `loadSong` 过期返回 null
+  且清 pending；非播放态 `onSongAudioChange(true)` 解码期间同样阻止 play，关闭时立即清 pending；
+  播放中 Home/restart 开新局 `samples=0`、
+  `setSpeed` 不污染；播放中改偏移 `mixed_offset` 且 Apply 隐藏；暂停同偏移恢复干净、改偏移后恢复
+  污染；`setOptions` 重建后 samples=0 且校准空态；切换语言动态文案重译；`clearChart` 清空旧文案。
+  ≥50 命中 `ready`/Apply 与 `limited` 等状态由主机/Node 测试与设备冒烟覆盖，浏览器不跑 50 次
+  指针脚本。
 
 ### 外部夹具测试（可选）
 
@@ -260,6 +338,8 @@ RB_BENCH_DENSE=1 RB_BENCH_MODE=game RB_BENCH_START=0 RB_BENCH_RAF=300 node tests
   两侧自动音由离线确定性预演生成时间表，并以 `AudioBufferSourceNode.start(when)` 提前提交给音频线程；
   本地触摸音仍即时启动，暂停、seek、循环和变速会取消并重排未来音源。
 - Web 端走 WebGL2；正式 Android 工程的 wgpu 后端会是 Vulkan/GLES，渲染器代码可按 surface 替换。
+- 无曲目音频（墙钟回退）时全局偏移不影响墙钟时间，该局校准为 `no_audio`；没有独立结果页，
+  汇总/校准建议常驻设置分组；单局中改偏移或音频源整局禁用校准（`mixed_offset`）。
 - 真机时序、输入延迟、音频设备延迟和 Android 性能不在本工具的验证范围内。
 
 参考 [jubeat-chart-viewer](https://github.com/Thregren/jubeat-chart-viewer)（MIT）的静态 Web、曲库

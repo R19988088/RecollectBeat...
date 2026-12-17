@@ -91,6 +91,19 @@
 - JUST REFLEC GAUGE：细横条按半侧色（上蓝下粉）。普通模式保留原版两侧演出：单人时上半为 CPU、下半为本地玩家，两侧 JR 与分数都显示；只有谱面确实没有对面物件时才省略对手 JR。
 - CLEAR GAUGE + 五列判定计数合并为底部两行紧凑条（替代现有零散 HUD）。
 - 判定文字：保持锚定判定环（与原版近似一致），不改。
+- **判定偏差摘要（延迟系统）**：开启 `showTiming`（默认开）且 Game 模式 `samples > 0` 时，
+  顶部栏左下方叠加半透明一行 `play_timing_hud`（最新偏差、平均、n），由独立状态驱动，
+  不触发整屏重组；关闭 `showTiming` 时隐藏 HUD 与结算 timing 面板。不新增逐条 caption 偏差
+  文本（Android 原生渲染器对 Just/Great/Good/Keep/Miss 恒绘制 caption，Web 也不加画布逐条
+  文本）；游玩中逐次反馈由 HUD 摘要承担。
+- 结算页 overlay：`showTiming && !autoplay && samples > 0` 时在右下区（与 JUST COLLECTION 并排，
+  同一尺寸与位置，复用其底框 `result_base_01`）显示延迟校准卡：标题栏「延迟校准」、状态栏、
+  平均/中位两行与样本数框、早/正点/晚计数栏、底栏（Apply/Dismiss 或当前偏移）；
+  `no_audio` / `mixed_offset` / `insufficient` 只显示原因、无 Apply；`ready` 优先级 `applied` →
+  `dismissed` → `limited`（原始建议越界且钳制后等于当前值）→ `ok`（建议等于当前值）→
+  建议 + Apply/Dismiss；`summary_only` / `dismissed` 显示对应状态。Apply 打开确认
+  `AlertDialog`（标题/正文/确认/取消三语，确认后保存设置并在下一局/重试生效）。
+  边界与规则见 [latency.md](latency.md)。
 - **判定线/环内霓虹线颜色跟随谱面侧**（用户裁定 2026-12-03）：红侧物件所在半=粉色线、
  蓝侧=蓝色线。单人下半使用所选颜色。双人模式固定将谱面 side 0 放在上半、side 1 放在下半，因此判定线和音符均为上红下蓝。谱面颜色对应关系已按原版材质表复核。
 - 主判定线中央细线在游玩时保持全亮，上下两条光带在拍首最亮，随后渐暗，随谱面变速。TOP 判定环的横线和方向标记也随拍变化，外圈高光按场地时钟每 60 步旋转一周。环的基准画布为 74×74 逻辑像素，随物件尺寸同步缩放。
@@ -142,11 +155,23 @@
 
 ### F. 设置分页（カスタマイズ）
 现有设置实现为四页结构：页 1 显示（含语言、显示与游玩设置）、页 2 音效、页 3 判定（含校准与调试）、
-页 4 导入；舞台背景与场地外框使用导入皮肤动画样式，多押特效提供标准/经典选项。
+页 4 导入；所有下拉框（语言、排序、导入选项）均为单行值，不再有独立的标签行。语言选择行位于
+页 1 显示最底部：左侧标签 `settings_language`，右侧单行下拉框；舞台背景与场地外框使用导入皮肤
+动画样式，多押特效提供标准/经典选项。
+
+- 页 3「校准」分组：音频偏移滑块 `-300..=300 ms`、`steps = 599`（601 个 1 ms 档位，取整后
+  钳制）；标值行带 `−1` / `重置` / `+1` 微调按钮（越界 disabled，`−1`/`+1` 带内容描述
+  `settings_audio_offset_decrease`/`settings_audio_offset_increase`），重置置 0；提示
+  `settings_audio_offset_hint` 说明正值延后音符、负值提前与范围。
+- 「显示判定偏差」`settings_show_timing` 开关（默认开）与提示 `settings_show_timing_hint`；
+  统一控制游玩 HUD 摘要与结算 timing 面板的显示，设置开关本身保留。
+- Android 不提供游玩中/暂停内偏移控件（无 break 概念；预排程混音器帧难取消重排；会污染单局
+  校准基线）；入口仅设置页与结算校准建议。Web 设置页带有对应的偏移输入、重置按钮与
+  「判定与校准」分组（`#timingCalibrationBody`，含 `#showTiming` 与 Apply/Dismiss）。
 
 ### G. 多语言界面（i18n）
 - 支持 `zh-CN` / `en` / `ja`，偏好值为 `system` 或三个 locale 值，默认回退 `zh-CN`。
-- Android：设置页第 1 页「显示」顶部语言分组使用下拉菜单切换，写 `SharedPreferences`
+- Android：设置页第 1 页「显示」底部语言行（左标签、右单行下拉框）切换，写 `SharedPreferences`
   `player_settings` 的 `app_language` 键；通过 `createConfigurationContext` + CompositionLocal
   重组界面，不重建 Activity；对话框内容 lambda 需再次包裹 `ProvideLocalized`。
 - Web：`index.html` 设置面板顶部与 `anim.html` 页头各有 `#language` 下拉，写 `localStorage`
@@ -173,9 +198,19 @@
  行数，收缩到一行仍溢出时卡片纵向压缩而不裁剪。五十音行首索引**不做**：社区曲库标题混杂且现有
  搜索/排序已覆盖定位需求；（2026-12-12 起）曲库支持文件夹浏览（导入/整理按首标签或曲师自动归类，
  或手动移动），2026-12-16 起打开选曲默认显示全库曲目（关闭「全库」开关进入根视图的文件夹卡片），
- 卡片网格底部带横向快捷拖动条；筛选为面板（等级区间、BPM 区间、成绩条件与评价下限、标签、曲师），
- 排序含曲名/曲师/等级/成绩评价/BPM，规格见 `player/AGENTS.md`。
-- **F 设置分页：已实施**。显示/音效/判定/导入四页（原版页 3 是在线内容，此处无对应物，合并校准与调试进判定页；导入页为本产品新增）。
+卡片网格底部带横向快捷拖动条（位于内容区底部，根布局预留 48dp 底部安全边距，避开全面屏
+手势热区）；筛选为面板（等级区间、BPM 区间、成绩条件与评价下限、标签、曲师），
+- **F 设置分页：已实施**。显示/音效/判定/导入四页（原版页 3 是在线内容，此处无对应物，合并校准与调试进判定页；导入页为本产品新增）。所有下拉框为单行；语言行在显示页底部左标签右下拉。判定页校准分组为 ±300 ms / 1 ms 离散滑块 + `−1`/重置/`+1` 微调 + `showTiming` 开关（`PlayerSettings.kt`、`SelectScreen.kt`、三语 `strings.xml`）。
+- **延迟与校准：已实施（主机/Web 已验证；真机待确认）**。全局音频偏移 ±300 ms/1 ms/默认 0
+  （旧 `audio_offset_ms` 兼容）；共享 Rust `timing` 核心（`deviation_steps = 1 - c0`、60 Hz
+  量化、50 样本中位数、四态校准资格优先级）；Android 游玩 HUD 最新/平均摘要、结算延迟卡
+（复用 JUST COLLECTION 底框 `result_base_01`）与三语确认框（不包含真机不可达的逐条 caption 偏差文本）、
+  结算右列状态/重试/返回按固定等距等边距排布（重试在返回上方）、
+  `state_json` 暴露 `timing`/
+  `calibration`/`audio_driven`/`timing_contaminated`/`run_offset_ms`；Web `audioPending`
+  启动门禁、音频资源身份/事件 reason、`TimingRunState` 防错与设置页校准面板。完整契约见
+  [latency.md](latency.md)。真机/模拟器上的 Compose 叠层、768×1360 结算截屏、11 参数
+  `nativeLoadSong` 装载与 `insufficient`/`ok`/`limited`/`applied`/`dismissed` 冒烟尚待人工确认。
 - **G 多语言：已实施**。Android 设置页语言下拉与 `app_language` 持久化、三份 `strings.xml`、
   Web `i18n.mjs` / `i18n-view.mjs` 与两页 `#language` 下拉、`main_change_bt_00/01` 三语字形变体；
   详见 [i18n.md](i18n.md)。host JVM 与 Node 单测覆盖纯逻辑/资源/字典完整性，真机视觉与
