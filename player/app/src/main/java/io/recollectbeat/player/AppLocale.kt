@@ -2,6 +2,7 @@ package io.recollectbeat.player
 
 import android.content.Context
 import android.content.res.Configuration
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -86,11 +87,25 @@ val LocalAppLocale = staticCompositionLocalOf { DEFAULT_LANGUAGE_TAG }
 @Composable
 fun ProvideLocalized(languageTag: String, content: @Composable () -> Unit) {
     val base = LocalContext.current
+    // rememberLauncherForActivityResult discovers the registry owner by walking the
+    // ContextWrapper chain of LocalContext. The localized Context is a ContextImpl, so carry
+    // the owner resolved before replacing LocalContext into the dialog/popup subcompositions.
+    val registryOwner = LocalActivityResultRegistryOwner.current
     val localized = remember(base, languageTag) { localizedResourcesForTag(base, languageTag) }
-    CompositionLocalProvider(
-        LocalContext provides localized.context,
-        LocalConfiguration provides localized.configuration,
-        LocalAppLocale provides languageTag,
-        content = content,
-    )
+    if (registryOwner != null) {
+        CompositionLocalProvider(
+            LocalContext provides localized.context,
+            LocalConfiguration provides localized.configuration,
+            LocalAppLocale provides languageTag,
+            LocalActivityResultRegistryOwner provides registryOwner,
+            content = content,
+        )
+    } else {
+        CompositionLocalProvider(
+            LocalContext provides localized.context,
+            LocalConfiguration provides localized.configuration,
+            LocalAppLocale provides languageTag,
+            content = content,
+        )
+    }
 }
