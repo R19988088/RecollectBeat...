@@ -75,7 +75,12 @@ export class TimingRunState {
       return;
     }
     const nextId = audioId ?? null;
-    const nextDriving = Boolean(driving);
+    const reportedDriving = Boolean(driving);
+    // A clean natural end leaves the source stopped at the tail; pausing and resuming there
+    // has no source to restart. Do not let that expected driving=false invalidate the samples
+    // collected while audio drove the run.
+    const nextDriving =
+      this.audioEnded && !reportedDriving ? this.audioDriven : reportedDriving;
     if (
       Number(offsetMs) !== this.runOffsetMs ||
       nextId !== this.audioId ||

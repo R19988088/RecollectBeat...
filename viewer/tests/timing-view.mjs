@@ -148,6 +148,18 @@ function runStateRules() {
   assert.equal(natural.contaminated, false);
   assert.equal(natural.audioDriven, true);
 
+  // Pausing and resuming at the tail after a clean natural end has no source to restart;
+  // the expected driving=false must not turn the run into mixed_offset/no_audio.
+  const endedResume = new TimingRunState();
+  endedResume.startNew({ offsetMs: 40, audioId: 1, driving: true });
+  endedResume.noteAudioEvent(
+    { type: 'source', reason: 'natural', resource: { id: 1, endChartTime: 3 }, driving: false },
+    { playing: true, stateTime: 2.9, samples: 12 },
+  );
+  endedResume.resume({ offsetMs: 40, audioId: 1, driving: false });
+  assert.equal(endedResume.contaminated, false, 'tail resume after natural end stays clean');
+  assert.equal(endedResume.audioDriven, true, 'natural end keeps audioDriven across resume');
+
   const earlyEnd = new TimingRunState();
   earlyEnd.startNew({ offsetMs: 0, audioId: 1, driving: true });
   earlyEnd.noteAudioEvent(
