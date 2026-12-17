@@ -239,7 +239,6 @@
     <string name="result_player">Player</string>
     <string name="result_skip_animation">Skip Result Animation</string>
     <string name="result_collection_description">JUST COLLECTION, Red %1$d/%2$d, Blue %3$d/%4$d</string>
-    <string name="result_timing_summary">Avg %1$s ms · Median %2$s ms · n=%3$d</string>
     <string name="result_timing_counts">Early %1$d · On-time %2$d · Late %3$d</string>
     <string name="result_timing_suggestion">Suggested audio offset %1$d ms (current %2$d ms, n=%3$d)</string>
     <string name="result_timing_apply">Apply Suggestion</string>

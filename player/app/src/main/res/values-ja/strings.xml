@@ -236,7 +236,6 @@
     <string name="result_player">プレーヤー</string>
     <string name="result_skip_animation">リザルト演出をスキップ</string>
     <string name="result_collection_description">JUST COLLECTION、レッド%1$d/%2$d、ブルー%3$d/%4$d</string>
-    <string name="result_timing_summary">平均%1$s ms · 中央値%2$s ms · n=%3$d</string>
     <string name="result_timing_counts">早%1$d · 丁度%2$d · 遅%3$d</string>
     <string name="result_timing_suggestion">推奨オーディオオフセット%1$d ms（現在%2$d ms、n=%3$d）</string>
     <string name="result_timing_apply">提案を適用</string>

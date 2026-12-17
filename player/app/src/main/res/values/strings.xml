@@ -236,7 +236,6 @@
     <string name="result_player">玩家</string>
     <string name="result_skip_animation">跳过结算动画</string>
     <string name="result_collection_description">JUST COLLECTION，红 %1$d/%2$d，蓝 %3$d/%4$d</string>
-    <string name="result_timing_summary">平均 %1$s ms · 中位 %2$s ms · n=%3$d</string>
     <string name="result_timing_counts">早 %1$d · 正点 %2$d · 晚 %3$d</string>
     <string name="result_timing_suggestion">建议音频偏移 %1$d ms（当前 %2$d ms，n=%3$d）</string>
     <string name="result_timing_apply">应用建议</string>
