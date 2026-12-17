@@ -142,7 +142,12 @@
     <string name="settings_ui_sounds">UIサウンド</string>
     <string name="settings_calibration_group">キャリブレーション</string>
     <string name="settings_audio_offset_value">オーディオオフセット%1$d ms</string>
-    <string name="settings_audio_offset_hint">正の値で遅らせる（早い時は大きく）</string>
+    <string name="settings_audio_offset_hint">正の値で遅らせ、負の値で早めます（範囲 -300〜+300 ms）。早い時は大きく</string>
+    <string name="settings_audio_offset_reset">リセット</string>
+    <string name="settings_audio_offset_decrease">1 ms減らす</string>
+    <string name="settings_audio_offset_increase">1 ms増やす</string>
+    <string name="settings_show_timing">判定ずれを表示</string>
+    <string name="settings_show_timing_hint">プレイ画面・リザルト・キャリブレーション提案に判定ずれを表示</string>
     <string name="settings_debug_group">デバッグ</string>
     <string name="settings_debug_mode">デバッグモード</string>
     <string name="settings_debug_mode_hint">時間・フレーム表示とスナップショット出力</string>
@@ -222,6 +227,7 @@
     <string name="play_ready_start_directly">次回から直接プレー</string>
 
     <!-- Result -->
+    <string name="play_timing_hud">ずれ%1$s ms · 平均%2$s ms · n=%3$d</string>
     <string name="result_title">リザルト</string>
     <string name="result_autoplay_note">オートプレイ · 記録なし</string>
     <string name="result_judge_area">判定エリア%1$d%%</string>
@@ -230,4 +236,24 @@
     <string name="result_player">プレーヤー</string>
     <string name="result_skip_animation">リザルト演出をスキップ</string>
     <string name="result_collection_description">JUST COLLECTION、レッド%1$d/%2$d、ブルー%3$d/%4$d</string>
+    <string name="result_timing_summary">平均%1$s ms · 中央値%2$s ms · n=%3$d</string>
+    <string name="result_timing_counts">早%1$d · 丁度%2$d · 遅%3$d</string>
+    <string name="result_timing_suggestion">推奨オーディオオフセット%1$d ms（現在%2$d ms、n=%3$d）</string>
+    <string name="result_timing_apply">提案を適用</string>
+    <string name="result_timing_dismiss">無視</string>
+    <string name="result_timing_apply_title">キャリブレーション提案を適用しますか？</string>
+    <string name="result_timing_apply_body">オーディオオフセットを%1$d msから%2$d msに変更して保存します。以降のプレイに使われます。</string>
+    <string name="result_timing_insufficient">判定サンプルが不足しています（%1$d/%2$d）。提案なし</string>
+    <string name="result_timing_no_audio">曲目音声が利用できないため、オーディオオフセットをキャリブレーションできません</string>
+    <string name="result_timing_mixed_offset">このプレイ中にオーディオオフセットを変更したため、もう一度プレイしてからキャリブレーションしてください</string>
+    <string name="result_timing_ok">現在のオフセットはこのプレイに適しています</string>
+    <string name="result_timing_limited">提案オフセット%1$d msは範囲外のため適用できません</string>
+    <string name="result_timing_applied">適用済み：オーディオオフセット%1$d ms</string>
+    <string name="result_timing_title">タイミング補正</string>
+    <string name="result_timing_samples">サンプル</string>
+    <string name="result_timing_avg">平均%1$s ms</string>
+    <string name="result_timing_median">中央値%1$s ms</string>
+    <string name="result_timing_current">現在のオフセット%1$d ms</string>
+    <string name="result_timing_summary_only">このプレイの提案はありません</string>
+    <string name="result_timing_dismissed">キャリブレーション提案を無視しました</string>
 </resources>

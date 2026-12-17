@@ -501,7 +501,7 @@ impl Session {
         if self.reflection_sfx_frame.get() == event.frame {
             return false;
         }
-        let stream_seconds = time_at_frame(event.frame) + self.lead_s;
+        let stream_seconds = time_at_frame(event.frame) + self.lead_s + self.clock.user_offset_s();
         if !stream_seconds.is_finite() || stream_seconds < 0.0 {
             return false;
         }
@@ -518,7 +518,8 @@ impl Session {
         }
         let rate = self.audio.sample_rate();
         for entry in &self.scheduled_sfx {
-            let stream_seconds = time_at_frame(entry.frame) + self.lead_s;
+            let stream_seconds =
+                time_at_frame(entry.frame) + self.lead_s + self.clock.user_offset_s();
             if !stream_seconds.is_finite() || stream_seconds < 0.0 {
                 continue;
             }

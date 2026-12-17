@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use rbtime::{MonotonicClock, MonotonicNs};
-use recollectbeat_player::session::{self, Phase, Session, SilentSink};
+use recollectbeat_player::session::{
+    self, AutoPlay, OpponentVisibility, Phase, Session, SessionSetup, SilentSink,
+};
 use recollectbeat_player::{input, song};
 
 const CHART: &str = include_str!("../../../viewer/tests/fixtures/synthetic.json");
@@ -2971,4 +2973,277 @@ fn autoplay_never_misses_and_never_persists_results() {
         "the Just Collection record is never written in autoplay"
     );
     let _ = std::fs::remove_dir_all(dir);
+}
+
+struct ClockDrivenSink;
+
+impl session::AudioSink for ClockDrivenSink {
+    fn drives_clock(&self) -> bool {
+        true
+    }
+
+    fn sample_rate(&self) -> u32 {
+        48_000
+    }
+
+    fn prepare(&mut self) {}
+
+    fn start(&mut self, now_ns: MonotonicNs) -> rbtime::Anchor {
+        rbtime::Anchor {
+            monotonic_ns: now_ns,
+            audio_frames: 0,
+        }
+    }
+
+    fn latest_anchor(&self) -> Option<rbtime::Anchor> {
+        None
+    }
+
+    fn pause(&mut self) {}
+
+    fn resume(&mut self, now_ns: MonotonicNs, chart_frames: u64) -> rbtime::Anchor {
+        rbtime::Anchor {
+            monotonic_ns: now_ns,
+            audio_frames: chart_frames,
+        }
+    }
+
+    fn stop(&mut self) {}
+}
+
+fn session_setup(offset_ms: i32, autoplay: AutoPlay, ready_frames: i32) -> SessionSetup {
+    SessionSetup {
+        player_side: 0,
+        hi_speed: 1.0,
+        gauge_mode: rbsim::GaugeMode::Standard,
+        opponent: OpponentVisibility::Shown,
+        autoplay,
+        judge_area_percent: 100,
+        audio_offset_ms: offset_ms,
+        ready_frames,
+    }
+}
+
+fn tap_at(session: &mut Session, pointer: i32, position: (i32, i32), down_ns: i64, up_ns: i64) {
+    let (x, y) = position;
+    session.push_touch(input::RawTouch {
+        pointer,
+        action: input::TouchAction::Down,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: down_ns,
+    });
+    session.push_touch(input::RawTouch {
+        pointer,
+        action: input::TouchAction::Up,
+        x: x as f32,
+        y: y as f32,
+        event_time_ns: up_ns,
+    });
+}
+
+fn timed_chart() -> String {
+    let notes: Vec<_> = (0..60u8)
+        .map(|i| test_note(i, 2500 * i32::from(i), 2300, 0, (i % 8) as i16))
+        .collect();
+    chart_with_test_notes(notes, vec![])
+}
+
+#[test]
+fn silent_sink_keeps_timing_samples_but_reports_no_audio_calibration() {
+    let dir = write_song_dir("silent-no-audio-calibration");
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_setup(
+        loaded,
+        session_setup(
+            0,
+            AutoPlay::Off,
+            rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        ),
+        |_| Box::new(SilentSink::new(48_000)),
+    )
+    .unwrap();
+    session.set_surface(768, 1360);
+    session.play(0).unwrap();
+    let index = session.first_local_note().expect("a local object");
+    let target = session.target_point(index).unwrap();
+    let lead = -session.chart_time();
+    let arrival_ns = ((lead + session.arrival_time_s(index)) * 1e9).round() as i64;
+    tap_at(&mut session, 1, target, arrival_ns, arrival_ns + 8_000_000);
+    session.advance(arrival_ns as u128 + 100_000_000).unwrap();
+
+    let state = state(&session);
+    assert_eq!(state["timing"]["samples"], 1);
+    assert_eq!(state["timing"]["last_ms"], 0.0);
+    assert_eq!(state["calibration"]["status"], "no_audio");
+    assert!(state["calibration"].get("delta_ms").is_none());
+    assert_eq!(state["audio_driven"], false);
+    assert_eq!(state["timing_contaminated"], false);
+    assert_eq!(state["run_offset_ms"], 0);
+    for key in [
+        "timing",
+        "calibration",
+        "audio_driven",
+        "timing_contaminated",
+        "run_offset_ms",
+    ] {
+        assert!(state.get(key).is_some(), "state lacks {key}");
+    }
+    assert!(!session.state_json().unwrap().contains("dev_ms"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn clock_driven_session_reaches_ready_after_fifty_late_taps() {
+    let dir = write_song_dir_with_chart("clock-driven-fifty-taps", &timed_chart());
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_setup(
+        loaded,
+        session_setup(
+            0,
+            AutoPlay::Off,
+            rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        ),
+        |_| Box::new(ClockDrivenSink),
+    )
+    .unwrap();
+    session.set_surface(768, 1360);
+    session.play(0).unwrap();
+    let lead = -session.chart_time();
+    // A touch 1 ms after the arrival step starts is applied in the next logic step:
+    // c0 collapses from 1 to 0, deviation = 1 - c0 = +1 step = +16.67 ms -> 17 ms.
+    let late = 0.001;
+    for index in 0..60 {
+        let target = session.target_point(index).unwrap();
+        let arrival = session.arrival_time_s(index);
+        let down_ns = ((lead + arrival + late) * 1e9).round() as i64;
+        tap_at(&mut session, 1, target, down_ns, down_ns + 15_000_000);
+        session.advance(down_ns as u128 + 40_000_000).unwrap();
+    }
+    let state = state(&session);
+    assert_eq!(state["audio_driven"], true);
+    assert_eq!(state["timing"]["samples"], 60, "{state}");
+    assert_eq!(state["timing"]["late"], 60, "{state}");
+    assert_eq!(state["timing"]["early"], 0, "{state}");
+    assert_eq!(state["calibration"]["status"], "ready", "{state}");
+    assert_eq!(state["calibration"]["delta_ms"], 17, "{state}");
+    assert_eq!(state["run_offset_ms"], 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn offset_changes_contaminate_only_live_runs_and_stop_clears_the_run() {
+    let dir = write_song_dir("calibration-contamination");
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_setup(
+        loaded,
+        session_setup(
+            0,
+            AutoPlay::Off,
+            rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        ),
+        |_| Box::new(ClockDrivenSink),
+    )
+    .unwrap();
+    session.play(0).unwrap();
+    assert_eq!(state(&session)["run_offset_ms"], 0);
+    assert_eq!(state(&session)["timing_contaminated"], false);
+    assert_eq!(state(&session)["calibration"]["status"], "insufficient");
+
+    // Playing change contaminates the run.
+    session.set_user_offset_ms(40);
+    let live = state(&session);
+    assert_eq!(live["timing_contaminated"], true);
+    assert_eq!(live["calibration"]["status"], "mixed_offset");
+    assert!(live["calibration"].get("delta_ms").is_none());
+    assert_eq!(
+        live["run_offset_ms"], 0,
+        "the baseline stays at the run start offset"
+    );
+
+    // stop() clears the run state; the next play captures the new offset.
+    session.stop().unwrap();
+    let stopped = state(&session);
+    assert_eq!(stopped["run_offset_ms"], serde_json::Value::Null);
+    assert_eq!(stopped["timing_contaminated"], false);
+    assert_eq!(stopped["phase"], "ready");
+
+    session.play(0).unwrap();
+    let second = state(&session);
+    assert_eq!(second["run_offset_ms"], 40);
+    assert_eq!(second["timing_contaminated"], false);
+    assert_eq!(second["calibration"]["status"], "insufficient");
+
+    // Reach Ended cleanly, then change the offset: an ended run is not contaminated.
+    session.advance(150_000_000_000).unwrap();
+    assert_eq!(session.phase(), Phase::Ended);
+    session.set_user_offset_ms(80);
+    let ended = state(&session);
+    assert_eq!(ended["timing_contaminated"], false);
+    assert_eq!(ended["run_offset_ms"], 40);
+    assert_ne!(ended["calibration"]["status"], "mixed_offset");
+
+    // A new run from Ended resets the baseline and contamination.
+    session.play(150_000_000_000).unwrap();
+    let restarted = state(&session);
+    assert_eq!(restarted["run_offset_ms"], 80);
+    assert_eq!(restarted["timing_contaminated"], false);
+
+    // Paused changes contaminate too.
+    session.pause();
+    session.set_user_offset_ms(120);
+    let paused = state(&session);
+    assert_eq!(paused["phase"], "paused");
+    assert_eq!(paused["timing_contaminated"], true);
+    assert_eq!(paused["calibration"]["status"], "mixed_offset");
+    assert_eq!(paused["run_offset_ms"], 80);
+
+    session.stop().unwrap();
+    // Out-of-range offsets clamp to the shared ±300 ms range and become the next baseline.
+    session.set_user_offset_ms(9999);
+    session.play(0).unwrap();
+    assert_eq!(state(&session)["run_offset_ms"], 300);
+    session.stop().unwrap();
+    session.set_user_offset_ms(-9999);
+    session.play(0).unwrap();
+    assert_eq!(state(&session)["run_offset_ms"], -300);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn silent_pause_and_resume_keep_chart_time_continuous_with_a_nonzero_offset() {
+    let dir = write_song_dir("silent-offset-pause");
+    let loaded = song::load_dir(&dir, "m").unwrap();
+    let mut session = Session::with_setup(
+        loaded,
+        session_setup(
+            40,
+            AutoPlay::Off,
+            rbviewer_core::playback::BUILTIN_READY_FRAMES,
+        ),
+        |_| Box::new(SilentSink::new(48_000)),
+    )
+    .unwrap();
+    session.play(0).unwrap();
+    session.advance(1_000_000_000).unwrap();
+    let t = session.chart_time();
+    assert!(
+        (t - (1.0 - session::LEAD_S - 0.04)).abs() < 1e-6,
+        "chart time honors the offset: {t}"
+    );
+    session.pause();
+    session.advance(5_000_000_000).unwrap();
+    assert!(
+        (session.chart_time() - t).abs() < 1e-6,
+        "paused time does not move"
+    );
+    session.resume(5_000_000_000);
+    session.advance(5_500_000_000).unwrap();
+    assert!(
+        (session.chart_time() - (t + 0.5)).abs() < 1e-6,
+        "resume continues from the same chart time without a jump: {} vs {}",
+        session.chart_time(),
+        t + 0.5
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }

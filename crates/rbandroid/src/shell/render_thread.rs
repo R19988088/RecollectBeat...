@@ -177,6 +177,7 @@ pub(super) fn run(rx: Receiver<Command>, state: StateCell, looper: ThreadLooper)
                         show_opponent,
                         autoplay,
                         judge_area_percent,
+                        audio_offset_ms,
                         pcm,
                     } = *load;
                     let opponent = if show_opponent {
@@ -225,15 +226,18 @@ pub(super) fn run(rx: Receiver<Command>, state: StateCell, looper: ThreadLooper)
                         "notes": loaded.summary.notes,
                         "duration_s": loaded.summary.duration_s,
                     });
-                    match Session::with_audio_gauge(
+                    match Session::with_setup(
                         loaded,
-                        player_side,
-                        hi_speed,
-                        gauge_mode,
-                        opponent,
-                        autoplay,
-                        judge_area_percent,
-                        ready_frames,
+                        session::SessionSetup {
+                            player_side,
+                            hi_speed,
+                            gauge_mode,
+                            opponent,
+                            autoplay,
+                            judge_area_percent,
+                            audio_offset_ms,
+                            ready_frames,
+                        },
                         |lead| audio::sink_for(pcm, lead, sfx_bank()),
                     ) {
                         Ok(mut fresh) => {

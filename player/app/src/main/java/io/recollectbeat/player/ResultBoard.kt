@@ -2,23 +2,36 @@ package io.recollectbeat.player
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 
@@ -49,8 +62,24 @@ internal fun ResultBoard(
     song: SongInfo,
     sfx: SfxPlayer?,
     onExit: () -> Unit,
+    timingState: State<TimingState?>,
+    settings: PlayerSettings,
+    onSettings: (PlayerSettings) -> Unit,
 ) {
     val context = LocalContext.current
+    val languageTag = LocalAppLocale.current
+    val timing = timingState.value
+    var applied by remember(state.resultStartNs) { mutableStateOf(false) }
+    var dismissed by remember(state.resultStartNs) { mutableStateOf(false) }
+    var pendingTarget by remember(state.resultStartNs) { mutableStateOf<Int?>(null) }
+    val panel = timingPanelState(
+        timing = timing,
+        showTiming = settings.showTiming,
+        autoplay = state.autoplay,
+        currentOffsetMs = settings.audioOffsetMs,
+        applied = applied,
+        dismissed = dismissed,
+    )
     // AutoPlay is machine play: the result screen still plays, but nothing is written to the
     // score or skill records.
     val newRecord = remember(entry.id, song.difficulty, state.resultStartNs) {
@@ -77,7 +106,7 @@ internal fun ResultBoard(
             RbPlayer.nativeStop()
             RbPlayer.nativePlay()
         }
-        val buttons = rememberResultButtons(layout, pose, music, details, back, retry)
+        val buttons = rememberResultButtons(layout, pose, back, retry)
         Box(Modifier.size(unit * 768, unit * 1360).then(buttons)) {
             uiBitmap("bg_select")?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             BoardText(stringResource(R.string.result_title), unit * 28, GameTheme.GoldBright, frame(unit, 116, 35, 162, 46))
@@ -117,11 +146,16 @@ internal fun ResultBoard(
                     DifficultySlot(entry, song.difficulty, true, state.resultStartNs, "result", unit)
                 }
                 val title = if (state.normalClear) "CLEAR" else "FAILED"
-                At("clear", 616, 120, 230, 94) {
+                // Status, retry and back share one right-hand column with equal gaps and
+                // equal top/bottom panel margins (10 units each inside the 270-unit panel).
+                Box(frame(unit, 616, 47, 181, 74)) {
                     if (state.resultTitleArt) ResultMovieSurface(ResultSlot.Title, Modifier.fillMaxSize(), title)
                     else ResultTitle(state.normalClear, title, state.resultStartNs, Modifier.fillMaxSize())
                 }
-                At("result_next_bt", 616, 207, 240, 90) {
+                Box(frame(unit, 616, 133, 224, 78)) {
+                    GameSkinButton(stringResource(R.string.common_retry), retry, Modifier.fillMaxSize(), base = button)
+                }
+                Box(frame(unit, 616, 221, 224, 78)) {
                     GameSkinButton(stringResource(R.string.common_back), back, Modifier.fillMaxSize(), base = button)
                 }
             }
@@ -140,7 +174,256 @@ internal fun ResultBoard(
                     CollectionNumbers(totals, state.resultSide, skill, state.resultStartNs, numberTick)
                 }
             }
-            GameSkinButton(stringResource(R.string.common_retry), retry, frame(unit, 570, 1145, 240, 90), base = button)
+            if (timing != null && panel != TimingPanelState.Hidden) {
+                ResultTimingOverlay(
+                    timing = timing,
+                    panel = panel,
+                    unit = unit,
+                    currentOffsetMs = settings.audioOffsetMs,
+                    onApply = { target -> pendingTarget = target },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+    }
+    val dialogTarget = pendingTarget
+    if (dialogTarget != null) {
+        val currentOffset = settings.audioOffsetMs
+        AlertDialog(
+            onDismissRequest = { pendingTarget = null },
+            title = {
+                ProvideLocalized(languageTag) {
+                    Text(
+                        stringResource(R.string.result_timing_apply_title),
+                        fontFamily = GameSerif,
+                        color = GameTheme.GoldBright,
+                    )
+                }
+            },
+            text = {
+                ProvideLocalized(languageTag) {
+                    Text(
+                        stringResource(R.string.result_timing_apply_body, currentOffset, dialogTarget),
+                        fontFamily = GameSerif,
+                        color = GameTheme.InkLight,
+                    )
+                }
+            },
+            confirmButton = {
+                ProvideLocalized(languageTag) {
+                    TextButton(
+                        onClick = {
+                            pendingTarget = null
+                            applied = true
+                            dismissed = false
+                            onSettings(settings.copy(audioOffsetMs = dialogTarget))
+                        },
+                    ) {
+                        Text(
+                            stringResource(R.string.result_timing_apply),
+                            color = GameTheme.GoldBright,
+                            fontFamily = GameSerif,
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = { pendingTarget = null }) {
+                        Text(
+                            stringResource(R.string.common_cancel),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
+                }
+            },
+            containerColor = GameTheme.PanelDarkSolid,
+        )
+    }
+}
+
+@Composable
+private fun ResultTimingOverlay(
+    timing: TimingState,
+    panel: TimingPanelState,
+    unit: Dp,
+    currentOffsetMs: Int,
+    onApply: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val titleFont = with(density) { (unit * 19f).toSp() }
+    val bodyFont = with(density) { (unit * 11.5f).toSp() }
+    val smallFont = with(density) { (unit * 9.5f).toSp() }
+    val smallLine = with(density) { (unit * 10.5f).toSp() }
+    val labelFont = with(density) { (unit * 10f).toSp() }
+    val sampleFont = with(density) { (unit * 16f).toSp() }
+    val base = uiBitmap("result_base_01", "result")
+    val paper = Color(0xFFFFFDF9)
+    val frameLine = Color(0xFFE0D7C2)
+    val ink = Color(0xFF6C583F)
+    val onBar = Color(0xFFFFFBF0)
+    val barBrush = Brush.verticalGradient(listOf(Color(0xFF766246), Color(0xFF574631)))
+    val barShape = RoundedCornerShape(unit * 5f)
+    val frameShape = RoundedCornerShape(unit * 5f)
+    fun at(x: Float, y: Float, w: Float, h: Float) =
+        Modifier.offset(unit * x, unit * y).size(unit * w, unit * h)
+    val status = when (panel) {
+        TimingPanelState.Hidden, TimingPanelState.SummaryOnly ->
+            stringResource(R.string.result_timing_summary_only)
+        TimingPanelState.Dismissed -> stringResource(R.string.result_timing_dismissed)
+        TimingPanelState.NoAudio -> stringResource(R.string.result_timing_no_audio)
+        TimingPanelState.MixedOffset -> stringResource(R.string.result_timing_mixed_offset)
+        TimingPanelState.Insufficient ->
+            stringResource(R.string.result_timing_insufficient, timing.samples, timing.minSamples)
+        is TimingPanelState.Applied -> stringResource(R.string.result_timing_applied, panel.offsetMs)
+        is TimingPanelState.Limited -> stringResource(R.string.result_timing_limited, panel.rawOffsetMs)
+        is TimingPanelState.Ok -> stringResource(R.string.result_timing_ok)
+        is TimingPanelState.Ready ->
+            stringResource(R.string.result_timing_suggestion, panel.targetOffsetMs, panel.currentOffsetMs, timing.samples)
+    }
+    // Same card footprint and base art as JUST COLLECTION, directly beside it.
+    Box(frame(unit, 570, 1145, 376, 248)) {
+        if (base != null) Image(base, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+        // Cover the collection template's baked labels and cells before drawing timing data.
+        Box(at(22f, 21.5f, 332f, 25f).background(barBrush, barShape))
+        Box(at(22f, 52f, 332f, 22f).background(barBrush, barShape))
+        Box(at(30f, 78f, 318f, 72f).background(paper))
+        Box(at(22f, 159f, 332f, 29f).background(barBrush, barShape))
+        Box(at(22f, 192f, 332f, 28.5f).background(barBrush, barShape))
+        Box(at(32f, 81f, 163f, 65f).border(unit * 1f, frameLine, frameShape))
+        Box(at(199f, 101f, 146f, 45f).border(unit * 1f, frameLine, frameShape))
+        Box(at(38f, 113f, 151f, 1f).background(frameLine))
+
+        Box(at(22f, 21.5f, 332f, 25f), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.result_timing_title),
+                color = onBar,
+                fontSize = titleFont,
+                lineHeight = titleFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(at(22f, 52f, 332f, 22f).padding(horizontal = unit * 5f), contentAlignment = Alignment.Center) {
+            Text(
+                status,
+                color = onBar,
+                fontSize = smallFont,
+                lineHeight = smallLine,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(at(32f, 81f, 163f, 32.5f), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.result_timing_avg, formatSignedMs(timing.meanMs)),
+                color = ink,
+                fontSize = bodyFont,
+                lineHeight = bodyFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(at(32f, 113.5f, 163f, 32.5f), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.result_timing_median, formatSignedMs(timing.medianMs)),
+                color = ink,
+                fontSize = bodyFont,
+                lineHeight = bodyFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(at(204f, 82f, 141f, 15f), contentAlignment = Alignment.CenterStart) {
+            Text(
+                stringResource(R.string.result_timing_samples),
+                color = ink,
+                fontSize = labelFont,
+                lineHeight = labelFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Box(at(199f, 101f, 146f, 45f), contentAlignment = Alignment.Center) {
+            Text(
+                timing.samples.toString(),
+                color = ink,
+                fontSize = sampleFont,
+                lineHeight = sampleFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+        Box(at(22f, 159f, 332f, 29f), contentAlignment = Alignment.Center) {
+            Text(
+                stringResource(R.string.result_timing_counts, timing.early, timing.onTime, timing.late),
+                color = onBar,
+                fontSize = bodyFont,
+                lineHeight = bodyFont,
+                fontFamily = GameSerif,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (panel is TimingPanelState.Ready) {
+            Row(at(22f, 192f, 332f, 28.5f)) {
+                Box(
+                    Modifier.weight(1f).height(unit * 28.5f).clickable { onApply(panel.targetOffsetMs) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.result_timing_apply),
+                        color = GameTheme.GoldBright,
+                        fontSize = bodyFont,
+                        lineHeight = bodyFont,
+                        fontFamily = GameSerif,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                }
+                Box(
+                    Modifier.weight(1f).height(unit * 28.5f).clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.result_timing_dismiss),
+                        color = onBar,
+                        fontSize = bodyFont,
+                        lineHeight = bodyFont,
+                        fontFamily = GameSerif,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else {
+            Box(at(22f, 192f, 332f, 28.5f), contentAlignment = Alignment.Center) {
+                Text(
+                    stringResource(R.string.result_timing_current, currentOffsetMs),
+                    color = onBar,
+                    fontSize = bodyFont,
+                    lineHeight = bodyFont,
+                    fontFamily = GameSerif,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

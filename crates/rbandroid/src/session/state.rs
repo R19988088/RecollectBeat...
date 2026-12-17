@@ -200,6 +200,14 @@ impl Session {
         });
         state["session"] = session.into();
         state["judge_area_percent"] = self.judge_area_percent.into();
+        // Timing fields are assigned after the literal for the same recursion-budget reason.
+        state["timing"] = serde_json::json!(self.playback.timing_summary());
+        state["calibration"] = serde_json::json!(self
+            .playback
+            .calibration_status(self.audio_driven, self.timing_contaminated));
+        state["audio_driven"] = self.audio_driven.into();
+        state["timing_contaminated"] = self.timing_contaminated.into();
+        state["run_offset_ms"] = serde_json::json!(self.run_offset_ms);
         Ok(state.to_string())
     }
 }

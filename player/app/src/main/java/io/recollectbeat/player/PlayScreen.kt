@@ -369,6 +369,7 @@ fun PlayScreen(
     val hudClock = remember { mutableStateOf(HudClock(0, 0L)) }
     val judgementFlashes = remember { mutableStateOf<List<JudgementFlash>>(emptyList()) }
     val keepCaptions = remember { mutableStateOf<List<KeepCaption>>(emptyList()) }
+    val hudTiming = remember { mutableStateOf<TimingState?>(null) }
     var surfaceView by remember { mutableStateOf<RbSurfaceView?>(null) }
     var pausedByLifecycle by remember { mutableStateOf(false) }
     // Retrying from the pause menu reloads the chart and starts it straight away, skipping
@@ -389,6 +390,7 @@ fun PlayScreen(
         hudClock.value = HudClock(0, 0L)
         judgementFlashes.value = emptyList()
         keepCaptions.value = emptyList()
+        hudTiming.value = null
         load = withContext(songLoadDispatcher) {
             StartupAssets.awaitReady()
             previewReleased.join()
@@ -404,6 +406,7 @@ fun PlayScreen(
                     settings.showOpponent,
                     settings.autoplay,
                     settings.judgeAreaPercent,
+                    settings.audioOffsetMs,
                 )
             }.fold(
                 onSuccess = { reply ->
@@ -538,12 +541,13 @@ fun PlayScreen(
         while (true) {
             val outcome = withContext(Dispatchers.Default) {
                 runCatching {
-                    HudState.parse(
-                        RbPlayer.nativeState() ?: error("nativeState returned null"),
-                    )
+                    val snapshot = RbPlayer.nativeState() ?: error("nativeState returned null")
+                    HudState.parse(snapshot) to TimingState.parse(snapshot)
                 }
             }
-            val next = outcome.getOrNull()
+            val parsed = outcome.getOrNull()
+            val next = parsed?.first
+            val nextTiming = parsed?.second
             if (outcome.isFailure) {
                 if (!pollFailureLogged) {
                     pollFailureLogged = true
@@ -557,6 +561,7 @@ fun PlayScreen(
                 hudClock.value = HudClock.from(next.frame, next.t)
                 judgementFlashes.value = next.judgements
                 keepCaptions.value = next.keeps
+                hudTiming.value = nextTiming
                 val current = hud
                 if (current == null || !current.hasSameScreenState(next)) {
                     hud = next.screenSnapshot()
@@ -691,6 +696,12 @@ fun PlayScreen(
                 }
             }
         }
+        if (settings.showTiming && (hud?.phase == Phase.PLAYING || hud?.phase == Phase.PAUSED)) {
+            TimingHud(
+                timingState = hudTiming,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 36.dp),
+            )
+        }
         if (hud?.phase == Phase.PLAYING || hud?.phase == Phase.PAUSED) {
             JudgementLayer(
                 frameState = hudFrame,
@@ -764,7 +775,17 @@ fun PlayScreen(
                         }
                         Phase.ENDED -> hud?.let {
                             ResultEntrance(it) { numberTick ->
-                                ResultBoard(it, numberTick, entry, state.song, sfx, onExit)
+                                ResultBoard(
+                                    it,
+                                    numberTick,
+                                    entry,
+                                    state.song,
+                                    sfx,
+                                    onExit,
+                                    hudTiming,
+                                    settings,
+                                    onSettings,
+                                )
                             }
                         }
                         Phase.PLAYING, Phase.PAUSED -> Unit
@@ -796,6 +817,32 @@ fun PlayScreen(
                     RbPlayer.nativeStop()
                     onExit()
                 },
+            )
+        }
+    }
+}
+
+/** Latest timing deviation and run average, isolated so 20 Hz updates only recompose this leaf. */
+@Composable
+private fun TimingHud(timingState: State<TimingState?>, modifier: Modifier = Modifier) {
+    val timing = timingState.value
+    if (timing != null && timing.samples > 0) {
+        Box(
+            modifier
+                .background(Color(0xA01A1410))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        ) {
+            Text(
+                stringResource(
+                    R.string.play_timing_hud,
+                    formatSignedMs(timing.lastMs),
+                    formatSignedMs(timing.meanMs),
+                    timing.samples,
+                ),
+                color = GameTheme.InkLight,
+                fontFamily = GameSerif,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
             )
         }
     }

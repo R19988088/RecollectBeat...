@@ -93,6 +93,12 @@ impl Sink {
 }
 
 impl AudioSink for Sink {
+    /// The real mixer stream reports DAC anchors into the clock, so the audio position drives
+    /// chart time on a device.
+    fn drives_clock(&self) -> bool {
+        true
+    }
+
     fn trigger_sfx(&self, key: &str, gain: f32) -> bool {
         // A bank lock poisoned by a failed install must not silence every later hit.
         // The guard is scoped to the lookup only — queueing must not hold it.

@@ -13,31 +13,24 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.abs
 
-private fun slotMatrix(track: ScorePanelTrack?, frame: ScorePanelFrame?, name: String, x: Float, y: Float): Matrix? {
-    val slot = frame?.slots?.get(name)
+private fun panelMatrix(track: ScorePanelTrack?, frame: ScorePanelFrame?): Matrix? {
+    val slot = frame?.slots?.get("music")
     if (slot != null) return slot.matrix.takeIf { slot.alpha > 0f }
-    if (name in track?.names.orEmpty()) return null
-    return Matrix().apply { setTranslate(x, y) }
+    if ("music" in track?.names.orEmpty()) return null
+    return Matrix().apply { setTranslate(384f, 247f) }
 }
 
-/** Canvas perspective is invisible to Compose hit testing. Invert the same
- * card and button matrices for a projected skin, in cabinet coordinates. */
+/** Canvas perspective is invisible to Compose hit testing. Invert the panel matrix
+ * and hit-test the fixed result buttons in panel-local coordinates. */
 @Composable
 internal fun rememberResultButtons(
-    root: ScorePanelTrack?, rootFrame: ScorePanelFrame?, music: ScorePanelTrack?, musicFrame: ScorePanelFrame?,
+    root: ScorePanelTrack?, rootFrame: ScorePanelFrame?,
     back: () -> Unit, retry: () -> Unit,
 ): Modifier {
-    val projected = rootFrame?.slots?.get("music")?.projective == true ||
-        musicFrame?.slots?.get("result_next_bt")?.projective == true
+    val projected = rootFrame?.slots?.get("music")?.projective == true
     if (!projected) return Modifier
-    val inverse by rememberUpdatedState(remember(root, rootFrame, music, musicFrame) {
-        val panel = slotMatrix(root, rootFrame, "music", 384f, 247f)
-        val button = slotMatrix(music, musicFrame, "result_next_bt", 616f, 207f)
-        if (panel == null || button == null) null else Matrix(panel).run {
-            preTranslate(-376f, -135f)
-            preConcat(button)
-            Matrix().takeIf { invert(it) }
-        }
+    val inverse by rememberUpdatedState(remember(root, rootFrame) {
+        panelMatrix(root, rootFrame)?.let { panel -> Matrix().takeIf { panel.invert(it) } }
     })
     val onBack by rememberUpdatedState(back)
     val onRetry by rememberUpdatedState(retry)
@@ -45,10 +38,13 @@ internal fun rememberResultButtons(
         fun buttonAt(position: Offset): Int {
             val x = position.x * 768f / size.width
             val y = position.y * 1360f / size.height
-            if (abs(x - 570f) <= 120f && abs(y - 1145f) <= 45f) return 2
             val point = floatArrayOf(x, y)
             inverse?.mapPoints(point) ?: return 0
-            return if (abs(point[0]) <= 120f && abs(point[1]) <= 45f) 1 else 0
+            val lx = point[0] + 376f
+            val ly = point[1] + 135f
+            if (abs(lx - 616f) <= 112f && abs(ly - 133f) <= 39f) return 2
+            if (abs(lx - 616f) <= 112f && abs(ly - 221f) <= 39f) return 1
+            return 0
         }
         awaitEachGesture {
             val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)

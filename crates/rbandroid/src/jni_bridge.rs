@@ -339,6 +339,7 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeLoadSong<'local>(
     show_opponent: jboolean,
     autoplay: jboolean,
     judge_area_percent: jint,
+    audio_offset_ms: jint,
 ) -> JString<'local> {
     let Some(dir) = java_string(&mut env, &dir) else {
         return string_error(&mut env, "invalid directory string");
@@ -400,6 +401,10 @@ extern "system" fn Java_io_recollectbeat_player_RbPlayer_nativeLoadSong<'local>(
                 i32::from(rbsim::JUDGE_AREA_MIN_PERCENT),
                 i32::from(rbsim::JUDGE_AREA_MAX_PERCENT),
             ) as u16,
+            audio_offset_ms: audio_offset_ms.clamp(
+                rbviewer_core::AUDIO_OFFSET_MIN_MS,
+                rbviewer_core::AUDIO_OFFSET_MAX_MS,
+            ),
             pcm,
         })));
         Ok(if delivered {

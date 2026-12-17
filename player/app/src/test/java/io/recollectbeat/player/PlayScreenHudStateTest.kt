@@ -112,4 +112,61 @@ class PlayScreenHudStateTest {
         assertEquals("-5.918", formatHudTime(clock.timeMillis))
         assertEquals(0L, HudClock.from(1, Double.NaN).timeMillis)
     }
+
+    @Test
+    fun timing_and_calibration_fields_parse_separately_without_dev_ms_judgements() {
+        val json = """
+            {
+              "session": 7,
+              "phase": "playing",
+              "frame": 120,
+              "t": 2.345,
+              "score": 10,
+              "combo": 2,
+              "max_combo": 2,
+              "display_score": 10,
+              "just": 2,
+              "great": 1,
+              "good": 0,
+              "keep": 0,
+              "miss": 0,
+              "objects": 3,
+              "total": 16,
+              "judgements": [
+                {"frame": 120, "note": 3, "grade": "JUST", "x": 128, "y": 1098}
+              ],
+              "timing": {
+                "samples": 3,
+                "min_samples": 50,
+                "last_ms": 16.6667,
+                "mean_ms": 0.0,
+                "median_ms": 0.0,
+                "early": 0,
+                "on_time": 3,
+                "late": 0
+              },
+              "calibration": {"status": "insufficient"},
+              "audio_driven": true,
+              "timing_contaminated": false,
+              "run_offset_ms": 20
+            }
+        """.trimIndent()
+
+        val hud = requireNotNull(HudState.parse(json))
+        assertEquals(1, hud.judgements.size)
+        assertEquals("JUST", hud.judgements.single().grade)
+        assertTrue(hud.hasSameScreenState(hud.screenSnapshot()))
+        assertTrue(hud.screenSnapshot().judgements.isEmpty())
+        assertTrue(hud.hasSameScreenState(hud.copy(judgements = emptyList())))
+
+        val timing = requireNotNull(TimingState.parse(json))
+        assertEquals(3, timing.samples)
+        assertEquals(CalibrationState.Insufficient, timing.calibration)
+        assertEquals(20, timing.runOffsetMs)
+
+        val withoutTiming = requireNotNull(HudState.parse(json.replace("\"timing\": {", "\"ignored\": {")))
+        assertEquals(hud.hasSameScreenState(withoutTiming), true)
+        assertFalse(json.contains("dev_ms"))
+        assertFalse(hud.judgements.any { it.key.contains("dev_ms") })
+    }
 }

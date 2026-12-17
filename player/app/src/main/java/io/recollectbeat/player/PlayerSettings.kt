@@ -49,6 +49,8 @@ data class PlayerSettings(
     /** 量表规则；默认标准 CLEAR GAUGE（与难度无关）。 */
     val gaugeRule: GaugeRule = GaugeRule.Standard,
     val audioOffsetMs: Int = 0,
+    /** Show judgement timing deviation in the play HUD, result summary and calibration hints. */
+    val showTiming: Boolean = true,
     val playColor: PlayColor = PlayColor.Red,
     val uiSounds: Boolean = true,
     val noteSizeSteps: Int = 0,
@@ -131,6 +133,8 @@ data class PlayerSettings(
         const val NOTE_SIZE_STEP = 0.1f
         const val SFX_VOLUME_MIN = 0
         const val SFX_VOLUME_MAX = 100
+        const val AUDIO_OFFSET_MIN = -300
+        const val AUDIO_OFFSET_MAX = 300
 
         fun load(context: Context): PlayerSettings =
             loadFrom(prefs(context)) { prefix, count -> scanAnimStyles(context, prefix, count) }
@@ -141,7 +145,9 @@ data class PlayerSettings(
         ): PlayerSettings = PlayerSettings(
             hiSpeed = prefs.getFloat("hi_speed", 1.5f).coerceIn(HI_SPEED_MIN, HI_SPEED_MAX),
             gaugeRule = GaugeRule.fromSaved(prefs.getInt("gauge_rule", 0)),
-            audioOffsetMs = prefs.getInt("audio_offset_ms", 0),
+            audioOffsetMs = prefs.getInt("audio_offset_ms", 0)
+                .coerceIn(AUDIO_OFFSET_MIN, AUDIO_OFFSET_MAX),
+            showTiming = prefs.getBoolean("show_timing", true),
             playColor = PlayColor.fromSaved(prefs.getInt("player_side", PlayColor.Red.savedValue)),
             uiSounds = prefs.getBoolean("ui_sounds", true),
             noteSizeSteps = prefs.getInt("note_size_steps", 0)
@@ -199,6 +205,7 @@ data class PlayerSettings(
             .putFloat("hi_speed", hiSpeed)
             .putInt("gauge_rule", gaugeRule.savedValue)
             .putInt("audio_offset_ms", audioOffsetMs)
+            .putBoolean("show_timing", showTiming)
             .putInt("player_side", playColor.savedValue)
             .putBoolean("ui_sounds", uiSounds)
             .putInt("note_size_steps", noteSizeSteps)

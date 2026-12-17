@@ -13,7 +13,7 @@ use rbviewer_core::playback::{
 };
 use rbviewer_core::{
     time_at_frame, CaptionRows, LocalSoundFrames, Mode, Options, Playback, PointerAction,
-    PointerEvent, PointerTracker, Scene, DEFAULT_SEED,
+    PointerEvent, PointerTracker, Scene, AUDIO_OFFSET_MAX_MS, AUDIO_OFFSET_MIN_MS, DEFAULT_SEED,
 };
 
 use crate::input::{RawTouch, TouchAction};
@@ -70,6 +70,11 @@ pub trait AudioSink {
     fn release_sfx_loop_at(&self, loop_id: &str, stream_frame: u64) {
         let _ = stream_frame;
         self.release_sfx_loop(loop_id);
+    }
+    /// Whether this sink's stream position actually drives the chart clock. Real device audio
+    /// reports true; silent and recorder sinks keep the monotonic fallback and report false.
+    fn drives_clock(&self) -> bool {
+        false
     }
     /// Drop every keyed loop at once (session end/restart).
     fn release_all_sfx_loops(&self) {}
@@ -130,6 +135,19 @@ impl HudCounts {
     fn in_field(self) -> bool {
         self == Self::InField
     }
+}
+
+/// Portable play-session configuration shared by the render thread, tests and the JNI loader.
+#[derive(Debug, Clone, Copy)]
+pub struct SessionSetup {
+    pub player_side: u8,
+    pub hi_speed: f32,
+    pub gauge_mode: rbsim::GaugeMode,
+    pub opponent: OpponentVisibility,
+    pub autoplay: AutoPlay,
+    pub judge_area_percent: u16,
+    pub audio_offset_ms: i32,
+    pub ready_frames: i32,
 }
 
 impl SilentSink {
@@ -255,6 +273,14 @@ pub struct Session {
     difficulty: String,
     /// Number of chart objects the local player judges. Fixed for the loaded chart.
     local_objects: usize,
+    /// Current user audio offset in milliseconds (clamped to the shared ±300 range).
+    user_offset_ms: i32,
+    /// Offset baseline of the active run; `None` in Ready (no run started yet).
+    run_offset_ms: Option<i32>,
+    /// Offset changed (or audio source changed) while the run was live: calibration disabled.
+    timing_contaminated: bool,
+    /// Whether the sink's stream drove the chart clock for this session.
+    audio_driven: bool,
 }
 
 /// Running statistics of touch-to-step latency, logged periodically.
@@ -346,6 +372,41 @@ impl Session {
         ready_frames: i32,
         make_audio: impl FnOnce(f64) -> Box<dyn AudioSink>,
     ) -> Result<Session, String> {
+        Self::with_setup(
+            loaded,
+            SessionSetup {
+                player_side,
+                hi_speed,
+                gauge_mode,
+                opponent,
+                autoplay,
+                judge_area_percent,
+                audio_offset_ms: 0,
+                ready_frames,
+            },
+            make_audio,
+        )
+    }
+
+    /// Build a session from the portable setup struct. The user audio offset is clamped to the
+    /// shared ±300 ms range and applied to the clock before the first play, so the initial
+    /// lead-in, scheduled effects and touch timestamps all share the same offset.
+    pub fn with_setup(
+        loaded: LoadedSong,
+        setup: SessionSetup,
+        make_audio: impl FnOnce(f64) -> Box<dyn AudioSink>,
+    ) -> Result<Session, String> {
+        let SessionSetup {
+            player_side,
+            hi_speed,
+            gauge_mode,
+            opponent,
+            autoplay,
+            judge_area_percent,
+            audio_offset_ms,
+            ready_frames,
+        } = setup;
+        let audio_offset_ms = audio_offset_ms.clamp(AUDIO_OFFSET_MIN_MS, AUDIO_OFFSET_MAX_MS);
         // Normal play keeps the arcade's two-sided presentation. creates both
         // `jr_gauge_tubu` and `jr_gauge_rival`, and creates the YOU/RIVAL score
         // actors before choosing the 1P or 2P variant. Solo play can hide the upper half
@@ -388,7 +449,9 @@ impl Session {
             .filter(|note| note.is_local())
             .count();
         let audio = make_audio(lead_s);
-        let clock = ClockModel::new(audio.sample_rate(), lead_s);
+        let audio_driven = audio.drives_clock();
+        let mut clock = ClockModel::new(audio.sample_rate(), lead_s);
+        clock.set_user_offset_s(f64::from(audio_offset_ms) / 1000.0);
         Ok(Session {
             playback,
             collection: None,
@@ -417,6 +480,10 @@ impl Session {
             artist: loaded.summary.artist,
             difficulty: loaded.summary.difficulty,
             local_objects,
+            user_offset_ms: audio_offset_ms,
+            run_offset_ms: None,
+            timing_contaminated: false,
+            audio_driven,
         })
     }
 
@@ -457,9 +524,11 @@ impl Session {
         self.playback.options().shows_opponent()
     }
 
-    /// Transport time in seconds, including the silent lead-in and any imported READY clip.
+    /// Transport time in seconds, including the silent lead-in, imported READY clip and the
+    /// user audio offset that the clock subtracts from the audio position.
     pub fn chart_time(&self) -> f64 {
-        self.chart_t.unwrap_or(-self.lead_s)
+        self.chart_t
+            .unwrap_or(-self.lead_s - self.clock.user_offset_s())
     }
 
     pub fn first_time(&self) -> f64 {
@@ -501,6 +570,8 @@ impl Session {
                 self.clock.anchor(anchor);
                 self.rebase_clock_on_anchor = true;
                 self.phase = Phase::Playing;
+                self.run_offset_ms = Some(self.user_offset_ms);
+                self.timing_contaminated = false;
             }
             Phase::Ended => {
                 self.result = None;
@@ -520,6 +591,8 @@ impl Session {
                 self.clock.anchor(anchor);
                 self.rebase_clock_on_anchor = true;
                 self.phase = Phase::Playing;
+                self.run_offset_ms = Some(self.user_offset_ms);
+                self.timing_contaminated = false;
             }
             Phase::Playing => {}
         }
@@ -539,9 +612,10 @@ impl Session {
         if self.phase != Phase::Paused {
             return;
         }
-        let chart_frames = ((self.chart_time() + self.lead_s) * f64::from(self.audio.sample_rate()))
-            .round()
-            .max(0.0) as u64;
+        let chart_frames = ((self.chart_time() + self.lead_s + self.clock.user_offset_s())
+            * f64::from(self.audio.sample_rate()))
+        .round()
+        .max(0.0) as u64;
         let anchor = self.audio.resume(now_ns, chart_frames);
         // The song resumes at a different position than the monotonic clock predicts, so the
         // model is rebuilt from this anchor instead of smoothing it in.
@@ -567,6 +641,8 @@ impl Session {
         self.chart_t = None;
         self.phase = Phase::Ready;
         self.result = None;
+        self.run_offset_ms = None;
+        self.timing_contaminated = false;
         Ok(())
     }
 
@@ -619,9 +695,20 @@ impl Session {
         self.tracker.push(event);
     }
 
-    /// User calibration offset in milliseconds; applied live, mid-run included.
+    /// User calibration offset in milliseconds; applied live, mid-run included. A change while
+    /// a run is Playing or Paused marks that run's timing samples as contaminated; Ready and
+    /// Ended runs keep their samples clean (the next play captures the new baseline).
     pub fn set_user_offset_ms(&mut self, ms: i32) {
-        self.clock.set_user_offset_s(f64::from(ms) / 1000.0);
+        let offset_ms = ms.clamp(AUDIO_OFFSET_MIN_MS, AUDIO_OFFSET_MAX_MS);
+        self.clock.set_user_offset_s(f64::from(offset_ms) / 1000.0);
+        self.user_offset_ms = offset_ms;
+        if self
+            .run_offset_ms
+            .is_some_and(|baseline| baseline != offset_ms)
+            && matches!(self.phase, Phase::Playing | Phase::Paused)
+        {
+            self.timing_contaminated = true;
+        }
     }
 
     /// Feed new audio anchors, map `now_ns` (CLOCK_MONOTONIC) to chart time and step the simulation.

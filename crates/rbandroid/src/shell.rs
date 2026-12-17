@@ -107,6 +107,8 @@ pub struct LoadSong {
     pub autoplay: bool,
     /// Judgement rectangle scale in percent (50..=150), a load-time play option.
     pub judge_area_percent: u16,
+    /// Initial user audio offset in milliseconds (clamped in the session setup).
+    pub audio_offset_ms: i32,
     pub pcm: Option<Arc<Pcm>>,
 }
 

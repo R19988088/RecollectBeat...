@@ -135,6 +135,31 @@ class LocalizationTest {
     }
 
     @Test
+    fun player_settings_audio_offset_and_show_timing_round_trip_and_clamp() {
+        val prefs = InMemorySharedPreferences()
+        PlayerSettings().copy(audioOffsetMs = 123, showTiming = false).saveTo(prefs)
+        assertEquals(123, prefs.getInt("audio_offset_ms", 0))
+        assertEquals(false, prefs.getBoolean("show_timing", true))
+        val loaded = PlayerSettings.loadFrom(prefs) { _, _ -> emptyList() }
+        assertEquals(123, loaded.audioOffsetMs)
+        assertEquals(false, loaded.showTiming)
+
+        assertEquals(-300, PlayerSettings.AUDIO_OFFSET_MIN)
+        assertEquals(300, PlayerSettings.AUDIO_OFFSET_MAX)
+        for ((stored, clamped) in listOf(9999 to 300, -9999 to -300, 300 to 300, -300 to -300)) {
+            val clampedPrefs = InMemorySharedPreferences()
+            clampedPrefs.edit().putInt("audio_offset_ms", stored).apply()
+            val settings = PlayerSettings.loadFrom(clampedPrefs) { _, _ -> emptyList() }
+            assertEquals(clamped, settings.audioOffsetMs)
+            assertTrue(settings.showTiming)
+        }
+
+        val defaults = PlayerSettings.loadFrom(InMemorySharedPreferences()) { _, _ -> emptyList() }
+        assertEquals(0, defaults.audioOffsetMs)
+        assertTrue(defaults.showTiming)
+    }
+
+    @Test
     fun ui_bitmap_lookup_prefers_archive_then_skin_ui_then_bundled_with_fallbacks() {
         val root = Files.createTempDirectory("rb-ui-bitmap-test").toFile()
         try {
@@ -254,6 +279,19 @@ class LocalizationTest {
         assertTrue(
             "raw percent allowlist refers to missing keys",
             stringKeySets[0].containsAll(RAW_PERCENT_STRINGS),
+        )
+        assertTrue(
+            "audio offset / timing settings keys missing",
+            stringKeySets[0].containsAll(
+                setOf(
+                    "settings_audio_offset_hint",
+                    "settings_audio_offset_reset",
+                    "settings_audio_offset_decrease",
+                    "settings_audio_offset_increase",
+                    "settings_show_timing",
+                    "settings_show_timing_hint",
+                ),
+            ),
         )
 
         for (name in stringKeySets[0]) {

@@ -1999,17 +1999,75 @@ private fun SettingsDialog(
                 if (page == 3) {
                 SettingsGroup(stringResource(R.string.settings_calibration_group))
 
-                SettingsLabel(stringResource(R.string.settings_audio_offset_value, settings.audioOffsetMs))
+                val offsetMin = PlayerSettings.AUDIO_OFFSET_MIN
+                val offsetMax = PlayerSettings.AUDIO_OFFSET_MAX
+                val decreaseOffset = stringResource(R.string.settings_audio_offset_decrease)
+                val increaseOffset = stringResource(R.string.settings_audio_offset_increase)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel(
+                        stringResource(R.string.settings_audio_offset_value, settings.audioOffsetMs),
+                        Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = {
+                            onChange(
+                                settings.copy(
+                                    audioOffsetMs = (settings.audioOffsetMs - 1)
+                                        .coerceIn(offsetMin, offsetMax),
+                                ),
+                            )
+                        },
+                        enabled = settings.audioOffsetMs > offsetMin,
+                        modifier = Modifier.semantics { contentDescription = decreaseOffset },
+                    ) {
+                        Text("−1", color = GameTheme.Gold, fontFamily = GameSerif)
+                    }
+                    TextButton(
+                        onClick = { onChange(settings.copy(audioOffsetMs = 0)) },
+                    ) {
+                        Text(
+                            stringResource(R.string.settings_audio_offset_reset),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            onChange(
+                                settings.copy(
+                                    audioOffsetMs = (settings.audioOffsetMs + 1)
+                                        .coerceIn(offsetMin, offsetMax),
+                                ),
+                            )
+                        },
+                        enabled = settings.audioOffsetMs < offsetMax,
+                        modifier = Modifier.semantics { contentDescription = increaseOffset },
+                    ) {
+                        Text("+1", color = GameTheme.Gold, fontFamily = GameSerif)
+                    }
+                }
                 SettingsHint(stringResource(R.string.settings_audio_offset_hint))
                 Slider(
                     value = settings.audioOffsetMs.toFloat(),
                     onValueChange = { raw ->
-                        val stepped = (raw / 5f).toInt() * 5
-                        onChange(settings.copy(audioOffsetMs = stepped))
+                        onChange(
+                            settings.copy(
+                                audioOffsetMs = raw.roundToInt().coerceIn(offsetMin, offsetMax),
+                            ),
+                        )
                     },
-                    valueRange = -100f..100f,
-                    steps = 39,
+                    valueRange = offsetMin.toFloat()..offsetMax.toFloat(),
+                    steps = 599,
                 )
+
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel(stringResource(R.string.settings_show_timing), Modifier.weight(1f))
+                    Switch(
+                        checked = settings.showTiming,
+                        onCheckedChange = { onChange(settings.copy(showTiming = it)) },
+                    )
+                }
+                SettingsHint(stringResource(R.string.settings_show_timing_hint))
 
                 SettingsGroup(stringResource(R.string.settings_debug_group))
 

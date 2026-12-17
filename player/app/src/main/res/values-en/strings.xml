@@ -144,7 +144,12 @@
     <string name="settings_ui_sounds">UI Sounds</string>
     <string name="settings_calibration_group">Calibration</string>
     <string name="settings_audio_offset_value">Audio Offset %1$d ms</string>
-    <string name="settings_audio_offset_hint">Positive = later notes; raise if early</string>
+    <string name="settings_audio_offset_hint">Positive delays notes, negative makes them earlier (-300 to 300 ms); raise if early</string>
+    <string name="settings_audio_offset_reset">Reset</string>
+    <string name="settings_audio_offset_decrease">Decrease 1 ms</string>
+    <string name="settings_audio_offset_increase">Increase 1 ms</string>
+    <string name="settings_show_timing">Show Timing Deviation</string>
+    <string name="settings_show_timing_hint">Show timing deviation in play, results, and calibration hints</string>
     <string name="settings_debug_group">Debug</string>
     <string name="settings_debug_mode">Debug Mode</string>
     <string name="settings_debug_mode_hint">Shows time/frame and snapshot export</string>
@@ -225,6 +230,7 @@
     <string name="play_ready_start_directly">Skip READY next time</string>
 
     <!-- Result -->
+    <string name="play_timing_hud">Deviation %1$s ms · Avg %2$s ms · n=%3$d</string>
     <string name="result_title">Result</string>
     <string name="result_autoplay_note">Autoplay · Not saved</string>
     <string name="result_judge_area">Judge Area %1$d%%</string>
@@ -233,4 +239,24 @@
     <string name="result_player">Player</string>
     <string name="result_skip_animation">Skip Result Animation</string>
     <string name="result_collection_description">JUST COLLECTION, Red %1$d/%2$d, Blue %3$d/%4$d</string>
+    <string name="result_timing_summary">Avg %1$s ms · Median %2$s ms · n=%3$d</string>
+    <string name="result_timing_counts">Early %1$d · On-time %2$d · Late %3$d</string>
+    <string name="result_timing_suggestion">Suggested audio offset %1$d ms (current %2$d ms, n=%3$d)</string>
+    <string name="result_timing_apply">Apply Suggestion</string>
+    <string name="result_timing_dismiss">Dismiss</string>
+    <string name="result_timing_apply_title">Apply calibration suggestion?</string>
+    <string name="result_timing_apply_body">Change the audio offset from %1$d ms to %2$d ms? It is saved immediately for later play.</string>
+    <string name="result_timing_insufficient">Not enough timing hits (%1$d/%2$d) for a suggestion</string>
+    <string name="result_timing_no_audio">Song audio is unavailable or not driving the clock; audio offset calibration is disabled</string>
+    <string name="result_timing_mixed_offset">Audio offset changed during this run; restart a run to calibrate</string>
+    <string name="result_timing_ok">Current offset already fits this play</string>
+    <string name="result_timing_limited">Suggested offset %1$d ms is outside the allowed range</string>
+    <string name="result_timing_applied">Applied: audio offset %1$d ms</string>
+    <string name="result_timing_title">TIMING CALIBRATION</string>
+    <string name="result_timing_samples">SAMPLES</string>
+    <string name="result_timing_avg">Avg %1$s ms</string>
+    <string name="result_timing_median">Median %1$s ms</string>
+    <string name="result_timing_current">Current offset %1$d ms</string>
+    <string name="result_timing_summary_only">No calibration suggestion for this run</string>
+    <string name="result_timing_dismissed">Calibration suggestion dismissed</string>
 </resources>

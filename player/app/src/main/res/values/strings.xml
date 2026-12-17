@@ -142,7 +142,12 @@
     <string name="settings_ui_sounds">界面音效</string>
     <string name="settings_calibration_group">校准</string>
     <string name="settings_audio_offset_value">音频偏移 %1$d ms</string>
-    <string name="settings_audio_offset_hint">正值延后音符，偏早时调大</string>
+    <string name="settings_audio_offset_hint">正值延后音符，负值提前（范围 -300 至 +300 ms），偏早时调大</string>
+    <string name="settings_audio_offset_reset">重置</string>
+    <string name="settings_audio_offset_decrease">减少 1 ms</string>
+    <string name="settings_audio_offset_increase">增加 1 ms</string>
+    <string name="settings_show_timing">显示判定偏差</string>
+    <string name="settings_show_timing_hint">在游玩画面、结算与校准建议中显示判定偏差</string>
     <string name="settings_debug_group">调试</string>
     <string name="settings_debug_mode">调试模式</string>
     <string name="settings_debug_mode_hint">显示时间与帧数，支持导出快照</string>
@@ -222,6 +227,7 @@
     <string name="play_ready_start_directly">下次直接开始</string>
 
     <!-- Result -->
+    <string name="play_timing_hud">偏差 %1$s ms · 平均 %2$s ms · n=%3$d</string>
     <string name="result_title">结算</string>
     <string name="result_autoplay_note">自动游玩 · 不记录成绩</string>
     <string name="result_judge_area">判定范围 %1$d%%</string>
@@ -230,4 +236,24 @@
     <string name="result_player">玩家</string>
     <string name="result_skip_animation">跳过结算动画</string>
     <string name="result_collection_description">JUST COLLECTION，红 %1$d/%2$d，蓝 %3$d/%4$d</string>
+    <string name="result_timing_summary">平均 %1$s ms · 中位 %2$s ms · n=%3$d</string>
+    <string name="result_timing_counts">早 %1$d · 正点 %2$d · 晚 %3$d</string>
+    <string name="result_timing_suggestion">建议音频偏移 %1$d ms（当前 %2$d ms，n=%3$d）</string>
+    <string name="result_timing_apply">应用建议</string>
+    <string name="result_timing_dismiss">忽略</string>
+    <string name="result_timing_apply_title">应用校准建议？</string>
+    <string name="result_timing_apply_body">将音频偏移从 %1$d ms 调整为 %2$d ms 并立即保存，用于之后的游玩。</string>
+    <string name="result_timing_insufficient">本局命中样本不足（%1$d/%2$d），未生成校准建议</string>
+    <string name="result_timing_no_audio">曲目音频不可用或未参与时钟，无法校准音频偏移</string>
+    <string name="result_timing_mixed_offset">本局中修改过音频偏移，重新开始一局后再校准</string>
+    <string name="result_timing_ok">当前偏移已适合本局</string>
+    <string name="result_timing_limited">建议偏移 %1$d ms 超出范围，无法应用</string>
+    <string name="result_timing_applied">已应用：音频偏移 %1$d ms</string>
+    <string name="result_timing_title">延迟校准</string>
+    <string name="result_timing_samples">样本</string>
+    <string name="result_timing_avg">平均 %1$s ms</string>
+    <string name="result_timing_median">中位 %1$s ms</string>
+    <string name="result_timing_current">当前偏移 %1$d ms</string>
+    <string name="result_timing_summary_only">本局暂无校准建议</string>
+    <string name="result_timing_dismissed">已忽略校准建议</string>
 </resources>
