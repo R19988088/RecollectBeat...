@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="102" height="20" viewBox="0 0 102 20">
+<defs>
+  <linearGradient id="mcb0_en_paper" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="0.35" stop-color="#FBF8F1"/>
+    <stop offset="1" stop-color="#F4EFE3"/>
+  </linearGradient>
+  <linearGradient id="mcb0_en_paper_card" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFDF9"/>
+    <stop offset="1" stop-color="#FBF8F1"/>
+  </linearGradient>
+  <linearGradient id="mcb0_en_gold_hair" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#E8D29B"/>
+    <stop offset="0.45" stop-color="#C7A65E"/>
+    <stop offset="1" stop-color="#94763B"/>
+  </linearGradient>
+  <linearGradient id="mcb0_en_gold_smooth" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFBF0"/>
+    <stop offset="0.45" stop-color="#E8D29B"/>
+    <stop offset="1" stop-color="#C7A65E"/>
+  </linearGradient>
+</defs>
+  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb0_en_paper_card)" stroke="#C7A65E" stroke-width="0.95"/>
+  <rect x="1.8" y="1.8" width="98.4" height="16.4" rx="8.2" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
+  <g transform="translate(51 10.2) scale(0.92 1) translate(-51 -10.2)">
+    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='DejaVu Serif, Georgia, "Times New Roman", serif' font-weight="bold" font-size="9"
+      fill="#6A23A3">Switch to Skill Rate</text>
+  </g>
+</svg>

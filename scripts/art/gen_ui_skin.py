@@ -399,15 +399,25 @@ def gen_buttons() -> None:
     liquid_glass_pill("main_decide_bt_base", 230, 80, T.AMETHYST_70, T.AMETHYST_60, T.AMETHYST_20, T.AMETHYST_90)
     liquid_glass_pill("select_close_bt", 224, 74, T.SAPPHIRE_70, T.SAPPHIRE_60, T.SAPPHIRE_20, T.SAPPHIRE_90)
 
-    for idx, label in [(0, "切至技巧分"), (1, "切至等级")]:
-        defs_cb = T.paper_defs(f"mcb{idx}")
-        body_cb = f"""  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#mcb{idx}_paper_card)" stroke="{T.GOLD_60}" stroke-width="0.95"/>
+    change_buttons = [
+        # index, asset suffix, label, font stack, font size, horizontal scale
+        (0, "", "切至技巧系数", T.CJK_SERIF_STACK, 11, 0.92),
+        (1, "", "切至等级", T.CJK_SERIF_STACK, 11, 0.92),
+        (0, "_en", "Switch to Skill Rate", T.SERIF_STACK, 9, 0.92),
+        (1, "_en", "Switch to Level", T.SERIF_STACK, 9, 0.92),
+        (0, "_ja", "スキルレート表示に切替", T.CJK_SERIF_STACK, 8.5, 0.92),
+        (1, "_ja", "レベル表示に切替", T.CJK_SERIF_STACK, 8.5, 0.92),
+    ]
+    for idx, suffix, label, font_stack, font_size, scale_x in change_buttons:
+        uid = f"mcb{idx}{suffix}"
+        defs_cb = T.paper_defs(uid)
+        body_cb = f"""  <rect x="0.8" y="0.8" width="100.4" height="18.4" rx="9.2" fill="url(#{uid}_paper_card)" stroke="{T.GOLD_60}" stroke-width="0.95"/>
   <rect x="1.8" y="1.8" width="98.4" height="16.4" rx="8.2" fill="none" stroke="#FFFFFF" stroke-width="0.7" opacity="0.85"/>
-  <g transform="translate(51 10.2) scale(0.92 1) translate(-51 -10.2)">
-    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='{T.CJK_SERIF_STACK}' font-weight="bold" font-size="11"
+  <g transform="translate(51 10.2) scale({scale_x} 1) translate(-51 -10.2)">
+    <text x="51" y="10.4" text-anchor="middle" dominant-baseline="central" font-family='{font_stack}' font-weight="bold" font-size="{font_size}"
       fill="{T.AMETHYST_40}">{label}</text>
   </g>"""
-        write_ui(f"main_change_bt_{idx:02d}", T.svg_doc(102, 20, body_cb, defs_cb))
+        write_ui(f"main_change_bt_{idx:02d}{suffix}", T.svg_doc(102, 20, body_cb, defs_cb))
 
 
 # ---------------------------------------------------------------------------
