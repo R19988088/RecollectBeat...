@@ -1275,6 +1275,76 @@ async function main() {
         audioKind: 'song',
       });
 
+      const pendingOwners = await evaluate(
+        cdp,
+        sessionId,
+        `(async () => {
+          const proto = (window.AudioContext || window.webkitAudioContext).prototype;
+          const original = proto.decodeAudioData;
+          const deferred = [];
+          let intercept = true;
+          proto.decodeAudioData = function (...args) {
+            if (!intercept) return original.apply(this, args);
+            return new Promise((resolve, reject) => {
+              deferred.push(() => original.apply(this, args).then(resolve, reject));
+            });
+          };
+          try {
+            const toggle = document.getElementById('useSongAudio');
+            const pending = window.__rbViewer.loadSong('synthetic', 'h');
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event('change', { bubbles: true }));
+            toggle.checked = true;
+            toggle.dispatchEvent(new Event('change', { bubbles: true }));
+            const deadline = Date.now() + 2000;
+            while (deferred.length < 2 && Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            const queued = deferred.length;
+            if (deferred.length > 0) {
+              deferred.shift()();
+              await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+            const transport = window.__rbViewer.transport();
+            const disabled = document.getElementById('playPause').disabled;
+            const playRequest = window.__rbViewer.play();
+            const playing = window.__rbViewer.transport().playing;
+            await playRequest;
+            while (deferred.length > 0) deferred.shift()();
+            await pending;
+            let settled = false;
+            for (let i = 0; i < 200; i += 1) {
+              if (!window.__rbViewer.transport().audioPending) {
+                settled = true;
+                break;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+            return {
+              queued,
+              pendingAfterFirst: transport.audioPending,
+              disabledAfterFirst: disabled,
+              playingAfterFirst: playing,
+              settled,
+              finalPending: window.__rbViewer.transport().audioPending,
+              audioKind: window.__rbViewer.audio().kind,
+            };
+          } finally {
+            intercept = false;
+            proto.decodeAudioData = original;
+          }
+        })()`,
+      );
+      assert.deepEqual(pendingOwners, {
+        queued: 2,
+        pendingAfterFirst: true,
+        disabledAfterFirst: true,
+        playingAfterFirst: false,
+        settled: true,
+        finalPending: false,
+        audioKind: 'song',
+      });
+
       const audioPlayed = await evaluate(
         cdp,
         sessionId,

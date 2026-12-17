@@ -76,6 +76,7 @@ const state = {
   starting: false,
   audioPending: false,
   audioLoadToken: 0,
+  audioPendingOwners: new Set(),
   songLoadToken: 0,
   clockToken: 0,
   seeking: false,
@@ -170,11 +171,9 @@ const audioView = new AudioView({
   onSongAudioChange: (enabled) => {
     state.useSongAudio = enabled;
     if (!enabled) {
-      // Closing song audio cancels any in-flight decode gate immediately; the old load promise
+      // Closing song audio cancels every in-flight decode gate immediately; old load promises
       // must not keep blocking play after the user turned audio off.
-      state.audioLoadToken += 1;
-      state.audioPending = false;
-      updateTransport();
+      clearAudioPending();
       audio.clear();
     }
     if (enabled) {
@@ -978,9 +977,7 @@ function updateTransport() {
 
 function invalidatePendingLoads() {
   state.songLoadToken += 1;
-  state.audioLoadToken += 1;
-  state.audioPending = false;
-  updateTransport();
+  clearAudioPending();
 }
 
 async function loadChartText(text, name, identity = name, isCurrent = null) {
@@ -1069,9 +1066,7 @@ async function loadSong(song, diff) {
   libraryView.reveal(song.id);
   const hasAudio = Boolean(state.useSongAudio && song.audio && song.dir);
   const loadToken = ++state.songLoadToken;
-  const pendingToken = ++state.audioLoadToken;
-  state.audioPending = hasAudio;
-  updateTransport();
+  const pendingToken = hasAudio ? beginAudioPending() : null;
   try {
     const loaded = await loadChartFromPath(
       chart.path,
@@ -1083,7 +1078,16 @@ async function loadSong(song, diff) {
     // Ring count follows the original difficulty split (docs/ui-design.md): BASIC/MEDIUM use
     // the two outer slots, HARD/WHITE HARD all three.
     state.viewer?.setRingXs(target === 'b' || target === 'm' ? [128, 640] : [128, 384, 640]);
-    await loadSongAudio(song);
+    // Claim a fresh slot for the decode: toggling audio during the chart fetch can invalidate
+    // the chart-phase owner while this load is still about to decode the song.
+    const decodePending = Boolean(state.useSongAudio && song.audio && song.dir)
+      ? beginAudioPending()
+      : null;
+    try {
+      await loadSongAudio(song);
+    } finally {
+      if (decodePending !== null) endAudioPending(decodePending);
+    }
     if (loadToken !== state.songLoadToken) return null;
     updateUrl(song.id, target);
     return loaded;
@@ -1091,12 +1095,7 @@ async function loadSong(song, diff) {
     setStatus('error.load_failed', { reason: errorDescriptor(error) }, true, true);
     return null;
   } finally {
-    // Only the newest load owns the pending flag; a superseded load must not clear it while a
-    // newer song's audio is still decoding.
-    if (pendingToken === state.audioLoadToken) {
-      state.audioPending = false;
-      updateTransport();
-    }
+    if (pendingToken !== null) endAudioPending(pendingToken);
   }
 }
 
@@ -1464,13 +1463,21 @@ function setAbLoop(a, b) {
 
 function beginAudioPending() {
   const token = ++state.audioLoadToken;
+  state.audioPendingOwners.add(token);
   state.audioPending = true;
   updateTransport();
   return token;
 }
 
 function endAudioPending(token) {
-  if (token !== state.audioLoadToken) return;
+  if (token == null || !state.audioPendingOwners.delete(token)) return;
+  state.audioPending = state.audioPendingOwners.size > 0;
+  updateTransport();
+}
+
+function clearAudioPending() {
+  state.audioLoadToken += 1;
+  state.audioPendingOwners.clear();
   state.audioPending = false;
   updateTransport();
 }
