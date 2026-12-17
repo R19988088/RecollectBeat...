@@ -154,18 +154,21 @@ Web 预览器中的事实契约。两端共用 `crates/rbviewer-core/src/timing.
   - 播放按钮禁用（`PlaybackView.updateTransport` 使用 `canPlay = loaded && !audioPending`）；
   - `PlaybackControlsView.togglePlayback` 与 `startClock` 均拒绝；Space / Enter / 调试
     `play()` 不会先用墙钟启动再切音频。
-- `state.audioPending` 由递增的 `audioLoadToken` 管理：`loadSong`、`loadAudioFile` 与非播放态
-  `onSongAudioChange(true)` 的解码都占用 pending；只有持有最新 token 的任务能在 `finally` 清除
-  pending。`songLoadToken` 使被后续 `loadSong` 取代的旧任务在应用谱面/音频前判定过期并返回
-  null（不触发 `decidePlay().then(startClock)`，也不清除新任务的 pending）；`loadChartFromPath`
-  与 `loadChartText` 在读取谱面/下一帧之后、应用前也会复检过期状态。任何不经 `loadSong` 的
-  独立谱面加载（`loadLocalChartFile`/拖放、`window.__rbViewer.loadChartText/loadChartPath`、
-  路由 `?chart=`、`clearChart`）都调用 `invalidatePendingLoads()`：递增 `songLoadToken` 与
-  `audioLoadToken`、立即清 `audioPending`，配合 `audio.clear()` 取消旧解码，使仍在等待的旧
-  `loadSong` 返回 null 且不会启动播放。`onSongAudioChange(false)` 立即递增 `audioLoadToken`、
-  清 `audioPending` 并 `audio.clear()`（取消在途解码），不会让旧 decode Promise 继续阻塞播放。
-  活动播放中打开 `onSongAudioChange(true)` 不阻塞当前播放，解码完成由 buffer 事件置污染。
-- `loadAudioFile` 在 `!state.playing` 时同样以 token 占用 `audioPending` 并在 `finally` 清除。
+- `state.audioPending` 由 `audioLoadToken` 发放的待解码槽位集合（`audioPendingOwners`）管理：
+  `loadSong`（谱面阶段与解码阶段各占一个槽位）、`loadAudioFile` 与非播放态
+  `onSongAudioChange(true)` 的解码各自 `beginAudioPending()` 占用槽位并在 `finally`
+  `endAudioPending(token)` 释放；仅当集合为空时清除 `audioPending`，并发解码不会因先完成的
+  旧任务提前放行播放。`songLoadToken` 使被后续 `loadSong` 取代的旧任务在应用谱面/音频前判定
+  过期并返回 null（不触发 `decidePlay().then(startClock)`，也不清除新任务的 pending）；
+  `loadChartFromPath` 与 `loadChartText` 在读取谱面/下一帧之后、应用前也会复检过期状态。任何
+  不经 `loadSong` 的独立谱面加载（`loadLocalChartFile`/拖放、
+  `window.__rbViewer.loadChartText/loadChartPath`、路由 `?chart=`、`clearChart`）都调用
+  `invalidatePendingLoads()`：递增 `songLoadToken` 并 `clearAudioPending()`（递增
+  `audioLoadToken`、清空槽位、立即清 `audioPending`），配合 `audio.clear()` 取消旧解码，使仍在
+  等待的旧 `loadSong` 返回 null 且不会启动播放。`onSongAudioChange(false)` 同样调用
+  `clearAudioPending()` 并 `audio.clear()`（取消在途解码），不会让旧 decode Promise 继续阻塞
+  播放。活动播放中打开 `onSongAudioChange(true)` 不阻塞当前播放，解码完成由 buffer 事件置污染。
+- `loadAudioFile` 在 `!state.playing` 时同样占用槽位并在 `finally` 释放。
 - `loadChartText` 的顺序固定为：`stopClock()` → `runState.reset()` →
   `timingView.resetRun()` → 无条件 `audio.clear()`（同时清除旧 `song` 与临时 `file` 音频）；
   这样 clear 事件到达时已不处于旧局。
@@ -191,7 +194,9 @@ Web 预览器中的事实契约。两端共用 `crates/rbviewer-core/src/timing.
   - `startNew({offsetMs, audioId, driving})` 显式清 `contaminated=false`、记录基线与源 id、清
     `audioEnded`/`samplesAtEnd`。
   - `resume({offsetMs, audioId, driving})` 保留本局基线；offset / audioId / driving 任一变化
-    置 `contaminated=true`，并更新当前字段。
+    置 `contaminated=true`，并更新当前字段。自然终局（`audioEnded=true`）后的暂停/恢复中
+    `driving=false` 视为预期（尾段无源可启）：不污染、不改写 `audioDriven`；其余字段仍按
+    变化规则处理。
   - `noteOffsetChange(offsetMs, {live})`：仅 `runStarted && live && offset != 基线` 置污染。
     单局内任何偏移变化（含校准建议 Apply）都使整局样本失去可校准性，后续样本继续累计但
     `CalibrationStatus` 恒为 `mixed_offset`，绝不产生基于混合样本的新 `delta_ms` 建议。
@@ -235,9 +240,9 @@ Web 预览器中的事实契约。两端共用 `crates/rbviewer-core/src/timing.
     `#timingCalibrationBody`，并清空动态文案。
   - 未开局（`runStarted=false`）或无 `timing`：校准状态显示 `timing.calibration_empty`，
     隐藏 HUD 与 Apply/Dismiss。
-  - 已开局：HUD 在 `samples > 0` 且存在 `last_ms` 时显示 `timing.hud`（最新/平均/n），
-    无 `last_ms` 时显示 `timing.hud_summary`，0 样本显示 `timing.hud_empty`；校准面板汇总
-    显示 `timing.calibration_summary`。
+  - 已开局：`samples == 0` 时 `#hudTiming` 与 `#timingCalibrationStatus` 均显示
+    `timing.hud_empty`；有样本时 HUD 在存在 `last_ms` 时显示 `timing.hud`（最新/平均/n），
+    否则显示 `timing.hud_summary`，校准面板状态显示 `timing.calibration_summary`。
   - 校准状态与优先级同 Rust/Android：`no_audio` / `mixed_offset` / `insufficient` 只显示
     原因，无 Apply；`ready` 时 `raw = runOffset + delta_ms`、`target = clamp(raw, ±300)`、
     `current = getOffsetMs()`：`applied && target==current` → `applied`；否则 `ignored` →

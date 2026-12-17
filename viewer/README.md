@@ -72,17 +72,19 @@ scripts/dev.sh # 构建并启动 http://127.0.0.1:8787/
   设置页音频区带 `#audioOffset`（`min=-300 max=300 step=1`）、`#audioOffsetReset` 与
   `#audioOffsetHint`；改动经 `AudioView.setOffsetMs` 写存储、更新 `AudioEngine.setUserOffset`、
   在播放时重启音源/重置 SFX 排程，并回调 `onOffsetChange(ms,{source})`。
-- 曲目音频加载期间 `state.audioPending=true`（由递增 `audioLoadToken` 管理，仅最新任务可清除）：
-  `loadSong` 先加载谱面再 `await loadSongAudio(song)`，`finally` 清除 pending；期间播放按钮
-  禁用（`PlaybackView.canPlay`），`startClock` / 键盘 / `PlaybackControlsView.togglePlayback`
+- 曲目音频加载期间 `state.audioPending=true`（`audioLoadToken` 发放的 `audioPendingOwners`
+  槽位集合；每个装载/解码任务各占一个槽位并在 `finally` 释放，集合为空才清除 pending）：
+  `loadSong` 在谱面阶段与解码阶段各占一个槽位，先加载谱面再 `await loadSongAudio(song)`；期间
+  播放按钮禁用（`PlaybackView.canPlay`），`startClock` / 键盘 / `PlaybackControlsView.togglePlayback`
   拒绝启动，避免先用墙钟再切音频；并发 `loadSong` 的旧任务由 `songLoadToken` 判定过期并返回
   null，不会提前清 pending 或触发启动。不经 `loadSong` 的独立谱面加载（本地/拖放谱面文件、
   调试 `loadChartText`/`loadChartPath`、路由 `?chart=`、`clearChart`）通过
-  `invalidatePendingLoads()` 递增 `songLoadToken`/`audioLoadToken` 并立即清 pending，配合
-  `audio.clear()` 取消在途解码，旧 `loadSong` 返回 null 且不会启动播放。`loadAudioFile` 与非播放
-  态 `onSongAudioChange(true)` 在解码期间也占用 pending，`onSongAudioChange(false)` 立即递增
-  `audioLoadToken`、清 pending 并 `audio.clear()`；`loadChartText` 先 `runState.reset()`/
-  `timingView.resetRun()` 再无条件 `audio.clear()`（同时清旧 song 与临时 file 音频）。
+  `invalidatePendingLoads()` 递增 `songLoadToken` 并 `clearAudioPending()`（递增
+  `audioLoadToken`、清空槽位、立即清 pending），配合 `audio.clear()` 取消在途解码，旧 `loadSong`
+  返回 null 且不会启动播放。`loadAudioFile` 与非播放态 `onSongAudioChange(true)` 在解码期间也
+  占用槽位，`onSongAudioChange(false)` 调用 `clearAudioPending()` 并 `audio.clear()`；
+  `loadChartText` 先 `runState.reset()`/`timingView.resetRun()` 再无条件 `audio.clear()`（同时
+  清旧 song 与临时 file 音频）。
 - `AudioEngine` 提供 `bufferId`（成功 decode 与 `clear()` 递增）、
   `resource()={id,kind,src,hasBuffer,duration,endChartTime}`（`endChartTime = duration - userOffset`）、
   `isDrivingClock()`（仅 source 非空且 context running）与 `async ensureRunning(timeoutMs=500)`；
@@ -93,7 +95,8 @@ scripts/dev.sh # 构建并启动 http://127.0.0.1:8787/
   `buffer/decoded`、`clear`、`source/restart|stopped`、`source/natural`（仅自然 `onended`）、
   `context/statechange`；`stopSource` 会先摘掉 `onended`，所以手动停源不会发 `natural`。
 - `TimingRunState`（`timing-view.mjs`）：未开局显示 `timing.calibration_empty`；`startNew` 记录
-  本局基线并显式清污染；`resume` 保留基线，offset/audioId/driving 变化则污染；`noteOffsetChange`
+  本局基线并显式清污染；`resume` 保留基线，offset/audioId/driving 变化则污染（自然终局后
+  尾段暂停/恢复的 `driving=false` 例外，不污染且保持 `audioDriven`）；`noteOffsetChange`
   只对 live 局与偏离基线生效；`buffer/clear` 在本局中换源时污染；`source` 的
   `restart/stopped` 忽略（`setSpeed`、播放中 seek/loop、暂停不污染）；自然 `onended` 在
   `stateTime >= endChartTime - 0.25` 时锁定 `audioEnded` 与 `samplesAtEnd` 且不污染，显著提前则
