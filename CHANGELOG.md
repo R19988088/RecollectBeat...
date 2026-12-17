@@ -5,6 +5,20 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 格式约定：每个版本一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号里写与 tag 同名的版本号，CI 按 tag 名精确匹配提取。
 
+## [v1.4.1] - 2026-12-18
+
+### 修复
+
+- Web 音频自然结束后（长尾谱面或音频短于谱面）暂停再恢复，`TimingRunState.resume` 会因
+  `driving=false` 将可校准统计误标为 `mixed_offset`/`no_audio`；尾段恢复现保留原
+  `audioDriven` 与干净样本
+- 投影皮肤结算页的根级 `pointerInput` 只消费投影音乐面板内的触摸，不再吞掉延迟校准卡的
+  Apply/Dismiss 点击
+- 曲目音频与临时音频并发加载时，`audioPending` 改由 `audioPendingOwners` 槽位集合管理，
+  仅当全部解码结束才解除播放门禁，避免旧解码先结束导致提前以墙钟起播
+- 移除未使用的 `result_timing_summary` 字符串资源（三语各 228 条 `<string>`）
+- `docs/latency.md` 与 `viewer/README.md` 同步尾段恢复、待解码槽位与 0 样本显示契约
+
 ## [v1.4.0] - 2026-12-18
 
 ### 新增
