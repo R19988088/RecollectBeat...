@@ -3,6 +3,8 @@
 // The page owns playback and viewer state transitions. This module owns formatting and projection
 // of transport, HUD, mode, chart information, track labels and transient status messages.
 
+import { t } from './i18n.mjs';
+
 export function formatTime(time) {
   const negative = time < 0;
   let ms = Math.round(Math.abs(time) * 1000);
@@ -28,14 +30,14 @@ export function errorText(error) {
   return text.split('\n')[0];
 }
 
-const MODE_LABELS = Object.freeze({
-  auto: '自动',
-  game: '游玩',
-  preview: '预览',
+const MODE_KEYS = Object.freeze({
+  auto: 'playback.mode_auto',
+  game: 'playback.mode_game',
+  preview: 'playback.mode_preview',
 });
 
 function modeLabel(mode) {
-  return MODE_LABELS[mode] ?? mode;
+  return MODE_KEYS[mode] ? t(MODE_KEYS[mode]) : mode;
 }
 
 function setTextIfChanged(element, value) {
@@ -78,12 +80,16 @@ export class PlaybackView {
     setDisabledIfChanged(this.elements.stop, !loaded);
     setDisabledIfChanged(this.elements.abLoop, !loaded);
     setTextIfChanged(this.elements.playPause, playing ? '❚❚' : '▶');
-    setAttributeIfChanged(this.elements.playPause, 'aria-label', playing ? '暂停' : '播放');
+    setAttributeIfChanged(
+      this.elements.playPause,
+      'aria-label',
+      t(playing ? 'playback.pause_aria' : 'playback.play_aria'),
+    );
     setClassIfChanged(this.elements.abLoop, 'on', ab.a != null && ab.b != null);
     setTextIfChanged(this.elements.timeLabel, `${formatClock(time)} / ${formatClock(end)}`);
     setTextIfChanged(
       this.elements.timelineStats,
-      density ? `${density.bins} 分段 · ${density.total} 音符` : '—',
+      density ? t('playback.timeline_stats', { bins: density.bins, total: density.total }) : '—',
     );
   }
 
@@ -96,37 +102,42 @@ export class PlaybackView {
     setDisabledIfChanged(this.elements.runToEnd, !loaded || mode === 'preview');
     setTextIfChanged(this.elements.modeBadge, modeLabel(mode));
     setClassIfChanged(this.elements.modeBadge, 'accent', mode !== 'preview');
-    setTextIfChanged(
-      this.elements.modeHint,
-      mode === 'auto'
-        ? '自动全 JUST 演示，用于预览与核对。'
-        : mode === 'game'
-          ? '播放时可点按、长按与滑动游玩。'
-          : '仅静态显示全部音符，不判定不消失。',
-    );
+    const hintKey = mode === 'auto'
+      ? 'playback.mode_auto_hint'
+      : mode === 'game'
+        ? 'playback.mode_game_hint'
+        : 'playback.mode_preview_hint';
+    setTextIfChanged(this.elements.modeHint, t(hintKey));
   }
 
   updateTrackLabel({ trackMeta, loaded }) {
     if (trackMeta) {
-      const diff = trackMeta.diff
-        ? ` · ${this.diffNames[trackMeta.diff] || trackMeta.diff}${trackMeta.level != null ? ' ' + trackMeta.level : ''}`
-        : '';
-      setTextIfChanged(this.elements.trackTitle, trackMeta.title + diff);
+      let title = trackMeta.title;
+      if (trackMeta.diff) {
+        const difficulty = this.diffNames[trackMeta.diff] || trackMeta.diff;
+        title = trackMeta.level != null
+          ? t('playback.track_title_level', { title: trackMeta.title, difficulty, level: trackMeta.level })
+          : t('playback.track_title_diff', { title: trackMeta.title, difficulty });
+      }
+      setTextIfChanged(this.elements.trackTitle, title);
       setTextIfChanged(
         this.elements.trackSub,
         [trackMeta.artist, trackMeta.id, trackMeta.path].filter(Boolean).join(' · '),
       );
-      setTextIfChanged(this.elements.hudTrack, trackMeta.title + diff);
+      setTextIfChanged(this.elements.hudTrack, title);
     } else if (loaded) {
       setTextIfChanged(this.elements.trackTitle, loaded.name);
       setTextIfChanged(
         this.elements.trackSub,
-        `${loaded.info.notes} 个音符 · ${formatClock(loaded.end_time - loaded.first_time)}`,
+        t('playback.track_sub_loaded', {
+          count: loaded.info.notes,
+          duration: formatClock(loaded.end_time - loaded.first_time),
+        }),
       );
       setTextIfChanged(this.elements.hudTrack, loaded.name);
     } else {
-      setTextIfChanged(this.elements.trackTitle, '未载入谱面');
-      setTextIfChanged(this.elements.trackSub, '请从左侧选择乐曲');
+      setTextIfChanged(this.elements.trackTitle, t('playback.track_unloaded'));
+      setTextIfChanged(this.elements.trackSub, t('playback.track_select'));
       setTextIfChanged(this.elements.hudTrack, '');
     }
   }
@@ -143,22 +154,40 @@ export class PlaybackView {
       list.append(dt, dd);
     };
 
-    add('文件', loaded.name);
-    add('时长', `${(info.length_ms / 1000).toFixed(2)} 秒`);
-    add('音符', `${info.notes}（普通 ${info.kinds.tap} / 长条 ${info.kinds.long} / 滑动 ${info.kinds.slide} / 开关 ${info.kinds.switch_long}）`);
-    add('两侧分布', `side 0: ${info.sides[0]} · side 1: ${info.sides[1]}`);
-    add('顶部音符', String(info.top));
-    add('源 / 反弹', `${info.sources} / ${info.reflected}`);
-    add('随机轨道', String(info.random_lane));
-    add('BPM', `${info.start_bpm}（${info.min_bpm}–${info.max_bpm}）`);
-    add('变速事件', `BPM ${info.bpm_changes} · 时间标记 ${info.time_markers}`);
-    add('SO 点', String(info.so_points));
-    add('种子 / 游玩侧', `${loaded.options.seed_hex} / ${loaded.options.player_side === 0 ? '红侧' : '蓝侧'}`);
+    add(t('chart_info.file'), loaded.name);
+    add(t('chart_info.duration'), t('chart_info.duration_value', { seconds: (info.length_ms / 1000).toFixed(2) }));
+    add(
+      t('chart_info.notes'),
+      t('chart_info.notes_value', {
+        total: info.notes,
+        tap: info.kinds.tap,
+        long: info.kinds.long,
+        slide: info.kinds.slide,
+        switch_long: info.kinds.switch_long,
+      }),
+    );
+    add(t('chart_info.sides'), t('chart_info.sides_value', { local: info.sides[0], opponent: info.sides[1] }));
+    add(t('chart_info.top'), String(info.top));
+    add(t('chart_info.reflections'), `${info.sources} / ${info.reflected}`);
+    add(t('chart_info.random_lane'), String(info.random_lane));
+    add('BPM', t('chart_info.bpm_range', { start: info.start_bpm, min: info.min_bpm, max: info.max_bpm }));
+    add(
+      t('chart_info.bpm_changes'),
+      t('chart_info.bpm_changes_value', { changes: info.bpm_changes, markers: info.time_markers }),
+    );
+    add(t('chart_info.so_points'), String(info.so_points));
+    add(
+      t('chart_info.seed_side'),
+      t('chart_info.seed_side_value', {
+        seed: loaded.options.seed_hex,
+        side: t(loaded.options.player_side === 0 ? 'settings.side_red' : 'settings.side_blue'),
+      }),
+    );
 
     if (info.has_switch_long) {
       setTextIfChanged(
         this.elements.type4Warn,
-        '含开关长条，按单源规格模拟。',
+        t('chart_info.type4_warn'),
       );
       setClassIfChanged(this.elements.type4Warn, 'hidden', false);
     } else {
@@ -168,17 +197,23 @@ export class PlaybackView {
 
   updateHud({ hud, loaded, playing, time, end, density, ab }) {
     if (!loaded || !hud?.loaded) {
+      setTextIfChanged(this.elements.hudSub, t('playback.hud_idle_sub'));
+      setTextIfChanged(this.elements.hudNotes, t('playback.hud_idle_notes'));
       this.updateTransport({ loaded: Boolean(loaded), playing, time, end, density, ab });
       return;
     }
     setTextIfChanged(this.elements.hudTime, formatTime(time));
     setTextIfChanged(
       this.elements.hudSub,
-      `第 ${hud.frame} 帧 · BPM ${Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—'} · ${playing ? '播放中' : '已暂停'}`,
+      t('playback.hud_sub', {
+        frame: hud.frame,
+        bpm: Number.isFinite(hud.bpm) ? hud.bpm.toFixed(2) : '—',
+        state: t(playing ? 'playback.hud_playing' : 'playback.hud_paused'),
+      }),
     );
     const local = hud.visible?.local ?? 0;
     const opponent = hud.visible?.opponent ?? 0;
-    setTextIfChanged(this.elements.hudNotes, `可见 ${local + opponent}`);
+    setTextIfChanged(this.elements.hudNotes, t('playback.hud_visible', { count: local + opponent }));
     setTextIfChanged(this.elements.hash, hud.hash || '—');
     setTextIfChanged(this.elements.events, hud.game ? String(hud.game.events) : '—');
     setTextIfChanged(this.elements.modeBadge, modeLabel(hud.options.mode));
@@ -197,6 +232,16 @@ export class PlaybackView {
     setClassIfChanged(box, 'hidden', false);
     setClassIfChanged(box, 'error', error);
     this.statusTimer = this.window.setTimeout(() => box.classList.add('hidden'), hold ? 8000 : 3200);
+  }
+
+  // Re-render visible status text without changing visibility or restarting the hide timer.
+  refreshStatus(text, error = false) {
+    const box = this.elements.status;
+    if (!box || !text) return;
+    this.lastStatus = text;
+    if (box.classList?.contains?.('hidden')) return;
+    setTextIfChanged(box, text);
+    setClassIfChanged(box, 'error', error);
   }
 
   status() {

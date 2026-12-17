@@ -44,12 +44,14 @@ import { LayoutView } from './layout-view.mjs';
 import { FileInputView } from './file-input-view.mjs';
 import { classifyEntries, importFromFiles } from './importer.mjs';
 import { ImportStore } from './import-store.mjs';
-import { PlaybackView, errorText, formatClock } from './playback-view.mjs';
+import { PlaybackView, formatClock } from './playback-view.mjs';
 import { CardSelection } from './card-selection.mjs';
 import { CardColumns } from './card-columns.mjs';
 import { SkinView } from './skin-view.mjs';
 import { PlaybackControlsView } from './playback-controls-view.mjs';
 import { VisualSettingsView } from './visual-settings-view.mjs';
+import { errorDescriptor, t } from './i18n.mjs';
+import { I18nView } from './i18n-view.mjs';
 
 const $ = (id) => document.getElementById(id);
 // 与 style.css 的移动端断点一致: 该宽度以下曲库是全屏覆盖抽屉,载入谱面后自动收起
@@ -352,17 +354,95 @@ const visualSettingsView = new VisualSettingsView({
   },
   getViewer: () => state.viewer,
 });
+const i18nView = new I18nView({
+  select: $('language'),
+  onChange: () => refreshLocalizedUi(),
+});
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 let resetPlayfieldInput;
+let libraryReady = false;
+let lastStatus = null;
 
-function setStatus(...args) {
-  return playbackView.setStatus(...args);
+function setStatus(key, params = {}, error = false, hold = false) {
+  lastStatus = { key, params, error, hold };
+  playbackView.setStatus(statusText(lastStatus), error, hold);
+}
+
+function refreshStatus() {
+  if (lastStatus) playbackView.refreshStatus(statusText(lastStatus), lastStatus.error);
+}
+
+function resolveLocalizedValue(value) {
+  if (!value || typeof value !== 'object') return value;
+  if (typeof value.i18nKey === 'string') {
+    return t(value.i18nKey, resolveLocalizedParams(value.i18nParams ?? {}));
+  }
+  if (value instanceof Error) return value.message;
+  return value;
+}
+
+function resolveLocalizedParams(params = {}) {
+  const resolved = {};
+  for (const [name, value] of Object.entries(params ?? {})) {
+    resolved[name] = resolveLocalizedValue(value);
+  }
+  return resolved;
+}
+
+function statusText(entry) {
+  const params = resolveLocalizedParams(entry.params);
+  if (entry.key === 'status.imported' || entry.key === 'status.imported_errors') {
+    const parts = [];
+    if (entry.params.packages > 0) parts.push(t('import.result_packages', { count: entry.params.packages }));
+    if (entry.params.skin > 0) parts.push(t('import.result_skin_files', { count: entry.params.skin }));
+    if (entry.params.sfx > 0) parts.push(t('import.result_sfx_files', { count: entry.params.sfx }));
+    const list = parts.length > 0 ? parts.join(t('import.list_separator')) : t('import.parts_none');
+    if (entry.key === 'status.imported') return t(entry.key, { parts: list });
+    return t(entry.key, {
+      parts: list,
+      count: entry.params.errors,
+      reason: params.reason,
+    });
+  }
+  return t(entry.key, params);
+}
+
+function refreshLocalizedUi() {
+  if (!libraryReady) {
+    libraryView.showLoading();
+  } else {
+    libraryView.updateCatalogSummary(catalog.snapshot());
+    libraryView.render();
+  }
+  detailView.render();
+  updateModeUi();
+  updateTrackLabel();
+  if (state.loaded) playbackView.updateInfo(state.loaded);
+  updateHud();
+  updateTransport();
+  timelineView.hideTip();
+  audioView.populateSfxSets();
+  optionsView.refreshSkinTooltip(skinView.hasArcade());
+  visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
+  skinView.refreshLabels();
+  refreshStatus();
+  layoutView.measure();
 }
 
 main().catch(showBootError);
 
 async function main() {
+  i18nView.start();
+  $('backend').textContent = t('status.renderer_loading');
+  libraryView.showLoading();
+  updateModeUi();
+  detailView.render();
+  updateHud();
+  updateTrackLabel();
+  updateTransport();
+  audioView.initializeHint();
+  skinView.initializeLabels();
   sizeCanvas();
   // Create the context before wgpu so the browser honours the game-oriented attributes.
   // `desynchronized` is a hint that may be ignored; the renderer still presents through rAF.
@@ -376,13 +456,13 @@ async function main() {
     preserveDrawingBuffer: false,
   });
   if (!context) {
-    showBootError(new Error('浏览器不支持 WebGL2'));
+    showBootError(new Error(t('boot.webgl2_unsupported')));
     return;
   }
   try {
     await init();
   } catch (error) {
-    showBootError(new Error('Wasm 初始化失败：' + errorText(error)));
+    showBootError(new Error(t('boot.wasm_failed', { reason: errorDescriptor(error) })));
     return;
   }
 
@@ -586,7 +666,7 @@ async function handleUrlParams() {
       }
     }
   } catch (error) {
-    setStatus('加载失败：' + errorText(error), true, true);
+    setStatus('error.load_failed', { reason: errorDescriptor(error) }, true, true);
   }
   if (route.time !== null) seekTo(route.time);
   if (route.playing) startClock();
@@ -688,7 +768,7 @@ function stepFrame(now) {
         '';
       if (diagnosticMessage && diagnosticMessage !== state.lastReportedDiagnostic) {
         state.lastReportedDiagnostic = diagnosticMessage;
-        setStatus(`渲染异常：${diagnosticMessage}`, true, true);
+        setStatus('status.render_error', { reason: diagnosticMessage }, true, true);
       }
     } catch {
       state.lastDiagnostics = { error: 'diagnostics unavailable' };
@@ -776,14 +856,14 @@ async function loadChartText(text, name, identity = name) {
   if (audio.kindName() === 'song') audio.clear();
   state.eventCursor = null;
   syncOptionsBeforeLoad();
-  setStatus('解析谱面…');
+  setStatus('status.parsing_chart');
   await nextFrame();
   let loaded;
   try {
     loaded = state.viewer.setChart(text, name, identity);
     state.viewer.setSpeed(state.speed);
   } catch (error) {
-    setStatus('谱面加载失败：' + errorText(error), true, true);
+    setStatus('status.chart_load_failed', { reason: errorDescriptor(error) }, true, true);
     throw error;
   }
   try {
@@ -799,7 +879,7 @@ async function loadChartText(text, name, identity = name) {
   // 移动端曲库是全屏覆盖: 谱面一载入就收起它露出画面(桌面并排布局不需要)。
   // 每次新谱面都收——覆盖 decide 播放、双击卡片、拖入文件与深链进入。
   if (mobileQuery.matches) layoutView.setLibraryCollapsed(true);
-  setStatus(`已加载 ${name} · ${loaded.info.notes} 个音符`, false);
+  setStatus('status.chart_loaded', { name, count: loaded.info.notes }, false);
   return loaded;
 }
 
@@ -856,7 +936,7 @@ async function loadSong(song, diff) {
     updateUrl(song.id, target);
     return loaded;
   } catch (error) {
-    setStatus('加载失败：' + errorText(error), true, true);
+    setStatus('error.load_failed', { reason: errorDescriptor(error) }, true, true);
     return null;
   }
 }
@@ -928,6 +1008,7 @@ async function initLibrary() {
     }
   }
   libraryView.render();
+  libraryReady = true;
 }
 
 async function loadLocalChartFile(file) {
@@ -948,7 +1029,7 @@ async function handleImportInput({ files, entries }) {
     const result = entries ? await classifyEntries(entries) : await importFromFiles(files);
     await applyImported(result);
   } catch (error) {
-    setStatus(`导入失败：${errorText(error)}`, true, true);
+    setStatus('error.import_failed', { reason: errorDescriptor(error) }, true, true);
   }
 }
 
@@ -971,17 +1052,22 @@ async function applyImported(result) {
   }
   libraryView.updateCatalogSummary(catalog.snapshot());
   libraryView.render();
-  const parts = [];
-  if (result.packages?.length > 0) parts.push(`${result.packages.length} 个曲包`);
-  if (result.skin?.size > 0) parts.push(`${result.skin.size} 个皮肤文件`);
-  if (result.sfx?.size > 0) parts.push(`${result.sfx.size} 个音效文件`);
+  const counts = {
+    packages: result.packages?.length ?? 0,
+    skin: result.skin?.size ?? 0,
+    sfx: result.sfx?.size ?? 0,
+  };
   const errors = result.errors ?? [];
   if (errors.length > 0) {
-    setStatus(`导入完成（${parts.join('、') || '无可用内容'}），${errors.length} 项错误：${errors[0]}`, true, true);
-  } else if (parts.length > 0) {
-    setStatus(`已导入 ${parts.join('、')}（仅保存在本地浏览器）`, false);
+    setStatus('status.imported_errors', {
+      ...counts,
+      errors: errors.length,
+      reason: errors[0],
+    }, true, true);
+  } else if (counts.packages + counts.skin + counts.sfx > 0) {
+    setStatus('status.imported', counts, false);
   } else {
-    setStatus('未识别到有效内容', true);
+    setStatus('status.import_none', {}, true);
   }
 }
 
@@ -997,7 +1083,7 @@ async function clearImportedResources() {
   visualSettingsView.syncAnimStyles(skinView.animationArchiveNames());
   libraryView.updateCatalogSummary(catalog.snapshot());
   libraryView.render();
-  setStatus('已清除导入数据');
+  setStatus('status.import_cleared');
 }
 
 // ---------------------------------------------------------------- detail panel
@@ -1033,7 +1119,8 @@ async function applyOptions() {
   try {
     options = optionsView.read();
   } catch (error) {
-    setStatus(errorText(error), true);
+    if (error?.i18nKey) setStatus(error.i18nKey, error.i18nParams ?? {}, true);
+    else setStatus('error.settings_apply_failed', { reason: errorDescriptor(error) }, true);
     return state.viewer.loaded();
   }
   const time = state.loaded ? state.time : 0;
@@ -1060,7 +1147,7 @@ async function applyOptions() {
     }
     return loaded;
   } catch (error) {
-    setStatus('设置应用失败：' + errorText(error), true, true);
+    setStatus('error.settings_apply_failed', { reason: errorDescriptor(error) }, true, true);
     return state.viewer.loaded();
   }
 }
@@ -1143,13 +1230,13 @@ function cycleAb() {
   const transition = cycleLoop(state.ab, state.time);
   state.ab = transition.loop;
   if (transition.action === 'set-a') {
-    setStatus(`A 点：${formatClock(state.time)}（再点一次设置 B 点）`);
+    setStatus('ab.set_a', { time: formatClock(state.time) });
   } else if (transition.action === 'update-a') {
-    setStatus(`A 点已更新：${formatClock(state.time)}（再点一次设置 B 点）`);
+    setStatus('ab.update_a', { time: formatClock(state.time) });
   } else if (transition.action === 'set-b') {
-    setStatus(`A–B 循环：${formatClock(state.ab.a)} – ${formatClock(state.ab.b)}`);
+    setStatus('ab.set', { a: formatClock(state.ab.a), b: formatClock(state.ab.b) });
   } else {
-    setStatus('已取消 A–B 循环');
+    setStatus('ab.cancelled');
   }
   updateTransport();
   timelineView.invalidate();
@@ -1168,9 +1255,10 @@ function setAbLoop(a, b) {
 function loadAudioFile(file) {
   return audio.loadFile(file, {
     getPlayback: () => state,
-    onReadError: (error) => setStatus('临时音频读取失败：' + errorText(error), true),
+    onReadError: (error) =>
+      setStatus('error.temp_audio_read_failed', { reason: errorDescriptor(error) }, true),
     onDecodeError: (label, error) =>
-      setStatus(`${label} 音频解码失败，已改用系统时钟：${errorText(error)}`, true),
+      setStatus('error.audio_decode_fallback', { label, reason: errorDescriptor(error) }, true),
   });
 }
 
@@ -1179,11 +1267,11 @@ function loadSongAudio(song) {
   return audio.loadSong(song, {
     getPlayback: () => state,
     onReadError: (error) => {
-      setStatus(`${song.title} 音频加载失败，已改用系统时钟`, true);
+      setStatus('error.song_audio_load_failed', { title: song.title }, true);
       console.warn('song audio:', error);
     },
     onDecodeError: (label, error) => {
-      setStatus(`${label} 音频解码失败，已改用系统时钟：${errorText(error)}`, true);
+      setStatus('error.audio_decode_fallback', { label, reason: errorDescriptor(error) }, true);
     },
   });
 }
@@ -1313,7 +1401,7 @@ function bindUi() {
 async function runToEnd() {
   if (!state.loaded || state.loaded.options.mode === 'preview') return;
   stopClock();
-  setStatus('正在校验全曲…');
+  setStatus('status.verifying_full');
   await nextFrame();
   try {
     const result = state.viewer.runToEnd();
@@ -1322,9 +1410,13 @@ async function runToEnd() {
     state.lastNow = performance.now();
     updateHud();
     timelineView.draw();
-    setStatus(`校验完成 · 哈希 ${result.hash} · 第 ${result.frame} 帧 · ${result.events} 个事件`);
+    setStatus('status.verify_complete', {
+      hash: result.hash,
+      frame: result.frame,
+      events: result.events,
+    });
   } catch (error) {
-    setStatus('校验失败：' + errorText(error), true, true);
+    setStatus('status.verify_failed', { reason: errorDescriptor(error) }, true, true);
   }
 }
 
@@ -1345,9 +1437,7 @@ function nextFrame() {
 function showBootError(error) {
   const box = $('boot-error');
   box.classList.remove('hidden');
-  box.textContent =
-    '启动失败：' +
-    (error?.stack || error?.message || String(error)) +
-    '\n\n请确认浏览器支持 WebGL2。';
+  const reason = error?.stack || error?.message || String(error);
+  box.textContent = t('boot.failed', { reason }) + '\n\n' + t('boot.webgl_hint');
   console.error(error);
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { AudioView } from '../www/audio-view.mjs';
+import { t } from '../www/i18n.mjs';
 
 function select() {
   return {
@@ -104,5 +105,40 @@ emptyView.populateSfxSets();
 assert.equal(emptyControls.useSfx.disabled, true);
 assert.equal(emptyControls.useSfx.checked, false);
 assert.equal(sfxEnabled, false);
+
+// A language switch before the library manifest is ready must only refresh the hint.
+const lazyCatalog = { source: '', sfxManifest: null };
+const lazyControls = {
+  ...emptyControls,
+  sfxSet: select(),
+  useSfx: { checked: true, disabled: false, addEventListener() {} },
+  audioHint: { textContent: '' },
+};
+const lazySfxChanges = [];
+const lazyView = new AudioView({
+  audio,
+  catalog: lazyCatalog,
+  controls: lazyControls,
+  getPlayback: () => ({ time: 0, speed: 1, playing: false }),
+  onSongAudioChange: () => {},
+  onSfxChange: (enabled) => lazySfxChanges.push(enabled),
+  onAudioFile: () => {},
+  onStatus: () => {},
+  documentRef,
+});
+lazyView.populateSfxSets();
+assert.equal(lazyControls.useSfx.checked, true);
+assert.equal(lazyControls.useSfx.disabled, false);
+assert.equal(lazyControls.audioHint.textContent, t('audio.hint_default'));
+assert.deepEqual(lazySfxChanges, []);
+
+lazyCatalog.source = 'arcade';
+lazyCatalog.sfxManifest = { sets: { default1: {} } };
+lazyView.populateSfxSets();
+assert.equal(lazyControls.useSfx.checked, true);
+assert.equal(lazyControls.useSfx.disabled, false);
+assert.equal(lazyControls.sfxSet.value, 'default1');
+assert.equal(lazyControls.audioHint.textContent, t('audio.hint_default'));
+assert.deepEqual(lazySfxChanges, []);
 
 console.log('viewer audio view tests passed');

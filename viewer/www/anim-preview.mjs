@@ -7,6 +7,8 @@
 
 import init, { create_viewer, TextureSampling } from './pkg/rbviewer.js';
 import { SkinCatalog } from './skin.mjs';
+import { getLocale, t } from './i18n.mjs';
+import { I18nView } from './i18n-view.mjs';
 
 const WIDTH = 768;
 const HEIGHT = 1360;
@@ -36,13 +38,44 @@ const state = {
   playbackTick: 0,
   scanning: false,
   diffToken: 0,
+  lastDiff: null,
+  diffTick: null,
+  scanStatus: null,
 };
 
-function status(text, error = false) {
+let lastStatus = null;
+
+function localizedError(key, params = {}) {
+  const error = new Error(t(key, params));
+  error.i18nKey = key;
+  error.i18nParams = params;
+  return error;
+}
+
+function status(key, params = {}, error = false) {
+  lastStatus = { key, params, error };
+  renderStatus();
+  if (error) console.error(t(key, params));
+}
+
+function renderStatus() {
   const node = $('sourceStatus');
-  node.textContent = text;
-  node.classList.toggle('danger', error);
-  if (error) console.error(text);
+  const entry = lastStatus ?? { key: 'anim.waiting', params: {}, error: false };
+  node.textContent = t(entry.key, entry.params);
+  node.classList.toggle('danger', Boolean(entry.error));
+}
+
+function reportError(error, fallbackKey = null) {
+  if (error?.i18nKey) {
+    status(error.i18nKey, error.i18nParams ?? {}, true);
+    return;
+  }
+  const reason = error?.message ?? String(error);
+  if (fallbackKey) {
+    status(fallbackKey, { reason }, true);
+    return;
+  }
+  status('error.generic', { reason }, true);
 }
 
 function parseJson(value) {
@@ -54,7 +87,12 @@ function sceneName(select) {
 }
 
 function sceneLabel(scene) {
-  return `${scene.name} · ${scene.frames?.length ?? 0}f · ${scene.width}×${scene.height}`;
+  return t('anim.scene_label', {
+    name: scene.name,
+    frames: scene.frames?.length ?? 0,
+    width: scene.width,
+    height: scene.height,
+  });
 }
 
 function fillSceneSelects(scenes) {
@@ -81,7 +119,7 @@ async function refreshArchives() {
     select.append(option);
   }
   if (!state.archives.length) {
-    status('未找到动画归档，可打开本地 .anim.json', true);
+    status('anim.no_archives', {}, true);
     return;
   }
   await selectArchive(state.archives[0], false);
@@ -93,16 +131,16 @@ async function selectArchive(archive, load = true) {
   state.localTextures.clear();
   $('textureFiles').value = '';
   $('archive').value = archive;
-  status(`读取 ${archive}.anim.json …`);
+  status('anim.reading_archive', { archive });
   const json = await catalog.animationScene(archive);
   state.packageJson = json;
   state.package = JSON.parse(json);
   state.scenes = state.package.scenes ?? [];
-  if (!state.scenes.length) throw new Error(`${archive}：未找到场景`);
+  if (!state.scenes.length) throw localizedError('anim.scenes_not_found', { source: archive });
   fillSceneSelects(state.scenes);
   $('sceneA').value = state.scenes[0].name;
   $('sceneB').value = state.scenes[0].name;
-  status(`${archive}：${state.scenes.length} 个场景`);
+  status('anim.archive_scenes', { archive, count: state.scenes.length });
   if (load) await loadBoth();
 }
 
@@ -111,18 +149,18 @@ async function readJsonFile(file) {
   state.package = JSON.parse(state.packageJson);
   state.archive = state.package.archive;
   state.scenes = state.package.scenes ?? [];
-  if (!state.scenes.length) throw new Error(`${file.name}：未找到场景`);
+  if (!state.scenes.length) throw localizedError('anim.scenes_not_found', { source: file.name });
   fillSceneSelects(state.scenes);
   $('sceneA').value = state.scenes[0].name;
   $('sceneB').value = state.scenes[0].name;
-  status(`${file.name}：${state.scenes.length} 个场景，请选择纹理 PNG`);
+  status('anim.file_scenes_pick_textures', { file: file.name, count: state.scenes.length });
 }
 
 function rememberTextures(files) {
   for (const file of files) {
     state.localTextures.set(file.name.replace(/\.png$/i, ''), file);
   }
-  status(`已选择 ${state.localTextures.size} 张本地纹理`);
+  status('anim.textures_selected', { count: state.localTextures.size });
 }
 
 function referenceFrameNumber(name) {
@@ -138,7 +176,7 @@ function rememberReferences(files) {
     const frame = referenceFrameNumber(file.name);
     state.referenceFrames.set(frame ?? next++, file);
   }
-  status(`参考序列：${state.referenceFrames.size} 帧`);
+  status('anim.references_count', { count: state.referenceFrames.size });
   updateReferencePane();
   scheduleDiff();
 }
@@ -149,7 +187,7 @@ async function decodeReference(file) {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('2D reference decoder unavailable');
+  if (!context) throw localizedError('anim.error.reference_decoder');
   context.fillStyle = '#000';
   context.fillRect(0, 0, WIDTH, HEIGHT);
   context.drawImage(bitmap, 0, 0, WIDTH, HEIGHT);
@@ -194,7 +232,7 @@ async function decodeTexture(blob) {
   canvas.width = bitmap.width;
   canvas.height = bitmap.height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('2D texture decoder unavailable');
+  if (!context) throw localizedError('anim.error.texture_decoder');
   context.drawImage(bitmap, 0, 0);
   const data = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
@@ -206,8 +244,8 @@ async function loadSlot(slot) {
   const viewer = slot === 'A' ? state.viewerA : state.viewerB;
   const select = slot === 'A' ? $('sceneA') : $('sceneB');
   const name = sceneName(select);
-  if (!name) throw new Error('没有选择场景');
-  if (!state.packageJson) throw new Error('没有动画 JSON');
+  if (!name) throw localizedError('anim.no_scene_selected');
+  if (!state.packageJson) throw localizedError('anim.no_anim_json');
   const archive = state.package?.archive ?? state.archive;
   viewer.resize(WIDTH, HEIGHT);
   const textureNames = parseJson(await viewer.preview_load(state.packageJson, name));
@@ -215,7 +253,7 @@ async function loadSlot(slot) {
     const local = state.localTextures.get(texture);
     if (!local) {
       const remote = await catalog.animationTexture(archive, texture);
-      if (!remote) throw new Error(`${archive}/${texture}.png 不存在`);
+      if (!remote) throw localizedError('anim.texture_missing', { archive, texture });
       const image = await decodeTexture(remote);
       viewer.preview_image(texture, image.width, image.height, image.bytes);
     } else {
@@ -231,11 +269,32 @@ async function loadSlot(slot) {
   return result;
 }
 
+function renderInfoLabel(slot, info) {
+  const node = $(slot === 'A' ? 'infoA' : 'infoB');
+  node.textContent = info
+    ? t('anim.scene_label', {
+      name: info.name,
+      frames: info.frames,
+      width: info.size[0],
+      height: info.size[1],
+    })
+    : t('anim.not_loaded');
+}
+
+function renderInfoLabels() {
+  renderInfoLabel('A', state.infoA);
+  renderInfoLabel('B', state.infoB);
+}
+
+function renderPlayButton() {
+  $('play').textContent = t(state.playing ? 'anim.pause' : 'anim.play');
+}
+
 async function loadBoth() {
-  if (!state.packageJson) throw new Error('请先选择归档或打开 .anim.json');
+  if (!state.packageJson) throw localizedError('anim.select_archive_first');
   stopPlayback();
   $('loadScenes').disabled = true;
-  status('编译场景…');
+  status('anim.compiling_scenes');
   try {
     await Promise.all([loadSlot('A'), loadSlot('B')]);
     const frames = [state.infoA?.frames, state.infoB?.frames].filter((value) => Number.isFinite(value) && value > 0);
@@ -243,14 +302,9 @@ async function loadBoth() {
     state.tick = 0;
     $('tick').max = String(Math.max(0, state.frameCount - 1));
     $('tick').value = '0';
-    $('infoA').textContent = state.infoA
-      ? `${state.infoA.name} · ${state.infoA.frames}f · ${state.infoA.size[0]}×${state.infoA.size[1]}`
-      : '未载入';
-    $('infoB').textContent = state.infoB
-      ? `${state.infoB.name} · ${state.infoB.frames}f · ${state.infoB.size[0]}×${state.infoB.size[1]}`
-      : '未载入';
+    renderInfoLabels();
     drawTick();
-    status(`已载入 ${state.infoA?.name ?? '—'} / ${state.infoB?.name ?? '—'}`);
+    status('anim.loaded', { a: state.infoA?.name ?? '—', b: state.infoB?.name ?? '—' });
     scheduleDiff();
   } finally {
     $('loadScenes').disabled = false;
@@ -282,7 +336,7 @@ function startPlayback() {
   state.playing = true;
   state.playbackTick = state.tick;
   state.playbackStart = performance.now();
-  $('play').textContent = 'Ⅱ 暂停';
+  renderPlayButton();
   state.raf = requestAnimationFrame(playLoop);
 }
 
@@ -290,7 +344,7 @@ function stopPlayback() {
   state.playing = false;
   if (state.raf) cancelAnimationFrame(state.raf);
   state.raf = 0;
-  $('play').textContent = '▶ 播放';
+  renderPlayButton();
 }
 
 function playLoop(now) {
@@ -324,7 +378,7 @@ async function captureCanvas(canvas) {
     ? new OffscreenCanvas(canvas.width, canvas.height)
     : Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height });
   const context = off.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('2D capture context unavailable');
+  if (!context) throw localizedError('anim.error.capture_context');
   context.drawImage(canvas, 0, 0);
   return context.getImageData(0, 0, canvas.width, canvas.height).data;
 }
@@ -369,21 +423,32 @@ function diffPixels(a, b) {
 function formatDiff(diff) {
   return {
     mean: diff.mean.toFixed(3),
-    changed: diff.changed.toLocaleString(),
+    changed: new Intl.NumberFormat(getLocale()).format(diff.changed),
     ratio: `${(diff.ratio * 100).toFixed(3)}%`,
     max: String(diff.max),
     bbox: diff.bbox ? diff.bbox.join(',') : '—',
   };
 }
 
-function showDiff(diff) {
-  const text = formatDiff(diff);
+function renderDiff() {
+  const summary = $('diffSummary');
+  if (!state.lastDiff) {
+    summary.textContent = t('anim.diff_summary_idle');
+    return;
+  }
+  const text = formatDiff(state.lastDiff);
   $('meanDiff').textContent = text.mean;
   $('changedPixels').textContent = text.changed;
   $('changedRatio').textContent = text.ratio;
   $('maxDiff').textContent = text.max;
   $('bbox').textContent = text.bbox;
-  $('diffSummary').textContent = `第 ${state.tick} 帧`;
+  summary.textContent = t('anim.diff_summary_frame', { tick: state.diffTick });
+}
+
+function showDiff(diff) {
+  state.lastDiff = diff;
+  state.diffTick = state.tick;
+  renderDiff();
 }
 
 async function currentDiff() {
@@ -394,7 +459,7 @@ async function currentDiff() {
   if ($('compareReference').checked) {
     b = await referencePixels(state.tick);
     if (!b) {
-      status(`参考序列没有第 ${state.tick} 帧`, true);
+      status('anim.no_reference_frame', { tick: state.tick }, true);
       return null;
     }
   } else {
@@ -412,7 +477,7 @@ function scheduleDiff() {
       const diff = await currentDiff();
       if (diff && token === state.diffToken) showDiff(diff);
     } catch (error) {
-      status(`差值失败：${error.message ?? error}`, true);
+      reportError(error, 'anim.diff_failed');
     }
   }, 80);
 }
@@ -428,13 +493,24 @@ function appendScanRow(tick, diff) {
   $('scanBody').append(row);
 }
 
+function setScanStatus(key, params = {}) {
+  state.scanStatus = { key, params };
+  renderScanStatus();
+}
+
+function renderScanStatus() {
+  const node = $('scanStatus');
+  const entry = state.scanStatus;
+  node.textContent = entry ? t(entry.key, entry.params) : '';
+}
+
 async function scanFrames() {
   if (state.scanning || !state.infoA || !state.infoB || state.frameCount <= 0) return;
   stopPlayback();
   state.scanning = true;
   $('scan').disabled = true;
   $('scanBody').replaceChildren();
-  $('scanStatus').textContent = '扫描中…';
+  setScanStatus('anim.scanning');
   try {
     for (let tick = 0; tick < state.frameCount; tick++) {
       state.tick = tick;
@@ -442,11 +518,11 @@ async function scanFrames() {
       const diff = await currentDiff();
       appendScanRow(tick, diff);
       if (tick % 10 === 0 || tick === state.frameCount - 1) {
-        $('scanStatus').textContent = `${tick + 1} / ${state.frameCount}`;
+        setScanStatus('anim.scan_progress', { current: tick + 1, total: state.frameCount });
         await nextPaint();
       }
     }
-    $('scanStatus').textContent = `完成：${state.frameCount} 帧`;
+    setScanStatus('anim.scan_complete', { count: state.frameCount });
   } finally {
     state.scanning = false;
     $('scan').disabled = false;
@@ -454,19 +530,19 @@ async function scanFrames() {
 }
 
 function bindUi() {
-  $('refreshArchives').addEventListener('click', () => refreshArchives().catch((error) => status(error.message, true)));
-  $('archive').addEventListener('change', () => selectArchive($('archive').value).catch((error) => status(error.message, true)));
+  $('refreshArchives').addEventListener('click', () => refreshArchives().catch(reportError));
+  $('archive').addEventListener('change', () => selectArchive($('archive').value).catch(reportError));
   $('syncScene').addEventListener('click', () => {
     $('sceneB').value = $('sceneA').value;
   });
-  $('loadScenes').addEventListener('click', () => loadBoth().catch((error) => status(error.message, true)));
+  $('loadScenes').addEventListener('click', () => loadBoth().catch(reportError));
   $('jsonFile').addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     try {
       await readJsonFile(file);
     } catch (error) {
-      status(`JSON 读取失败：${error.message}`, true);
+      reportError(error, 'anim.json_read_failed');
     }
   });
   $('textureFiles').addEventListener('change', (event) => rememberTextures(event.target.files ?? []));
@@ -480,7 +556,9 @@ function bindUi() {
   $('next').addEventListener('click', () => setTick(state.tick + 1));
   $('restart').addEventListener('click', () => setTick(0));
   $('tick').addEventListener('input', (event) => setTick(Number(event.target.value)));
-  $('scan').addEventListener('click', () => scanFrames().catch((error) => status(`扫描失败：${error.message}`, true)));
+  $('scan').addEventListener('click', () => scanFrames().catch((error) => {
+    reportError(error, 'anim.scan_failed');
+  }));
   document.addEventListener('keydown', (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
     if (event.key === ' ') {
@@ -568,7 +646,7 @@ async function main() {
       async useCanvasReference(slot, frame = 0, name = `frame_${String(frame).padStart(4, '0')}.png`) {
         const canvas = slot === 'B' ? $('canvasB') : $('canvasA');
         const blob = await new Promise((resolve, reject) => canvas.toBlob(
-          (value) => value ? resolve(value) : reject(new Error('canvas PNG capture failed')),
+          (value) => value ? resolve(value) : reject(localizedError('anim.error.canvas_capture_failed')),
           'image/png',
         ));
         state.referenceFrames.clear();
@@ -580,9 +658,31 @@ async function main() {
       },
     };
   } catch (error) {
-    status(`初始化失败：${error.message ?? error}`, true);
+    status('anim.init_failed', { reason: error.message ?? error }, true);
     throw error;
   }
 }
 
+function refreshAnimUi() {
+  renderStatus();
+  renderPlayButton();
+  renderInfoLabels();
+  renderDiff();
+  renderScanStatus();
+  if (state.scenes?.length) {
+    const sceneA = $('sceneA').value;
+    const sceneB = $('sceneB').value;
+    fillSceneSelects(state.scenes);
+    $('sceneA').value = sceneA;
+    $('sceneB').value = sceneB;
+  }
+}
+
+const i18nView = new I18nView({
+  select: $('language'),
+  onChange: () => refreshAnimUi(),
+});
+i18nView.start();
+$('backend').textContent = t('status.renderer_loading');
+refreshAnimUi();
 main();

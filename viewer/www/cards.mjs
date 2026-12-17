@@ -5,6 +5,7 @@
 
 import { availableDiffs, DIFF_NAMES, preferredDiff } from './library.mjs';
 import { createDifficultyDigits } from './difficulty.mjs';
+import { t } from './i18n.mjs';
 
 export function displayedDiff(song, browse, selection) {
   if (browse?.id === song.id && song.charts[browse.diff]) return browse.diff;
@@ -53,7 +54,7 @@ export class SongCardView {
     const title = this.document.createElement('div');
     title.className = 'song-title';
     title.textContent = song.title;
-    if (song.title_source === 'chart_stem') title.title = '曲名缺失，显示文件名';
+    if (song.title_source === 'chart_stem') title.title = t('cards.title_missing');
     const artist = this.document.createElement('div');
     artist.className = 'song-artist';
     artist.textContent = song.artist || '—';

@@ -251,6 +251,19 @@ async function main() {
     await cdp.send('Page.enable', {}, sessionId);
     await cdp.send('Runtime.enable', {}, sessionId);
     await cdp.send('Log.enable', {}, sessionId);
+    // Headless Chromium defaults to en-US; pin the fresh-profile preference to the Chinese
+    // baseline while keeping an explicitly stored language intact across reloads.
+    await cdp.send(
+      'Page.addScriptToEvaluateOnNewDocument',
+      {
+        source: `try {
+          if (!localStorage.getItem('recollectbeat.language')) {
+            localStorage.setItem('recollectbeat.language', 'zh-CN');
+          }
+        } catch {}`,
+      },
+      sessionId,
+    );
     await cdp.send(
       'Emulation.setDeviceMetricsOverride',
       { width: 1400, height: 1000, deviceScaleFactor: 1, mobile: false },
@@ -455,6 +468,98 @@ async function main() {
       type4Filter,
       audio: { ...audio, sfxLoaded, sfxPlayed },
     };
+
+    // ---- language switching and persistence ------------------------------------------------
+    const initialLanguage = await evaluate(
+      cdp,
+      sessionId,
+      `({
+        lang: document.documentElement.lang,
+        stored: localStorage.getItem('recollectbeat.language'),
+        settings: document.getElementById('settingsToggle').textContent,
+        count: document.getElementById('libraryCount').textContent,
+      })`,
+    );
+    assert.deepEqual(initialLanguage, {
+      lang: 'zh-CN',
+      stored: 'zh-CN',
+      settings: '设置',
+      count: '1 首',
+    });
+
+    const seedStatus = await evaluate(
+      cdp,
+      sessionId,
+      `(async () => {
+        await window.__rbViewer.setOptions('bad', 0, false, 'auto');
+        return {
+          status: document.getElementById('status').textContent,
+          visible: !document.getElementById('status').classList.contains('hidden'),
+        };
+      })()`,
+    );
+    assert.equal(seedStatus.visible, true);
+    assert.equal(seedStatus.status, '种子必须是 0–0xffffffff 之间的整数');
+
+    const switchLanguage = (value) => evaluate(
+      cdp,
+      sessionId,
+      `(async () => {
+        const select = document.getElementById('language');
+        select.value = ${JSON.stringify(value)};
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        return {
+          lang: document.documentElement.lang,
+          stored: localStorage.getItem('recollectbeat.language'),
+          settings: document.getElementById('settingsToggle').textContent,
+          count: document.getElementById('libraryCount').textContent,
+          status: document.getElementById('status').textContent,
+          seedLabel: document.querySelector('label[for="seed"]').textContent,
+        };
+      })()`,
+    );
+
+    const english = await switchLanguage('en');
+    assert.equal(english.lang, 'en');
+    assert.equal(english.stored, 'en');
+    assert.equal(english.settings, 'Settings');
+    assert.equal(english.count, '1 song');
+    assert.equal(english.status, 'Seed must be an integer between 0 and 0xffffffff');
+    assert.equal(english.seedLabel, 'Random Seed');
+
+    const japanese = await switchLanguage('ja');
+    assert.equal(japanese.lang, 'ja');
+    assert.equal(japanese.stored, 'ja');
+    assert.equal(japanese.settings, '設定');
+    assert.equal(japanese.count, '1曲');
+    assert.equal(japanese.status, 'シードは0〜0xffffffffの整数である必要があります');
+
+    const backToChinese = await switchLanguage('zh-CN');
+    assert.equal(backToChinese.lang, 'zh-CN');
+    assert.equal(backToChinese.stored, 'zh-CN');
+    assert.equal(backToChinese.settings, '设置');
+    assert.equal(backToChinese.count, '1 首');
+    assert.equal(backToChinese.status, '种子必须是 0–0xffffffff 之间的整数');
+
+    // A stored preference survives a reload; the bootstrap script only fills an empty value.
+    await switchLanguage('en');
+    await cdp.send('Page.reload', {}, sessionId);
+    await waitFor(cdp, sessionId, 'window.__rbViewer && window.__rbViewer.ready');
+    const afterReload = await evaluate(
+      cdp,
+      sessionId,
+      `({
+        lang: document.documentElement.lang,
+        stored: localStorage.getItem('recollectbeat.language'),
+        settings: document.getElementById('settingsToggle').textContent,
+      })`,
+    );
+    assert.deepEqual(afterReload, { lang: 'en', stored: 'en', settings: 'Settings' });
+    const restored = await switchLanguage('zh-CN');
+    assert.equal(restored.lang, 'zh-CN');
+    assert.equal(restored.stored, 'zh-CN');
+    results.i18n = { initialLanguage, english, japanese, backToChinese, afterReload };
 
     const libraryShot = await cdp.send('Page.captureScreenshot', { format: 'png' }, sessionId);
     fs.writeFileSync(path.join(OUT, 'browser-library.png'), Buffer.from(libraryShot.data, 'base64'));

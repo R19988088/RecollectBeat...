@@ -55,8 +55,33 @@ async function builtinFallback() {
   assert.deepEqual(calls, ['/skin/atlas.json', '/ui/atlas.json', '/ui/atlas.svg']);
 }
 
+async function httpErrors() {
+  const catalog = new SkinCatalog(async (url) => {
+    if (url === '/anim/index.json') return { ok: false, status: 503 };
+    if (url === '/anim/demo.anim.json') return { ok: false, status: 404 };
+    return { ok: false, status: 502 };
+  });
+  await assert.rejects(() => catalog.animationArchives(), (error) => {
+    assert.equal(error.i18nKey, 'skin_error.animation_index');
+    assert.equal(error.i18nParams.status, 503);
+    return true;
+  });
+  await assert.rejects(() => catalog.animationScene('demo'), (error) => {
+    assert.equal(error.i18nKey, 'skin_error.archive_http');
+    assert.equal(error.i18nParams.archive, 'demo');
+    assert.equal(error.i18nParams.status, 404);
+    return true;
+  });
+  await assert.rejects(() => catalog.animationTexture('demo', 'tex'), (error) => {
+    assert.equal(error.i18nKey, 'skin_error.texture_http');
+    assert.deepEqual(error.i18nParams, { archive: 'demo', name: 'tex', status: 502 });
+    return true;
+  });
+}
+
 await atlasAndUi();
 await missingAssets();
 await builtinFallback();
+await httpErrors();
 assert.equal(uiUrl('main_difas_wh_00'), '/skin/ui/main_difas_wh_00.png');
 console.log('skin catalog tests passed');

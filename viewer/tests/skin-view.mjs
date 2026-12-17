@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { SkinView } from '../www/skin-view.mjs';
+import { t } from '../www/i18n.mjs';
 
 const pixels = new Uint8ClampedArray([200, 20, 180, 100, 20, 30, 40, 255]);
 const imageData = { data: pixels };
@@ -59,7 +60,7 @@ const view = new SkinView({
     skinReady += 1;
     readyArgs.push(flags);
   },
-  onStatus: (message) => status.push(message),
+  onStatus: (key, params) => status.push(t(key, params)),
   documentRef,
   createImageBitmapRef: async () => ({ width: 2, height: 1 }),
   urlRef: { createObjectURL: (blob) => `blob:${blob.kind}`, revokeObjectURL() {} },
@@ -127,5 +128,27 @@ assert.equal(moviesOnly.hasArcade(), true);
 moviesOnly.select(false);
 moviesOnly.select(true);
 assert.deepEqual(animationToggles, [false, true]);
+
+// Animation import failure reports a localized status instead of throwing.
+const failedStatus = [];
+const failing = new SkinView({
+  catalog: {
+    readArcadeAtlas: async () => null,
+    readBuiltinAtlas: async () => null,
+    animationArchives: async () => ['gmobject'],
+  },
+  elements: view.elements,
+  getViewer: () => ({
+    loadAnimations: async () => {
+      throw new Error('boom');
+    },
+  }),
+  onSkinReady() {},
+  onStatus: (key, params) => failedStatus.push(t(key, params)),
+  consoleRef: { warn() {} },
+});
+await failing.load();
+assert.equal(failedStatus.length, 1);
+assert.equal(failedStatus[0], '动画加载失败：boom');
 
 console.log('viewer skin view tests passed');

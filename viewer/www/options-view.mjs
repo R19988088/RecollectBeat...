@@ -4,6 +4,7 @@
 // keyboard-friendly editing and renderer option toggles, while page callbacks apply side effects.
 
 import { controlsFromSnapshot, readOptions } from './options.mjs';
+import { t } from './i18n.mjs';
 
 const HI_SPEEDS = Object.freeze(
   Array.from({ length: 21 }, (_, index) => String(1 + index / 10)),
@@ -97,8 +98,10 @@ export class OptionsView {
   reflectSkinAvailability(hasArcade) {
     this.controls.useSkin.disabled = !hasArcade;
     this.controls.useSkin.checked = hasArcade;
-    this.controls.useSkin.title = hasArcade
-      ? '开启使用外部皮肤，关闭使用内置皮肤'
-      : '未导入外部皮肤，当前使用内置皮肤';
+    this.refreshSkinTooltip(hasArcade);
+  }
+
+  refreshSkinTooltip(hasArcade) {
+    this.controls.useSkin.title = t(hasArcade ? 'options.skin_tooltip_on' : 'options.skin_tooltip_off');
   }
 }

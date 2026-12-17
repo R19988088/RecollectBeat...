@@ -2,6 +2,7 @@
 //
 import { createDifficultyDigits, difficultyFamily } from './difficulty.mjs';
 import { installUiFallback } from './skin.mjs';
+import { t } from './i18n.mjs';
 
 // Orb <span>s carry their art as a CSS background, so they can use the same layering as
 // style.css: the exported arcade PNG on top, the in-repo SVG underneath. The SVG is fully
@@ -75,7 +76,7 @@ export class DetailView {
       diffnameImg.alt = this.diffNames[browse.diff] || '';
       diffnameImg.classList.remove('hidden');
     } else {
-      this.element('detailTitle').textContent = '请选择乐曲';
+      this.element('detailTitle').textContent = t('detail.select_song');
       this.element('detailArtist').textContent = '—';
       this.element('detailBpm').textContent = '—';
       diffnameImg.classList.add('hidden');
@@ -118,16 +119,20 @@ export class DetailView {
       orb.disabled = !chart;
       orb.classList.toggle('available', Boolean(chart));
       orb.classList.toggle('current', current);
+      const difficultyName = this.diffNames[shownDiff] || shownDiff;
       orb.title = chart
-        ? `${this.diffNames[shownDiff] || shownDiff} · Lv.${chart.level ?? '?'}`
-        : `${this.diffNames[slot.diffs[0]]} · 无此难度`;
+        ? t('detail.diff_title_level', { difficulty: difficultyName, level: chart.level ?? '?' })
+        : t('detail.diff_title_missing', { difficulty: this.diffNames[slot.diffs[0]] || slot.diffs[0] });
 
       if (stacked) {
         const backChart = song.charts[backDiff];
         const backKey = difficultyFamily(backDiff);
         const back = this.document.createElement('span');
         back.className = 'dslot-back';
-        back.title = `${this.diffNames[backDiff]} · Lv.${backChart.level ?? '?'}`;
+        back.title = t('detail.diff_title_level', {
+          difficulty: this.diffNames[backDiff] || backDiff,
+          level: backChart.level ?? '?',
+        });
         const backBanner = this.document.createElement('img');
         backBanner.className = 'dslot-back-banner';
         backBanner.alt = '';
@@ -168,7 +173,7 @@ export class DetailView {
       if (chart?.type4) {
         const mark = this.document.createElement('span');
         mark.className = 'lv-type4-mark';
-        mark.title = '含开关长条';
+        mark.title = t('common.switch_long');
         orb.appendChild(mark);
       }
       if (chart) {

@@ -3,6 +3,8 @@
 // The wasm binding owns the authoritative numeric validation. This module owns the conversion
 // between controls/debug parameters and the stable option shape consumed by that binding.
 
+import { t } from './i18n.mjs';
+
 export const MODES = Object.freeze(['game', 'auto', 'preview']);
 export const DEFAULT_MODE = 'auto';
 export const DEFAULT_HI_SPEED = 1;
@@ -33,7 +35,9 @@ export function parseSeed(value) {
     ? Number.parseInt(text.slice(2), 16)
     : Number(text);
   if (!Number.isFinite(seed) || seed < 0 || seed > 0xffffffff) {
-    throw new Error('种子必须是 0…0xffffffff 之间的整数');
+    const error = new Error(t('options.seed_invalid'));
+    error.i18nKey = 'options.seed_invalid';
+    throw error;
   }
   return seed >>> 0;
 }

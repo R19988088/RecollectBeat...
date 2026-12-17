@@ -4,6 +4,7 @@
 // consumes a small page-owned snapshot and never mutates playback or viewer state directly.
 
 import { binAtTime, timeAtX, xAtTime } from './timeline.mjs';
+import { t } from './i18n.mjs';
 
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
@@ -114,7 +115,7 @@ export class TimelineView {
     if (snapshot.density?.counts?.length) {
       const bin = binAtTime(hoverTime, snapshot.first, snapshot.end, snapshot.density.counts.length);
       const count = snapshot.density.counts[bin];
-      if (count) text += ` · ${count} obj`;
+      if (count) text = t('timeline.object_count', { clock: text, count });
     }
     this.tip.textContent = text;
     this.tip.style.left = `${clamp(x, 36, rect.width - 36)}px`;

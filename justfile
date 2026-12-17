@@ -86,6 +86,7 @@ viewer-tests:
     cd viewer && node tests/visual-settings-view.mjs
     cd viewer && node tests/importer.mjs
     cd viewer && node tests/import-store.mjs
+    cd viewer && node tests/i18n.mjs
     cd viewer && node tests/architecture.mjs
 
 # Browser end-to-end test (needs viewer-build first; set RB_ANGLE=gl on

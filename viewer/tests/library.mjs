@@ -140,11 +140,32 @@ async function mediaResources() {
   ]);
 }
 
+async function httpErrors() {
+  const catalog = new LibraryCatalog(async () => ({
+    ok: false,
+    status: 503,
+    text: async () => 'unavailable',
+    arrayBuffer: async () => new ArrayBuffer(0),
+  }));
+  await assert.rejects(() => catalog.chartText('missing.json'), (error) => {
+    assert.equal(error.i18nKey, 'library_error.http_body');
+    assert.equal(error.i18nParams.status, 503);
+    assert.equal(error.i18nParams.body, 'unavailable');
+    return true;
+  });
+  await assert.rejects(() => catalog.readBytes('/missing.bin'), (error) => {
+    assert.equal(error.i18nKey, 'library_error.http');
+    assert.equal(error.i18nParams.status, 503);
+    return true;
+  });
+}
+
 await arcadeCatalog();
 await fileFallback();
 await bpmCache();
 await chartText();
 await mediaResources();
+await httpErrors();
 assert.equal(coverUrl({ dir: 'A/B', cover: 'A/B/cover.png' }), '/library/cover/A%2FB');
 assert.equal(audioUrl({ dir: 'A/B', audio: 'A/B/audio.ogg' }), '/library/audio/A%2FB.ogg');
 assert.equal(sfxUrl('sys_shot_default1_just.ogg'), '/library/sfx/sys_shot_default1_just.ogg');

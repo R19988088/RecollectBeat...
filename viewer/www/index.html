@@ -4,72 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <title>RecollectBeat · 谱面预览</title>
+  <title data-i18n="page.title">RecollectBeat · 谱面预览</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
   <div id="app" class="app">
-    <aside id="library" class="library" aria-label="曲库">
+    <aside id="library" class="library" aria-label="曲库" data-i18n-attr="aria-label:library.aria">
       <header class="library-head">
         <div class="brand">
-          <h1>选曲</h1>
+          <h1 data-i18n="nav.song_select">选曲</h1>
           <div class="brand-side">
             <div class="badges">
               <span id="backend" class="badge">渲染器…</span>
               <span id="modeBadge" class="badge accent">自动</span>
               <span id="skinBadge" class="badge">内置</span>
             </div>
-            <a class="pill pill-small" href="./anim.html" title="帧级检查外部动画">动画预览</a>
-            <button id="libraryClose" class="drawer-close" type="button" title="收起曲库 (L)" aria-label="收起曲库">×</button>
+            <a class="pill pill-small" href="./anim.html" title="逐帧预览动画" data-i18n="nav.animation_preview" data-i18n-attr="title:nav.animation_preview_title">动画预览</a>
+            <button id="libraryClose" class="drawer-close" type="button" title="收起曲库（L）" aria-label="收起曲库" data-i18n-attr="title:library.collapse_title;aria-label:library.collapse_aria">×</button>
           </div>
         </div>
         <div class="search-row">
-          <input id="search" type="search" placeholder="搜索曲名 / 曲师 / ID…" autocomplete="off" aria-label="搜索曲目">
-          <button id="openChart" class="pill pill-small" type="button" title="打开谱面 JSON" aria-label="打开谱面 JSON">＋</button>
+          <input id="search" type="search" placeholder="搜索曲名 / 曲师 / ID…" autocomplete="off" aria-label="搜索曲目" data-i18n-attr="placeholder:search.placeholder;aria-label:search.aria">
+          <button id="openChart" class="pill pill-small" type="button" title="打开谱面 JSON" aria-label="打开谱面 JSON" data-i18n-attr="title:open.chart_title;aria-label:open.chart_title">＋</button>
           <input id="chartFile" type="file" accept=".json,application/json" hidden>
-          <button id="openImport" class="pill pill-small" type="button" title="导入曲包 / 皮肤 / 音效 (ZIP)">导入 ZIP</button>
+          <button id="openImport" class="pill pill-small" type="button" title="导入曲包 / 皮肤 / 音效（ZIP）" data-i18n="import.zip" data-i18n-attr="title:import.zip_title">导入 ZIP</button>
           <input id="importZip" type="file" accept=".zip,application/zip" multiple hidden>
-          <button id="openImportDir" class="pill pill-small" type="button" title="导入资源文件夹">导入目录</button>
+          <button id="openImportDir" class="pill pill-small" type="button" title="导入资源文件夹" data-i18n="import.folder" data-i18n-attr="title:import.folder_title">导入目录</button>
           <input id="importDir" type="file" webkitdirectory multiple hidden>
         </div>
       </header>
 
       <div class="select-side">
-      <section id="detail" class="detail empty-detail" aria-label="谱面详情">
+      <section id="detail" class="detail empty-detail" aria-label="谱面详情" data-i18n-attr="aria-label:detail.aria">
         <div class="detail-frame">
           <div class="detail-jacket" id="detailJacket"></div>
           <div class="detail-fields">
             <div class="detail-row detail-bpm"><span class="detail-value mono" id="detailBpm">—</span></div>
-            <div class="detail-row detail-music"><span class="detail-value" id="detailTitle">请选择乐曲</span></div>
+            <div class="detail-row detail-music"><span class="detail-value" id="detailTitle">请选择曲目</span></div>
             <div class="detail-row detail-artist"><span class="detail-value" id="detailArtist">—</span></div>
             <div class="detail-row detail-diffname"><img id="detailDiffname" alt=""></div>
-            <div class="detail-orbs" id="detailOrbs" role="group" aria-label="难度"></div>
+            <div class="detail-orbs" id="detailOrbs" role="group" aria-label="难度" data-i18n-attr="aria-label:difficulty.label"></div>
           </div>
-          <button id="decide" class="decide" type="button" disabled><span>开始</span></button>
+          <button id="decide" class="decide" type="button" disabled><span data-i18n="detail.start">开始</span></button>
         </div>
       </section>
 
       <div class="filter-row">
-        <select id="tagFilter" aria-label="标签">
-          <option value="">全部标签</option>
+        <select id="tagFilter" aria-label="标签" data-i18n-attr="aria-label:filters.tag_aria">
+          <option value="" data-i18n="filters.tag_all">全部标签</option>
         </select>
-        <select id="diffFilter" aria-label="难度">
-          <option value="">全部难度</option>
+        <select id="diffFilter" aria-label="难度" data-i18n-attr="aria-label:difficulty.label">
+          <option value="" data-i18n="filters.diff_all">全部难度</option>
           <option value="b">BASIC</option>
           <option value="m">MEDIUM</option>
           <option value="h">HARD</option>
           <option value="s">SPECIAL</option>
           <option value="w">WHITE HARD</option>
-          <option value="t4">含开关长条</option>
+          <option value="t4" data-i18n="common.switch_long">含开关长条</option>
         </select>
-        <select id="sort" aria-label="排序">
-          <option value="title">按曲名</option>
-          <option value="level">按等级</option>
-          <option value="id">按 ID</option>
-          <option value="new">新曲优先</option>
+        <select id="sort" aria-label="排序" data-i18n-attr="aria-label:filters.sort_aria">
+          <option value="title" data-i18n="sort.title">按曲名</option>
+          <option value="level" data-i18n="sort.level">按等级</option>
+          <option value="id" data-i18n="sort.id">按 ID</option>
+          <option value="new" data-i18n="sort.new">新曲优先</option>
         </select>
-        <button id="resetFilters" class="pill pill-small" type="button" title="重置筛选" aria-label="重置筛选">↺</button>
+        <button id="resetFilters" class="pill pill-small" type="button" title="重置筛选" aria-label="重置筛选" data-i18n-attr="title:filters.reset_title;aria-label:filters.reset_title">↺</button>
       </div>
 
       <div class="library-meta">
@@ -80,17 +80,17 @@
 
       <div id="songList" class="song-list" role="list"></div>
       <div id="libraryEmpty" class="library-empty hidden">
-        <p>暂无谱面</p>
-        <p class="muted">拖入谱面 JSON，或点击 ＋ 打开文件。</p>
+        <p data-i18n="library.empty_title">暂无谱面</p>
+        <p class="muted" data-i18n="library.empty_hint">拖入谱面 JSON 或点击 ＋ 打开</p>
       </div>
     </aside>
 
     <main id="stage" class="stage">
       <section id="viewport" class="viewport">
-        <canvas id="canvas" aria-label="谱面播放画面"></canvas>
+        <canvas id="canvas" aria-label="谱面播放画面" data-i18n-attr="aria-label:canvas.aria"></canvas>
 
-        <button id="libraryTab" class="tab-handle tab-library" type="button" title="展开曲库 (L)" aria-label="展开曲库">‹ 选曲</button>
-        <button id="transportTab" class="tab-handle tab-transport" type="button" title="展开播放条" aria-label="展开播放条">▴</button>
+        <button id="libraryTab" class="tab-handle tab-library" type="button" title="展开曲库（L）" aria-label="展开曲库" data-i18n-attr="title:library.expand_title;aria-label:library.expand_aria">‹ <span data-i18n="nav.song_select">选曲</span></button>
+        <button id="transportTab" class="tab-handle tab-transport" type="button" title="展开播放条" aria-label="展开播放条" data-i18n-attr="title:transport.expand_title;aria-label:transport.expand_title">▴</button>
 
         <div class="hud hud-left">
           <div id="hudTrack" class="hud-track"></div>
@@ -104,32 +104,32 @@
 
         <div id="empty" class="empty">
           <div class="empty-card">
-            <h2>请从左侧选择乐曲</h2>
-            <p>默认自动演示；点击卡片选曲，点击难度球切换难度，按「开始」或双击卡片载入。</p>
-            <p class="muted">也可拖入谱面 JSON，或点击 ＋ 打开文件。</p>
+            <h2 data-i18n="empty.title">请选择曲目</h2>
+            <p data-i18n="empty.desc">点击选曲与切换难度，双击或点「开始」载入。</p>
+            <p class="muted" data-i18n="empty.alt_hint">也可拖入谱面 JSON 或点击 ＋ 打开</p>
           </div>
         </div>
 
         <div id="status" class="status hidden" role="status"></div>
-        <div id="dragOverlay" class="drag-overlay hidden"><span>松开以载入谱面或导入资源</span></div>
+        <div id="dragOverlay" class="drag-overlay hidden"><span data-i18n="drag.overlay">松开以载入谱面或导入资源</span></div>
       </section>
 
       <footer id="transport" class="transport">
         <div class="transport-main">
-          <button id="libraryToggle" class="ctl icon" type="button" title="收起 / 展开曲库" aria-label="收起或展开曲库">‹</button>
-          <button id="restart" class="ctl icon" type="button" title="回到开头" aria-label="回到开头">↺</button>
-          <button id="playPause" class="ctl play" type="button" title="播放 / 暂停 (Space)" aria-label="播放" disabled>▶</button>
-          <button id="stop" class="ctl" type="button" title="停止并回到开头" aria-label="停止" disabled>■</button>
-          <button id="abLoop" class="ctl ab" type="button" title="A–B 循环" aria-label="A-B 循环" disabled>A–B</button>
+          <button id="libraryToggle" class="ctl icon" type="button" title="收起 / 展开曲库" aria-label="收起或展开曲库" data-i18n-attr="title:library.toggle_title;aria-label:library.toggle_aria">‹</button>
+          <button id="restart" class="ctl icon" type="button" title="回到开头" aria-label="回到开头" data-i18n-attr="title:transport.restart;aria-label:transport.restart">↺</button>
+          <button id="playPause" class="ctl play" type="button" title="播放 / 暂停（Space）" aria-label="播放" data-i18n-attr="title:transport.play_pause_title" disabled>▶</button>
+          <button id="stop" class="ctl" type="button" title="停止并回到开头" aria-label="停止" data-i18n-attr="title:transport.stop_title;aria-label:transport.stop_aria" disabled>■</button>
+          <button id="abLoop" class="ctl ab" type="button" title="A–B 循环" aria-label="A–B 循环" data-i18n-attr="title:transport.ab_title;aria-label:transport.ab_aria" disabled>A–B</button>
 
           <div class="track">
             <div id="trackTitle" class="track-title">未载入谱面</div>
-            <div id="trackSub" class="track-sub">请从左侧选择乐曲</div>
+            <div id="trackSub" class="track-sub">请选择曲目</div>
           </div>
 
           <div id="timeLabel" class="time mono">0:00.00 / 0:00.00</div>
-          <label class="speed-wrap" for="speed">速度
-            <select id="speed" aria-label="播放速度">
+          <label class="speed-wrap" for="speed"><span data-i18n="transport.speed">速度</span>
+            <select id="speed" aria-label="播放速度" data-i18n-attr="aria-label:transport.speed_aria">
               <option value="0.25">0.25×</option>
               <option value="0.5">0.5×</option>
               <option value="0.75">0.75×</option>
@@ -139,212 +139,226 @@
               <option value="2">2×</option>
             </select>
           </label>
-          <button id="settingsToggle" class="ctl customize" type="button" title="设置 (C)" aria-label="设置" aria-expanded="false">设置</button>
-          <button id="transportClose" class="ctl icon" type="button" title="收起播放条" aria-label="收起播放条">▾</button>
+          <button id="settingsToggle" class="ctl customize" type="button" title="设置（C）" aria-label="设置" aria-expanded="false" data-i18n="settings.title" data-i18n-attr="title:settings.title_shortcut;aria-label:settings.title">设置</button>
+          <button id="transportClose" class="ctl icon" type="button" title="收起播放条" aria-label="收起播放条" data-i18n-attr="title:transport.collapse;aria-label:transport.collapse">▾</button>
         </div>
         <div id="timelineWrap" class="timeline-wrap">
-          <canvas id="timeline" aria-label="谱面时间轴"></canvas>
+          <canvas id="timeline" aria-label="谱面时间轴" data-i18n-attr="aria-label:transport.timeline_aria"></canvas>
           <div id="timelineTip" class="timeline-tip hidden"></div>
         </div>
       </footer>
     </main>
   </div>
 
-  <div id="settingsOverlay" class="settings-overlay hidden" role="dialog" aria-label="设置">
+  <div id="settingsOverlay" class="settings-overlay hidden" role="dialog" aria-label="设置" data-i18n-attr="aria-label:settings.title">
     <div class="settings-window">
       <header class="settings-title">
-        <span class="settings-title-text">设置</span>
-        <span class="settings-title-sub">显示、音频与调试选项</span>
+        <span class="settings-title-text" data-i18n="settings.title">设置</span>
+        <span class="settings-title-sub" data-i18n="settings.subtitle">显示、音频与调试选项</span>
       </header>
       <div class="settings-scroll">
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">显示与游玩</span><span class="csec-desc">音符大小与特效仅影响画面，不影响判定</span></header>
+          <header class="csec-head"><span class="csec-name" data-i18n="language.label">语言</span><span class="csec-desc" data-i18n="language.desc">界面显示语言</span></header>
           <div class="csec-body">
             <div class="crow">
-              <label for="hiSpeed" class="cname">流速</label>
+              <label for="language" class="cname" data-i18n="language.label">语言</label>
+              <select id="language" class="cinput short" aria-label="语言" data-i18n-attr="aria-label:language.label">
+                <option value="system" data-i18n="language.system">跟随浏览器</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+            </div>
+          </div>
+        </section>
+        <section class="csec">
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.section_display">显示与游玩</span><span class="csec-desc" data-i18n="settings.section_display_desc">外观与特效不影响判定</span></header>
+          <div class="csec-body">
+            <div class="crow">
+              <label for="hiSpeed" class="cname" data-i18n="settings.hi_speed">流速</label>
               <select id="hiSpeed" class="cinput short">
-                <option value="1" selected>1.0</option>
-                <option value="1.1">1.1</option>
-                <option value="1.2">1.2</option>
-                <option value="1.3">1.3</option>
-                <option value="1.4">1.4</option>
-                <option value="1.5">1.5</option>
-                <option value="1.6">1.6</option>
-                <option value="1.7">1.7</option>
-                <option value="1.8">1.8</option>
-                <option value="1.9">1.9</option>
-                <option value="2">2.0</option>
-                <option value="2.1">2.1</option>
-                <option value="2.2">2.2</option>
-                <option value="2.3">2.3</option>
-                <option value="2.4">2.4</option>
-                <option value="2.5">2.5</option>
-                <option value="2.6">2.6</option>
-                <option value="2.7">2.7</option>
-                <option value="2.8">2.8</option>
-                <option value="2.9">2.9</option>
-                <option value="3">3.0</option>
+                <option value="1" selected>×1.0</option>
+                <option value="1.1">×1.1</option>
+                <option value="1.2">×1.2</option>
+                <option value="1.3">×1.3</option>
+                <option value="1.4">×1.4</option>
+                <option value="1.5">×1.5</option>
+                <option value="1.6">×1.6</option>
+                <option value="1.7">×1.7</option>
+                <option value="1.8">×1.8</option>
+                <option value="1.9">×1.9</option>
+                <option value="2">×2.0</option>
+                <option value="2.1">×2.1</option>
+                <option value="2.2">×2.2</option>
+                <option value="2.3">×2.3</option>
+                <option value="2.4">×2.4</option>
+                <option value="2.5">×2.5</option>
+                <option value="2.6">×2.6</option>
+                <option value="2.7">×2.7</option>
+                <option value="2.8">×2.8</option>
+                <option value="2.9">×2.9</option>
+                <option value="3">×3.0</option>
               </select>
-              <span class="cnote">1.0–3.0，步进 0.1</span>
+              <span class="cnote" data-i18n="settings.hi_speed_note">×1.0–×3.0，步进 0.1</span>
             </div>
             <div class="crow">
-              <label class="cname" for="gaugeMode">量表</label>
+              <label class="cname" for="gaugeMode" data-i18n="settings.gauge">量表</label>
               <select id="gaugeMode" class="cinput short">
-                <option value="standard" selected>标准</option>
-                <option value="hard">HP</option>
+                <option value="standard" selected data-i18n="settings.gauge_standard">标准</option>
+                <option value="hard" data-i18n="settings.gauge_hard">HP</option>
               </select>
-              <span class="cnote">HP 模式在血量低于 30% 时显示危险提示</span>
+              <span class="cnote" data-i18n="settings.gauge_note">HP 低于 30% 时显示危险警告</span>
             </div>
             <div class="crow">
-              <span class="cname">音符大小</span>
-              <input id="objectSize" type="range" min="-3" max="1" step="1" value="0" aria-label="音符大小">
+              <span class="cname" data-i18n="settings.object_size">音符大小</span>
+              <input id="objectSize" type="range" min="-3" max="1" step="1" value="0" aria-label="音符大小" data-i18n-attr="aria-label:settings.object_size">
               <span class="cvalue mono" id="objectSizeValue">0</span>
-              <span class="cnote">-3（最小）至 +1（最大），仅影响显示</span>
+              <span class="cnote" data-i18n="settings.object_size_note">-3 最小至 +1 最大，不影响判定</span>
             </div>
             <div class="crow">
-              <span class="cname">多押特效</span>
-              <div class="cseg" role="group" aria-label="多押特效">
-                <button type="button" class="cseg-btn on" data-fx="standard">标准</button>
-                <button type="button" class="cseg-btn" data-fx="classic">经典</button>
+              <span class="cname" data-i18n="settings.chord_fx">多押特效</span>
+              <div class="cseg" role="group" aria-label="多押特效" data-i18n-attr="aria-label:settings.chord_fx">
+                <button type="button" class="cseg-btn on" data-fx="standard" data-i18n="settings.chord_fx_standard">标准</button>
+                <button type="button" class="cseg-btn" data-fx="classic" data-i18n="settings.chord_fx_classic">经典</button>
               </div>
-              <span class="cnote">同时到达音符的光环样式</span>
+              <span class="cnote" data-i18n="settings.chord_fx_note">同时押音符的光环样式</span>
             </div>
             <div class="crow">
-              <label class="cname" for="justCollection">未达 JUST 标记</label>
+              <label class="cname" for="justCollection" data-i18n="settings.just_marker">未达 JUST 标记</label>
               <input id="justCollection" type="checkbox">
             </div>
             <div class="crow">
-              <label class="ccheck"><input id="judgeAreaOverlay" type="checkbox"> 显示判定范围</label>
-              <span class="cnote">标出各类型音符的触控有效区</span>
+              <label class="ccheck"><input id="judgeAreaOverlay" type="checkbox"> <span data-i18n="settings.judge_area">显示判定范围</span></label>
+              <span class="cnote" data-i18n="settings.judge_area_note">标出各音符触控有效区</span>
             </div>
             <div class="crow">
-              <label class="cname" for="backgroundStyle">场地背景</label>
+              <label class="cname" for="backgroundStyle" data-i18n="settings.background">场地背景</label>
               <select id="backgroundStyle" class="cinput short">
-                <option value="-1" selected>默认</option>
+                <option value="-1" selected data-i18n="settings.background_default">默认</option>
               </select>
             </div>
             <p id="backgroundStyleHint" class="hint" hidden></p>
             <div class="crow">
-              <label class="cname" for="frameStyle">场地外框</label>
+              <label class="cname" for="frameStyle" data-i18n="settings.frame">场地外框</label>
               <select id="frameStyle" class="cinput short">
-                <option value="-1" selected>无</option>
+                <option value="-1" selected data-i18n="settings.frame_none">无</option>
               </select>
             </div>
             <p id="frameStyleHint" class="hint" hidden></p>
             <div class="crow">
-              <label class="cname" for="hitStyleLower">下半场击打特效</label>
+              <label class="cname" for="hitStyleLower" data-i18n="settings.hit_lower">下半场击打特效</label>
               <select id="hitStyleLower" class="cinput short">
-                <option value="0">样式 1</option>
-                <option value="1">样式 2</option>
+                <option value="0" data-i18n="settings.hit_style_1">样式 1</option>
+                <option value="1" data-i18n="settings.hit_style_2">样式 2</option>
               </select>
             </div>
             <div class="crow">
-              <label class="cname" for="hitStyleUpper">上半场击打特效</label>
+              <label class="cname" for="hitStyleUpper" data-i18n="settings.hit_upper">上半场击打特效</label>
               <select id="hitStyleUpper" class="cinput short">
-                <option value="0">样式 1</option>
-                <option value="1">样式 2</option>
+                <option value="0" data-i18n="settings.hit_style_1">样式 1</option>
+                <option value="1" data-i18n="settings.hit_style_2">样式 2</option>
               </select>
             </div>
             <div class="crow">
-              <label class="ccheck"><input id="showOpponent" type="checkbox"> 显示对手半场</label>
-              <label class="ccheck"><input id="useSkin" type="checkbox" disabled> 使用外部皮肤</label>
+              <label class="ccheck"><input id="showOpponent" type="checkbox"> <span data-i18n="settings.show_opponent">显示对手半场</span></label>
+              <label class="ccheck"><input id="useSkin" type="checkbox" disabled> <span data-i18n="settings.use_skin">使用外部皮肤</span></label>
             </div>
             <div class="crow">
-              <label for="playerSide" class="cname">游玩侧</label>
+              <label for="playerSide" class="cname" data-i18n="settings.player_side">游玩侧</label>
               <select id="playerSide" class="cinput short">
-                <option value="0" selected>红侧</option>
-                <option value="1">蓝侧</option>
+                <option value="0" selected data-i18n="settings.side_red">红侧</option>
+                <option value="1" data-i18n="settings.side_blue">蓝侧</option>
               </select>
-              <label for="mode" class="cname">模式</label>
+              <label for="mode" class="cname" data-i18n="settings.mode">模式</label>
               <select id="mode" class="cinput">
-                <option value="auto" selected>自动演示</option>
-                <option value="game">手动游玩</option>
-                <option value="preview">静态预览</option>
+                <option value="auto" selected data-i18n="settings.mode_auto">自动演示</option>
+                <option value="game" data-i18n="settings.mode_game">手动游玩</option>
+                <option value="preview" data-i18n="settings.mode_preview">静态预览</option>
               </select>
             </div>
             <p id="modeHint" class="hint"></p>
             <div class="crow">
-              <label for="seed" class="cname">随机种子</label>
+              <label for="seed" class="cname" data-i18n="settings.seed">随机种子</label>
               <input id="seed" class="cinput mono seed" type="text" value="0x6b04d9dc" spellcheck="false">
-              <button id="reroll" class="pill pill-small" type="button" title="随机生成">↻</button>
-              <span class="cnote">决定随机轨道分配</span>
+              <button id="reroll" class="pill pill-small" type="button" title="随机生成" data-i18n-attr="title:settings.seed_reroll_title">↻</button>
+              <span class="cnote" data-i18n="settings.seed_note">决定随机轨道分配</span>
             </div>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">音频</span><span class="csec-desc">曲目与打击音共用主音量</span></header>
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.section_audio">音频</span><span class="csec-desc" data-i18n="settings.section_audio_desc">曲目与打击音共用音量</span></header>
           <div class="csec-body">
             <div class="crow">
-              <label class="ccheck"><input id="useSongAudio" type="checkbox" checked> 加载曲目音频</label>
-              <label class="ccheck"><input id="useSfx" type="checkbox" checked> 打击音</label>
+              <label class="ccheck"><input id="useSongAudio" type="checkbox" checked> <span data-i18n="settings.use_song_audio">加载曲目音频</span></label>
+              <label class="ccheck"><input id="useSfx" type="checkbox" checked> <span data-i18n="settings.use_sfx">打击音</span></label>
             </div>
             <div class="crow">
-              <label for="sfxSet" class="cname">打击音色</label>
+              <label for="sfxSet" class="cname" data-i18n="settings.sfx_set">打击音色</label>
               <select id="sfxSet" class="cinput audio-set">
-                <option value="default1">默认</option>
+                <option value="default1" data-i18n="settings.sfx_default">默认</option>
               </select>
-              <label for="audioOffset" class="cname">音频偏移</label>
+              <label for="audioOffset" class="cname" data-i18n="settings.audio_offset">音频偏移</label>
               <input id="audioOffset" class="cinput short mono" type="number" value="0" step="1" inputmode="numeric">
               <span class="cnote">ms</span>
             </div>
             <div class="crow">
-              <span class="cname">音量</span>
-              <input id="volume" type="range" min="0" max="100" step="1" value="80" aria-label="音量">
+              <span class="cname" data-i18n="settings.volume">音量</span>
+              <input id="volume" type="range" min="0" max="100" step="1" value="80" aria-label="音量" data-i18n-attr="aria-label:settings.volume">
               <span class="cvalue mono" id="volumeValue">80</span>
             </div>
             <div class="crow">
               <input id="audioFile" type="file" accept="audio/*">
-              <button id="clearAudio" class="pill pill-small" type="button">移除临时音频</button>
+              <button id="clearAudio" class="pill pill-small" type="button" data-i18n="settings.remove_temp_audio">移除临时音频</button>
             </div>
-            <p id="audioHint" class="hint">默认读取曲包音频，可在此临时替换；未加载时使用系统时钟。</p>
+            <p id="audioHint" class="hint">默认用曲包音频，可临时替换；无音频时用系统时钟</p>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">谱面信息</span><span class="csec-desc">当前谱面统计</span></header>
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.section_chart">谱面信息</span><span class="csec-desc" data-i18n="settings.section_chart_desc">当前谱面统计</span></header>
           <div class="csec-body">
-            <dl id="chartInfo" class="info"><dt>尚未载入谱面</dt><dd>请从左侧选择。</dd></dl>
+            <dl id="chartInfo" class="info"><dt data-i18n="chart_info.empty_title">尚未载入谱面</dt><dd data-i18n="chart_info.empty_hint">请选择曲目</dd></dl>
             <div id="type4Warn" class="warn hidden"></div>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">调试与验证</span><span class="csec-desc">判定校验与资源统计</span></header>
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.section_debug">调试与验证</span><span class="csec-desc" data-i18n="settings.section_debug_desc">判定校验与资源统计</span></header>
           <div class="csec-body">
-            <div class="row split"><span class="muted">判定哈希</span><code id="hash" class="mono">—</code></div>
-            <div class="row split"><span class="muted">模拟事件</span><code id="events" class="mono">—</code></div>
-            <div class="row split"><span class="muted">时间轴密度</span><code id="timelineStats" class="mono">—</code></div>
-            <div class="row split"><span class="muted">曲库</span><code id="libraryStats" class="mono">—</code></div>
-            <div class="row split"><span class="muted">皮肤</span><code id="skinStats" class="mono">—</code></div>
+            <div class="row split"><span class="muted" data-i18n="debug.hash">判定哈希</span><code id="hash" class="mono">—</code></div>
+            <div class="row split"><span class="muted" data-i18n="debug.events">模拟事件</span><code id="events" class="mono">—</code></div>
+            <div class="row split"><span class="muted" data-i18n="debug.timeline_density">时间轴密度</span><code id="timelineStats" class="mono">—</code></div>
+            <div class="row split"><span class="muted" data-i18n="debug.library">曲库</span><code id="libraryStats" class="mono">—</code></div>
+            <div class="row split"><span class="muted" data-i18n="debug.skin">皮肤</span><code id="skinStats" class="mono">—</code></div>
             <div class="crow">
-              <button id="runToEnd" class="pill" type="button" disabled>校验全曲哈希</button>
-              <button id="clearImports" class="pill pill-small" type="button" title="清除浏览器中保存的曲包、皮肤与音效">清除导入数据</button>
+              <button id="runToEnd" class="pill" type="button" disabled data-i18n="debug.run_to_end">校验全曲哈希</button>
+              <button id="clearImports" class="pill pill-small" type="button" title="清除本地保存的导入数据" data-i18n="debug.clear_imports" data-i18n-attr="title:debug.clear_imports_title">清除导入数据</button>
             </div>
-            <p class="hint">适用于自动演示或手动游玩模式。</p>
+            <p class="hint" data-i18n="debug.mode_note">仅自动演示或手动游玩模式有效</p>
           </div>
         </section>
 
         <section class="csec">
-          <header class="csec-head"><span class="csec-name">快捷键</span><span class="csec-desc">键盘操作说明</span></header>
+          <header class="csec-head"><span class="csec-name" data-i18n="settings.section_keys">快捷键</span><span class="csec-desc" data-i18n="settings.section_keys_desc">键盘快捷键</span></header>
           <div class="csec-body keys">
-            <div class="keyrow"><kbd>Space</kbd><span>播放 / 暂停</span></div>
-            <div class="keyrow"><kbd>←</kbd><kbd>→</kbd><span>快退 / 快进 2 秒（+Shift 逐帧）</span></div>
-            <div class="keyrow"><kbd>↑</kbd><kbd>↓</kbd><span>快退 / 快进 10 秒</span></div>
-            <div class="keyrow"><kbd>Home</kbd><span>回到开头</span></div>
-            <div class="keyrow"><kbd>A</kbd><span>设置 A–B 循环点</span></div>
-            <div class="keyrow"><kbd>H</kbd><span>流速 +0.5（+Shift 反向）</span></div>
-            <div class="keyrow"><kbd>O</kbd><span>切换对手半场</span></div>
-            <div class="keyrow"><kbd>C</kbd><span>打开 / 关闭设置</span></div>
-            <div class="keyrow"><kbd>L</kbd><span>收起 / 展开曲库</span></div>
-            <div class="keyrow"><kbd>1</kbd>–<kbd>4</kbd><span>切换难度（B/M/H/W）</span></div>
-            <div class="keyrow"><kbd>Enter</kbd><span>开始播放</span></div>
-            <div class="keyrow"><kbd>Esc</kbd><span>关闭设置</span></div>
+            <div class="keyrow"><kbd>Space</kbd><span data-i18n="keys.play_pause">播放 / 暂停</span></div>
+            <div class="keyrow"><kbd>←</kbd><kbd>→</kbd><span data-i18n="keys.seek_2s">快退 / 快进 2 秒（+Shift 逐帧）</span></div>
+            <div class="keyrow"><kbd>↑</kbd><kbd>↓</kbd><span data-i18n="keys.seek_10s">快退 / 快进 10 秒</span></div>
+            <div class="keyrow"><kbd>Home</kbd><span data-i18n="keys.home">回到开头</span></div>
+            <div class="keyrow"><kbd>A</kbd><span data-i18n="keys.ab_loop">设置 A–B 循环</span></div>
+            <div class="keyrow"><kbd>H</kbd><span data-i18n="keys.hi_speed">流速 +0.5（+Shift 反向）</span></div>
+            <div class="keyrow"><kbd>O</kbd><span data-i18n="keys.opponent">切换对手半场</span></div>
+            <div class="keyrow"><kbd>C</kbd><span data-i18n="keys.settings">打开 / 关闭设置</span></div>
+            <div class="keyrow"><kbd>L</kbd><span data-i18n="keys.library">收起 / 展开曲库</span></div>
+            <div class="keyrow"><kbd>1</kbd>–<kbd>4</kbd><span data-i18n="keys.difficulty">切换难度（B/M/H/W）</span></div>
+            <div class="keyrow"><kbd>Enter</kbd><span data-i18n="keys.play">开始播放</span></div>
+            <div class="keyrow"><kbd>Esc</kbd><span data-i18n="settings.close_settings">关闭设置</span></div>
           </div>
         </section>
       </div>
       <footer class="settings-foot">
-        <button id="settingsClose" class="settings-close" type="button" aria-label="关闭设置"><span>关闭</span></button>
+        <button id="settingsClose" class="settings-close" type="button" aria-label="关闭设置" data-i18n-attr="aria-label:settings.close_settings"><span data-i18n="settings.close">关闭</span></button>
       </footer>
     </div>
   </div>
@@ -355,8 +369,31 @@
     import('./main.js').catch((error) => {
       const box = document.getElementById('boot-error');
       box.classList.remove('hidden');
-      box.textContent = '启动失败：' + (error && error.message ? error.message : error) +
-        '\n请确认浏览器支持 WebGL2。';
+      const copy = {
+        'zh-CN': { failed: '启动失败：', hint: '\n需要支持 WebGL2 的浏览器。' },
+        en: { failed: 'Startup failed: ', hint: '\nRequires WebGL2 support.' },
+        ja: { failed: '起動に失敗しました：', hint: '\nWebGL2対応ブラウザが必要です。' },
+      };
+      let preference = 'system';
+      try {
+        preference = localStorage.getItem('recollectbeat.language') || 'system';
+      } catch {
+        preference = 'system';
+      }
+      let locale = ['zh-CN', 'en', 'ja'].includes(preference) ? preference : null;
+      if (!locale) {
+        const languages = navigator.languages?.length ? navigator.languages : [navigator.language];
+        for (const tag of languages) {
+          const primary = String(tag || '').replace(/_/g, '-').split('-')[0].toLowerCase();
+          if (primary === 'zh') { locale = 'zh-CN'; break; }
+          if (primary === 'en') { locale = 'en'; break; }
+          if (primary === 'ja') { locale = 'ja'; break; }
+        }
+      }
+      const activeLocale = locale || 'zh-CN';
+      document.documentElement.lang = activeLocale;
+      const text = copy[activeLocale];
+      box.textContent = text.failed + (error && error.message ? error.message : error) + text.hint;
       console.error(error);
     });
   </script>

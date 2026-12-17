@@ -3,6 +3,8 @@
 // This module owns filter controls, card list rendering and row interaction. Loading a chart or
 // changing playback state remains in the page and is exposed through the two callbacks below.
 
+import { t } from './i18n.mjs';
+
 const DEFAULT_FILTERS = Object.freeze({ query: '', tag: '', diff: '', sort: 'title' });
 
 export function normalizeFilters(filters = {}) {
@@ -112,6 +114,10 @@ export class LibraryView {
     return this.catalog.filtered(this.filters).length;
   }
 
+  showLoading() {
+    if (this.count) this.count.textContent = t('library.count_loading');
+  }
+
   // The tag filter offers whatever tags the loaded library actually carries
   // (the unified replacement for the old per-generation version list).
   syncTagOptions() {
@@ -125,8 +131,8 @@ export class LibraryView {
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
     const current = select.value;
-    select.innerHTML = '<option value="">全部标签</option>' + sorted
-      .map(([tag, count]) => `<option value="${esc(tag)}">${esc(tag)} (${count})</option>`)
+    select.innerHTML = `<option value="">${esc(t('filters.tag_all'))}</option>` + sorted
+      .map(([tag, count]) => `<option value="${esc(tag)}">${esc(t('filters.tag_option', { name: tag, count }))}</option>`)
       .join('');
     select.value = counts.has(current) ? current : '';
     this.filters.tag = select.value;
@@ -136,15 +142,21 @@ export class LibraryView {
     this.syncTagOptions();
     if (!this.summary.source || !this.summary.stats) return;
     if (loaded.source === 'arcade') {
-      this.summary.source.textContent = loaded.data.data_version || '本地曲库';
-      this.summary.stats.textContent = `${this.catalog.songs.length} 首 · ${this.catalog.chartCount()} 谱面 · ${this.catalog.jacketCount()} 封面 · ${this.catalog.audioCount()} 音频 · ${this.catalog.type4ChartCount()} 开关长条`;
+      this.summary.source.textContent = loaded.data.data_version || t('library.source_default');
+      this.summary.stats.textContent = t('library.summary_stats', {
+        songs: this.catalog.songs.length,
+        charts: this.catalog.chartCount(),
+        covers: this.catalog.jacketCount(),
+        audio: this.catalog.audioCount(),
+        type4: this.catalog.type4ChartCount(),
+      });
     } else if (loaded.source === 'files') {
-      this.summary.source.textContent = '文件列表';
-      this.summary.stats.textContent = `${this.catalog.songs.length} 个谱面`;
+      this.summary.source.textContent = t('library.source_files');
+      this.summary.stats.textContent = t('library.summary_files', { count: this.catalog.songs.length });
     } else {
       // Static hosting: the file picker and drag/drop remain the entry points.
       this.summary.source.textContent = '';
-      this.summary.stats.textContent = '暂无曲库';
+      this.summary.stats.textContent = t('library.empty_library');
     }
   }
 
@@ -159,8 +171,8 @@ export class LibraryView {
     this.empty.classList.toggle('hidden', songs.length > 0);
     const filtered = this.filters.query || this.filters.tag || this.filters.diff;
     this.count.textContent = filtered
-      ? `${songs.length} / ${this.catalog.songs.length} 首`
-      : `${this.catalog.songs.length} 首`;
+      ? t('library.count_filtered', { shown: songs.length, count: this.catalog.songs.length, total: this.catalog.songs.length })
+      : t('library.count', { count: this.catalog.songs.length });
     this.markSelection();
     this.requestFrame(() => {
       for (const row of this.list.children) {

@@ -15,8 +15,16 @@ function seeds() {
   assert.equal(parseSeed('123'), 123);
   assert.equal(parseSeed('0Xff'), 255);
   assert.equal(parseSeed(''), 0);
-  assert.throws(() => parseSeed('-1'), /种子必须是/);
-  assert.throws(() => parseSeed('0x100000000'), /种子必须是/);
+  assert.throws(() => parseSeed('-1'), (error) => {
+    assert.match(error.message, /种子必须是/);
+    assert.equal(error.i18nKey, 'options.seed_invalid');
+    return true;
+  });
+  assert.throws(() => parseSeed('0x100000000'), (error) => {
+    assert.match(error.message, /种子必须是/);
+    assert.equal(error.i18nKey, 'options.seed_invalid');
+    return true;
+  });
 }
 
 function modesAndSpeed() {

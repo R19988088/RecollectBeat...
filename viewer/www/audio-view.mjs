@@ -4,6 +4,8 @@
 // and translates their values into the engine contract, while page callbacks retain playback state
 // and status handling.
 
+import { t } from './i18n.mjs';
+
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
 
 export class AudioView {
@@ -46,7 +48,7 @@ export class AudioView {
     this.controls.clearAudio.addEventListener('click', () => {
       this.audio.clear();
       this.controls.audioFile.value = '';
-      this.onStatus('已移除临时音频');
+      this.onStatus('audio.temp_removed');
     });
     this.controls.audioOffset.addEventListener('change', () => {
       this.audio.setOffset((Number(this.controls.audioOffset.value) || 0) / 1000);
@@ -66,7 +68,18 @@ export class AudioView {
     });
   }
 
+  initializeHint() {
+    this.controls.audioHint.textContent = t('audio.hint_default');
+  }
+
   populateSfxSets() {
+    const manifestReady = this.catalog?.source === 'arcade' || Boolean(this.catalog?.sfxManifest);
+    if (!manifestReady) {
+      // Before the library manifest arrives (or on an unindexed library) only refresh the hint;
+      // toggling useSfx here would silence the session after the manifest loads.
+      this.controls.audioHint.textContent = t('audio.hint_default');
+      return;
+    }
     const sets = Object.keys(this.catalog.sfxManifest?.sets || {});
     const select = this.controls.sfxSet;
     select.replaceChildren();
@@ -80,13 +93,13 @@ export class AudioView {
       select.disabled = true;
       this.controls.useSfx.checked = false;
       this.controls.useSfx.disabled = true;
-      this.controls.audioHint.textContent =
-        '未导入打击音，可在导入音效包后启用';
+      this.controls.audioHint.textContent = t('audio.hint_no_sfx');
       this.onSfxChange(false);
       return;
     }
     select.disabled = false;
     this.controls.useSfx.disabled = false;
+    this.controls.audioHint.textContent = t('audio.hint_default');
     if (!sets.includes(this.audio.sfxSetName())) {
       this.audio.setSfxSetName(sets.includes('default1') ? 'default1' : sets[0]);
     }

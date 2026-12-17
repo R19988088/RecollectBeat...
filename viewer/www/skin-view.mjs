@@ -3,6 +3,8 @@
 // SkinCatalog owns the read-only resource protocol. This module owns browser image decoding,
 // atlas uploads and skin status. Playback state stays with the viewer.
 
+import { errorDescriptor, t } from './i18n.mjs';
+
 export class SkinView {
   constructor({
     catalog,
@@ -29,6 +31,7 @@ export class SkinView {
     this.url = urlRef;
     this.console = consoleRef;
     this.loaded = null;
+    this.labelState = { kind: 'geometry' };
   }
 
   async load() {
@@ -45,7 +48,10 @@ export class SkinView {
         this.console.warn(`Cannot load ${kind} atlas`, error);
       }
     }
-    if (!report) this.elements.stats.textContent = '内置几何';
+    if (!report) {
+      this.labelState = { kind: 'geometry' };
+      this.applyLabels();
+    }
     try {
       const archives = await this.catalog.animationArchives?.() ?? [];
       this.animationArchiveNamesList = archives;
@@ -59,12 +65,12 @@ export class SkinView {
         if (result.status === 'fulfilled') this.animationCount += result.value ?? 0;
         else {
           this.console.warn('Animation import failed', result.reason);
-          this.onStatus(`动画加载失败：${result.reason?.message ?? result.reason}`);
+          this.onStatus('skin.animation_load_failed', { reason: errorDescriptor(result.reason) });
         }
       }
     } catch (error) {
       this.console.warn('Animation import failed:', error);
-      this.onStatus(`动画加载失败：${error.message ?? error}`);
+      this.onStatus('skin.animation_load_failed', { reason: errorDescriptor(error) });
     }
     return report;
   }
@@ -94,17 +100,57 @@ export class SkinView {
     const report = viewer.setSkin(entry.manifest, entry.pixels, entry.width, entry.height);
     const arcade = kind === 'arcade';
     this.loaded = { ...report, builtin: !arcade };
-    this.elements.badge.textContent = arcade ? `外部 ${report.sprites}` : `内置 ${report.sprites}`;
-    this.elements.stats.textContent =
-      `${report.sprites} 个图元 · ${entry.width}×${entry.height}${arcade ? '' : ' · 内置'}`;
+    this.labelState = {
+      kind: 'atlas',
+      arcade,
+      sprites: report.sprites,
+      width: entry.width,
+      height: entry.height,
+    };
+    this.applyLabels();
     this.onSkinReady(report, { arcade });
     if (!this.announced) {
-      this.onStatus(arcade
-        ? `已加载外部皮肤（${report.sprites} 个图元）`
-        : `已加载内置皮肤（${report.sprites} 个图元）`);
+      this.onStatus(
+        arcade ? 'skin.loaded_external' : 'skin.loaded_builtin',
+        { count: report.sprites },
+      );
       this.announced = true;
     }
     return report;
+  }
+
+  applyLabels() {
+    const badge = this.elements?.badge;
+    const stats = this.elements?.stats;
+    const state = this.labelState;
+    if (state?.kind === 'atlas') {
+      if (badge) {
+        badge.textContent = t(state.arcade ? 'skin.badge_external' : 'skin.badge_builtin', {
+          count: state.sprites,
+        });
+      }
+      if (stats) {
+        stats.textContent = t(state.arcade ? 'skin.stats' : 'skin.stats_builtin', {
+          count: state.sprites,
+          width: state.width,
+          height: state.height,
+        });
+      }
+    } else if (state?.kind === 'none') {
+      if (badge) badge.textContent = '';
+      if (stats) stats.textContent = t('skin.builtin_geometry');
+    } else {
+      if (badge) badge.textContent = t('skin.badge_builtin_plain');
+      if (stats) stats.textContent = t('skin.builtin_geometry');
+    }
+  }
+
+  refreshLabels() {
+    this.applyLabels();
+  }
+
+  initializeLabels() {
+    if (this.elements?.badge) this.elements.badge.textContent = t('skin.badge_builtin_plain');
   }
 
   // The same switch controls external movies when only animation assets are installed.
@@ -116,8 +162,8 @@ export class SkinView {
     if (!this.cache?.[kind]) {
       this.getViewer()?.setSkinEnabled?.(false);
       this.loaded = null;
-      this.elements.stats.textContent = '内置几何';
-      this.elements.badge.textContent = '';
+      this.labelState = { kind: 'none' };
+      this.applyLabels();
       return null;
     }
     return this.upload(kind);

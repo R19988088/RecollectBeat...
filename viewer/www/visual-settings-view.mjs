@@ -3,7 +3,15 @@
 // The viewer bridge owns renderer methods. This module owns control normalization and the
 // mutually-exclusive multi-FX buttons so the page does not duplicate visual option rules.
 
+import { t } from './i18n.mjs';
+
 const clamp = (value, lo, hi) => Math.min(hi, Math.max(lo, value));
+
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
 
 const STYLE_COUNTS = { gmbg: 3, gmframe: 6 };
 
@@ -19,12 +27,12 @@ function presentStyles(archives, prefix) {
 function fillStyleSelect(select, hint, present, plainLabel, hintText) {
   const options = [
     { value: -1, label: plainLabel },
-    ...present.map((index) => ({ value: index, label: `样式 ${index + 1}` })),
+    ...present.map((index) => ({ value: index, label: t('settings.style_number', { n: index + 1 }) })),
   ];
   const keep = options.some((option) => option.value === Number(select.value))
     ? select.value : '-1';
   select.innerHTML = options
-    .map((option) => `<option value="${option.value}">${option.label}</option>`)
+    .map((option) => `<option value="${option.value}">${escapeHtml(option.label)}</option>`)
     .join('');
   select.value = keep;
   if (hint) {
@@ -80,12 +88,12 @@ export class VisualSettingsView {
   syncAnimStyles(archives) {
     const { backgroundStyle, frameStyle, backgroundStyleHint, frameStyleHint } = this.controls;
     fillStyleSelect(
-      backgroundStyle, backgroundStyleHint, presentStyles(archives, 'gmbg'), '默认',
-      '导入含背景动画（gmbg_00 等）的皮肤包后可选',
+      backgroundStyle, backgroundStyleHint, presentStyles(archives, 'gmbg'),
+      t('settings.background_default'), t('settings.background_hint'),
     );
     fillStyleSelect(
-      frameStyle, frameStyleHint, presentStyles(archives, 'gmframe'), '无',
-      '导入含外框动画（gmframe_00 等）的皮肤包后可选',
+      frameStyle, frameStyleHint, presentStyles(archives, 'gmframe'),
+      t('settings.frame_none'), t('settings.frame_hint'),
     );
     this.getViewer()?.setBackgroundStyle(Number(backgroundStyle.value));
     this.getViewer()?.setFrameStyle(Number(frameStyle.value));

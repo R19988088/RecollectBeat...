@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { t } from '../www/i18n.mjs';
 import { VisualSettingsView, objectScaleFromSteps } from '../www/visual-settings-view.mjs';
 
 function control() {
@@ -95,7 +96,8 @@ assert.equal(backgroundStyle.value, '-1');
 assert.equal(frameStyle.value, '-1');
 assert.equal(backgroundStyleHint.hidden, false);
 assert.equal(frameStyleHint.hidden, false);
-assert.match(backgroundStyleHint.textContent, /gmbg_00/);
+assert.equal(backgroundStyleHint.textContent, t('settings.background_hint'));
+assert.equal(frameStyleHint.textContent, t('settings.frame_hint'));
 assert.deepEqual(viewerCalls.at(-1), ['frame', -1]);
 
 // The judgement-area overlay is opt-in and starts off.

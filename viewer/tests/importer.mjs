@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { t } from '../www/i18n.mjs';
 import { classifyEntries, importFromFiles, isUnsafePath, parseZip, skinRelativePath, sfxRelativePath } from '../www/importer.mjs';
 
 const text = (value) => new Blob([value]);
@@ -42,7 +43,8 @@ assert.equal(classified.packages[0].files.has('notes_hard.json'), true);
 assert.equal(classified.packages[0].files.has('deep.json'), false);
 assert.equal(classified.skin.get('atlas.png') !== undefined, true);
 assert.equal(classified.sfx.get('hit/default1/just.ogg') !== undefined, true);
-assert.equal(classified.errors.some((e) => e.includes('evil')), true);
+assert.equal(classified.errors.some((e) => t(e.i18nKey, e.i18nParams).includes('evil')), true);
+assert.equal(classified.errors.some((e) => e.i18nKey === 'import_error.unsafe_path' && e.i18nParams.path === '../evil/song.json'), true);
 
 // --- broken package: referenced chart missing ---
 const broken = await classifyEntries([
@@ -50,6 +52,8 @@ const broken = await classifyEntries([
 ]);
 assert.equal(broken.packages.length, 0);
 assert.equal(broken.errors.length > 0, true);
+assert.equal(broken.errors[0].i18nKey, 'import_error.chart_missing');
+assert.equal(broken.errors[0].i18nParams.label, 'Broken');
 
 // --- ZIP reading: stored entries always; deflate when the runtime supports it ---
 function makeZip(entries) {
@@ -126,5 +130,16 @@ if (typeof CompressionStream === 'undefined') {
   assert.equal(fromZip.packages.length, 1);
   assert.equal(fromZip.packages[0].manifest.id, 'test-song');
 }
+
+await assert.rejects(() => parseZip(new Blob(['not a zip'])), (error) => {
+  assert.equal(error.i18nKey, 'import_error.not_zip');
+  assert.deepEqual(error.i18nParams, {});
+  return true;
+});
+const badZip = await importFromFiles([new File(['not a zip'], 'bad.zip', { type: 'application/zip' })]);
+assert.equal(badZip.errors.length, 1);
+assert.equal(badZip.errors[0].i18nKey, 'import_error.zip_file');
+assert.equal(badZip.errors[0].i18nParams.file, 'bad.zip');
+assert.equal(badZip.errors[0].i18nParams.reason.i18nKey, 'import_error.not_zip');
 
 console.log('viewer importer tests passed');

@@ -4,89 +4,95 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <title>RecollectBeat · 动画预览</title>
+  <title data-i18n="anim.page_title">RecollectBeat · 动画预览</title>
   <link rel="stylesheet" href="./anim.css">
 </head>
 <body>
   <header class="anim-head">
     <div>
-      <div class="eyebrow">RECOLLECTBEAT · 动画工具</div>
-      <h1>动画预览</h1>
+      <div class="eyebrow" data-i18n="anim.eyebrow">RECOLLECTBEAT · 动画工具</div>
+      <h1 data-i18n="anim.title">动画预览</h1>
     </div>
     <div class="head-actions">
       <span id="backend" class="badge">渲染器…</span>
-      <a class="pill" href="./index.html">← 返回</a>
+      <select id="language" class="lang-select" aria-label="语言" data-i18n-attr="aria-label:language.label">
+        <option value="system" data-i18n="language.system">跟随浏览器</option>
+        <option value="zh-CN">简体中文</option>
+        <option value="en">English</option>
+        <option value="ja">日本語</option>
+      </select>
+      <a class="pill" href="./index.html">← <span data-i18n="anim.back">返回</span></a>
     </div>
   </header>
 
-  <section class="source-bar" aria-label="动画来源">
-    <label>归档
+  <section class="source-bar" aria-label="动画来源" data-i18n-attr="aria-label:anim.source_aria">
+    <label><span data-i18n="anim.archive">归档</span>
       <select id="archive"></select>
     </label>
-    <button id="refreshArchives" class="pill" type="button">刷新</button>
-    <label>场景 A
+    <button id="refreshArchives" class="pill" type="button" data-i18n="anim.refresh">刷新</button>
+    <label><span data-i18n="anim.scene_a">场景 A</span>
       <select id="sceneA"></select>
     </label>
-    <label>场景 B
+    <label><span data-i18n="anim.scene_b">场景 B</span>
       <select id="sceneB"></select>
     </label>
-    <button id="syncScene" class="pill" type="button">同步 A</button>
-    <button id="loadScenes" class="pill accent" type="button">载入</button>
-    <label class="file-pill">打开 .anim.json
+    <button id="syncScene" class="pill" type="button" data-i18n="anim.sync_a">同步 A</button>
+    <button id="loadScenes" class="pill accent" type="button" data-i18n="anim.load">载入</button>
+    <label class="file-pill"><span data-i18n="anim.open_anim_json">打开 .anim.json</span>
       <input id="jsonFile" type="file" accept=".json,application/json">
     </label>
-    <label class="file-pill">纹理 PNG
+    <label class="file-pill"><span data-i18n="anim.textures">纹理 PNG</span>
       <input id="textureFiles" type="file" accept="image/png" multiple>
     </label>
-    <label class="file-pill">参考帧 PNG
+    <label class="file-pill"><span data-i18n="anim.references">参考帧 PNG</span>
       <input id="referenceFiles" type="file" accept="image/png" multiple>
     </label>
-    <label class="check"><input id="linear" type="checkbox" checked> 线性采样</label>
-    <label class="check"><input id="compareReference" type="checkbox"> B 显示参考图</label>
+    <label class="check"><input id="linear" type="checkbox" checked> <span data-i18n="anim.linear">线性采样</span></label>
+    <label class="check"><input id="compareReference" type="checkbox"> <span data-i18n="anim.compare_reference">B 显示参考图</span></label>
     <span id="sourceStatus" class="status-inline">等待载入</span>
   </section>
 
   <main class="anim-main">
-    <section class="panes" aria-label="动画画面">
+    <section class="panes" aria-label="动画画面" data-i18n-attr="aria-label:anim.panes_aria">
       <article class="pane">
         <header><strong>A</strong><span id="infoA">未载入</span></header>
-        <canvas id="canvasA" width="768" height="1360" aria-label="动画 A"></canvas>
+        <canvas id="canvasA" width="768" height="1360" aria-label="动画 A" data-i18n-attr="aria-label:anim.canvas_a_aria"></canvas>
       </article>
       <article class="pane">
         <header><strong>B</strong><span id="infoB">未载入</span></header>
-        <canvas id="canvasB" width="768" height="1360" aria-label="动画 B"></canvas>
-        <img id="referenceB" class="reference-image hidden" alt="参考帧">
+        <canvas id="canvasB" width="768" height="1360" aria-label="动画 B" data-i18n-attr="aria-label:anim.canvas_b_aria"></canvas>
+        <img id="referenceB" class="reference-image hidden" alt="参考帧" data-i18n-attr="alt:anim.reference_alt">
       </article>
     </section>
 
-    <section class="transport" aria-label="逐帧控制">
+    <section class="transport" aria-label="逐帧控制" data-i18n-attr="aria-label:anim.transport_aria">
       <button id="play" class="pill accent" type="button">▶ 播放</button>
-      <button id="prev" class="pill" type="button">−1 帧</button>
-      <button id="next" class="pill" type="button">+1 帧</button>
-      <button id="restart" class="pill" type="button">↺ 首帧</button>
-      <input id="tick" class="tick" type="range" min="0" max="0" value="0" aria-label="帧号">
+      <button id="prev" class="pill" type="button" data-i18n="anim.prev_frame">−1 帧</button>
+      <button id="next" class="pill" type="button" data-i18n="anim.next_frame">+1 帧</button>
+      <button id="restart" class="pill" type="button" data-i18n="anim.restart_frame">↺ 首帧</button>
+      <input id="tick" class="tick" type="range" min="0" max="0" value="0" aria-label="帧号" data-i18n-attr="aria-label:anim.tick_aria">
       <span id="frameLabel" class="mono">0 / 0</span>
-      <label class="check"><input id="loop" type="checkbox" checked> 循环</label>
-      <button id="scan" class="pill" type="button">逐帧对比</button>
+      <label class="check"><input id="loop" type="checkbox" checked> <span data-i18n="anim.loop">循环</span></label>
+      <button id="scan" class="pill" type="button" data-i18n="anim.compare_scan">逐帧对比</button>
     </section>
 
     <section id="diffPanel" class="diff-panel" aria-live="polite">
       <div class="diff-head">
-        <strong>帧差异</strong>
+        <strong data-i18n="anim.diff_title">帧差异</strong>
         <span id="diffSummary" class="muted">载入后自动对比当前帧</span>
         <span id="scanStatus" class="muted"></span>
       </div>
       <div class="diff-metrics">
-        <span>平均 RGB 绝对差 <b id="meanDiff">—</b></span>
-        <span>变化像素 <b id="changedPixels">—</b></span>
-        <span>变化比例 <b id="changedRatio">—</b></span>
-        <span>最大通道差 <b id="maxDiff">—</b></span>
-        <span>变化包围盒 <b id="bbox">—</b></span>
+        <span><span data-i18n="anim.metric_mean">平均 RGB 差</span> <b id="meanDiff">—</b></span>
+        <span><span data-i18n="anim.metric_changed_pixels">变化像素</span> <b id="changedPixels">—</b></span>
+        <span><span data-i18n="anim.metric_changed_ratio">变化比例</span> <b id="changedRatio">—</b></span>
+        <span><span data-i18n="anim.metric_max_diff">最大通道差</span> <b id="maxDiff">—</b></span>
+        <span><span data-i18n="anim.metric_bbox">变化范围</span> <b id="bbox">—</b></span>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>帧</th><th>平均 RGB</th><th>变化像素</th><th>比例</th><th>最大差</th><th>包围盒</th></tr>
+            <tr><th data-i18n="anim.table_frame">帧</th><th data-i18n="anim.table_mean_rgb">平均 RGB</th><th data-i18n="anim.metric_changed_pixels">变化像素</th><th data-i18n="anim.table_ratio">比例</th><th data-i18n="anim.table_max_diff">最大差</th><th data-i18n="anim.table_bbox">范围</th></tr>
           </thead>
           <tbody id="scanBody"></tbody>
         </table>

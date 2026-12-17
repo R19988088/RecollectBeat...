@@ -10,6 +10,12 @@
 // Everything stays in the browser: entries become Blobs, persistence lives in
 // import-store.mjs, and catalogs consume the classified result.
 
+import { errorDescriptor, localizedError } from './i18n.mjs';
+
+function importError(key, params = {}) {
+  return { i18nKey: key, i18nParams: params };
+}
+
 const MAX_ZIP_ENTRIES = 20000;
 const MAX_ZIP_BYTES = 1024 * 1024 * 1024;
 
@@ -74,7 +80,7 @@ function findEndOfCentralDirectory(view, bytes) {
   for (let i = bytes.byteLength - 22; i >= min; i -= 1) {
     if (view.getUint32(i, true) === 0x06054b50) return i;
   }
-  throw new Error('not a ZIP archive (end of central directory not found)');
+  throw localizedError('import_error.not_zip');
 }
 
 function zip64Value(extra, wanted) {
@@ -111,20 +117,20 @@ export async function parseZip(blob) {
     // ZIP64 end of central directory locator sits just before the EOCD.
     const locator = eocd - 20;
     if (locator < 0 || view.getUint32(locator, true) !== 0x07064b50) {
-      throw new Error('ZIP64 locator not found');
+      throw localizedError('import_error.zip64_locator');
     }
     const zip64Eocd = Number(view.getBigUint64(locator + 8, true));
     cdSize = Number(view.getBigUint64(zip64Eocd + 32, true));
     cdOffset = Number(view.getBigUint64(zip64Eocd + 48, true));
   }
-  if (count > MAX_ZIP_ENTRIES) throw new Error(`too many ZIP entries (${count})`);
+  if (count > MAX_ZIP_ENTRIES) throw localizedError('import_error.too_many_entries', { count });
 
   const entries = [];
   let total = 0;
   let cursor = cdOffset;
   const decoder = new TextDecoder();
   for (let n = 0; n < count; n += 1) {
-    if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('corrupt ZIP central directory');
+    if (view.getUint32(cursor, true) !== 0x02014b50) throw localizedError('import_error.corrupt_central_directory');
     const method = view.getUint16(cursor + 10, true);
     let compressed = view.getUint32(cursor + 20, true);
     let uncompressed = view.getUint32(cursor + 24, true);
@@ -142,7 +148,7 @@ export async function parseZip(blob) {
     if (which.length > 0) {
       for (const index of which) {
         const value = zip64Value(extra, index);
-        if (value === null) throw new Error('corrupt ZIP64 extra field');
+        if (value === null) throw localizedError('import_error.corrupt_zip64_extra');
         if (index === 0) uncompressed = value;
         else if (index === 1) compressed = value;
         else localOffset = value;
@@ -151,8 +157,10 @@ export async function parseZip(blob) {
     cursor += 46 + nameLen + extraLen + commentLen;
     if (name.endsWith('/')) continue;
     total += uncompressed;
-    if (total > MAX_ZIP_BYTES) throw new Error('ZIP expands beyond the import size limit');
-    if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error(`corrupt ZIP local header for ${name}`);
+    if (total > MAX_ZIP_BYTES) throw localizedError('import_error.size_limit');
+    if (view.getUint32(localOffset, true) !== 0x04034b50) {
+      throw localizedError('import_error.corrupt_local_header', { name });
+    }
     const localNameLen = view.getUint16(localOffset + 26, true);
     const localExtraLen = view.getUint16(localOffset + 28, true);
     const dataStart = localOffset + 30 + localNameLen + localExtraLen;
@@ -162,15 +170,19 @@ export async function parseZip(blob) {
       fileBlob = new Blob([data.slice()]);
     } else if (method === 8) {
       if (typeof DecompressionStream === 'undefined') {
-        throw new Error('deflate entries need DecompressionStream (unsupported browser)');
+        throw localizedError('import_error.deflate_unsupported');
       }
       const stream = new Blob([data.slice()]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
       fileBlob = await streamToBlob(stream);
     } else {
-      throw new Error(`unsupported ZIP compression method ${method} for ${name}`);
+      throw localizedError('import_error.unsupported_compression', { method, name });
     }
     if (fileBlob.size !== uncompressed) {
-      throw new Error(`ZIP entry size mismatch for ${name} (${fileBlob.size} != ${uncompressed})`);
+      throw localizedError('import_error.size_mismatch', {
+        name,
+        actual: fileBlob.size,
+        expected: uncompressed,
+      });
     }
     entries.push({ path: name, blob: fileBlob });
   }
@@ -216,14 +228,15 @@ export async function entriesFromDrop(dataTransfer) {
 
 async function packageFromManifest(root, manifest, filesByName, errors) {
   const label = root === '' ? 'imported' : sanitizeName(root.split('/').pop());
+  const labelParam = label === 'imported' ? importError('import.root_fallback') : label;
   const charts = manifest?.charts;
   if (!manifest || typeof manifest !== 'object' || !charts || typeof charts !== 'object' || Object.keys(charts).length === 0) {
-    errors.push(`${label}: missing or empty charts in song.json`);
+    errors.push(importError('import_error.missing_charts', { label: labelParam }));
     return null;
   }
   for (const [diff, fileName] of Object.entries(charts)) {
     if (typeof fileName !== 'string' || fileName.includes('/') || fileName.includes('..') || !filesByName.has(fileName)) {
-      errors.push(`${label}: chart ${diff} file missing or unsafe (${fileName})`);
+      errors.push(importError('import_error.chart_missing', { label: labelParam, diff, file: fileName }));
       return null;
     }
   }
@@ -249,7 +262,7 @@ export async function classifyEntries(entries) {
   for (const entry of entries ?? []) {
     if (!entry?.path || !entry.blob) continue;
     if (isUnsafePath(entry.path)) {
-      errors.push(`${entry.path}: unsafe path skipped`);
+      errors.push(importError('import_error.unsafe_path', { path: entry.path }));
       continue;
     }
     usable.push(entry);
@@ -279,7 +292,7 @@ export async function classifyEntries(entries) {
     try {
       manifest = JSON.parse(await manifestBlob.text());
     } catch {
-      errors.push(`${root || 'imported'}: song.json is not valid JSON`);
+      errors.push(importError('import_error.invalid_manifest', { root: root || importError('import.root_fallback') }));
       continue;
     }
     const pkg = await packageFromManifest(root, manifest, filesByName, errors);
@@ -296,7 +309,7 @@ export async function importFromFiles(files) {
       try {
         entries.push(...(await parseZip(file)));
       } catch (error) {
-        errors.push(`${file.name}: ${error.message ?? error}`);
+        errors.push(importError('import_error.zip_file', { file: file.name, reason: errorDescriptor(error) }));
       }
     } else {
       entries.push({ path: file.webkitRelativePath || file.name, blob: file });

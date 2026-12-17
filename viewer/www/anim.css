@@ -52,6 +52,7 @@ button:disabled { opacity: .45; cursor: default; }
 .eyebrow { color: var(--accent); letter-spacing: .18em; font-size: 10px; font-weight: 700; }
 h1 { margin: 3px 0 0; font-size: 25px; letter-spacing: .02em; font-weight: 650; }
 .head-actions { display: flex; align-items: center; gap: 10px; }
+.head-actions .lang-select { min-width: 110px; max-width: 150px; padding: 5px 7px; font-size: 11px; }
 .badge {
   max-width: 300px;
   overflow: hidden;

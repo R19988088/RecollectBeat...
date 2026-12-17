@@ -5,6 +5,7 @@
 // Judgement polling also has a packed Float64Array path that avoids JSON entirely.
 
 import { collectionRecord } from './collection.mjs';
+import { localizedError } from './i18n.mjs';
 
 export const PACKED_EVENTS_HEADER = 2;
 export const PACKED_EVENT_STRIDE = 8;
@@ -139,7 +140,7 @@ export class ViewerBridge {
           const blob = await catalog.animationTexture(archive, name);
           if (!blob) continue; // The archive compiler checks required images at finish.
           const image = await decode(blob);
-          if (!image) throw new Error(`Animation image failed to decode: ${name}`);
+          if (!image) throw localizedError('viewer.animation_image_decode_failed', { name });
           this.raw.animation_image(name, image.width, image.height, new Uint8Array(image.data.data.buffer));
           image.bitmap.close?.();
         }

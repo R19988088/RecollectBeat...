@@ -3,6 +3,8 @@
 // This module owns skin URLs and binary reads. ImageBitmap, canvas processing, DOM styles, and
 // wasm upload stay in main.js so the resource protocol can be tested without a browser window.
 
+import { localizedError } from './i18n.mjs';
+
 export function uiUrl(name) {
   return '/skin/ui/' + encodeURIComponent(name) + '.png';
 }
@@ -83,7 +85,7 @@ export class SkinCatalog {
     try {
       const response = await this.fetchImpl('/anim/index.json', {cache: 'no-cache'});
       if (response.status === 404) server = [];
-      else if (!response.ok) throw new Error(`Animation index: HTTP ${response.status}`);
+      else if (!response.ok) throw localizedError('skin_error.animation_index', { status: response.status });
       else server = (await response.json()).archives;
     } catch (error) {
       if (this.importedSkin.size === 0) throw error;
@@ -95,7 +97,7 @@ export class SkinCatalog {
     const imported = this.importedSkin.get(`anim/${archive}.anim.json`);
     if (imported) return imported.text();
     const response = await this.fetchImpl(`/anim/${encodeURIComponent(archive)}.anim.json`);
-    if (!response.ok) throw new Error(`${archive}: HTTP ${response.status}`);
+    if (!response.ok) throw localizedError('skin_error.archive_http', { archive, status: response.status });
     return response.text();
   }
 
@@ -104,7 +106,9 @@ export class SkinCatalog {
     if (imported) return imported;
     const response = await this.fetchImpl(`/anim/textures/${encodeURIComponent(archive)}/${encodeURIComponent(name)}.png`);
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`${archive}/${name}: HTTP ${response.status}`);
+    if (!response.ok) {
+      throw localizedError('skin_error.texture_http', { archive, name, status: response.status });
+    }
     return response.blob();
   }
 

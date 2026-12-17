@@ -4,6 +4,8 @@
 // catalog queries. It deliberately has no DOM or playback state so the page can keep those
 // concerns local to main.js and the same catalog behavior can be tested with an injected fetch.
 
+import { localizedError } from './i18n.mjs';
+
 export const DIFFS = ['b', 'm', 'h', 's', 'w'];
 
 export const DIFF_NAMES = {
@@ -180,14 +182,17 @@ export class LibraryCatalog {
     const url = chartApiUrl(path);
     const response = await this.fetchImpl(url, { cache: 'no-store' });
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${(await response.text()).slice(0, 200)}`);
+      throw localizedError('library_error.http_body', {
+        status: response.status,
+        body: (await response.text()).slice(0, 200),
+      });
     }
     return response.text();
   }
 
   async readBytes(url, cache = 'force-cache') {
     const response = await this.fetchImpl(url, { cache });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) throw localizedError('library_error.http', { status: response.status });
     return response.arrayBuffer();
   }
 
