@@ -10,8 +10,8 @@
 | 类别 | 位置 | 来源 |
 |---|---|---|
 | 游玩区皮肤图集 | `assets/skin/`（`scripts/art/gen_skin_sprites.py` 生成 `sprites/*.svg`，`pack.py` 生成 `atlas.png`/`atlas.json`/`preview.png` 并同步 `viewer/www/ui/atlas.{svg,json}`） | 原创 MD3E × Reflesia 矢量与程序化粒子，确定性打包 |
-| 界面皮肤 SVG | `viewer/www/ui/*.svg`（由 `scripts/art/gen_ui_skin.py` 依据 `DESIGN.md` 生成） | 原创 SVG；`viewer/www/ui/atlas.svg` 是游玩区图集的 SVG 版 |
-| 界面皮肤 PNG | `player/app/src/main/assets/ui/*.png` | 由 `player/scripts/rasterize-ui.py` 从上方 SVG 栅格化（清单见 `assets/ui-select/MANIFEST.json`），`difficulty_light.png` 由 `player/scripts/difficulty-light.py` 合成 |
+| 界面皮肤 SVG | `viewer/www/ui/*.svg`（由 `scripts/art/gen_ui_skin.py` 依据 `DESIGN.md` 生成） | 原创 SVG；`viewer/www/ui/atlas.svg` 是游玩区图集的 SVG 版；`main_change_bt_00/01` 另有 `_en` / `_ja` 多语言变体 SVG |
+| 界面皮肤 PNG | `player/app/src/main/assets/ui/*.png` | 由 `player/scripts/rasterize-ui.py` 从上方 SVG 栅格化（清单见 `assets/ui-select/MANIFEST.json`，当前 215 条）；`main_change_bt_00/01` 含基础名（zh-CN）与 `_en` / `_ja` 变体共 6 张 PNG；`difficulty_light.png` 不在该清单，由 `player/scripts/difficulty-light.py` 单独合成 |
 | 判定字素材 | `crates/rbrender/assets/lettering.{svg,png}`、`ready.{svg,png}` | 由 `scripts/art/gen_lettering.py` 按 `DESIGN.md` 生成与栅格化 |
 | 游戏图标 | `player/app/src/main/res/drawable/ic_launcher_*.xml`、`viewer/www/favicon.svg` | 原创星穹夜幕自适应图标与 Web 图标 |
 | 游戏内合成音效 | `assets/sfx/game/*.wav` | `assets/sfx/synth.py` 确定性合成，配方与哈希见 `MANIFEST.json` |
@@ -19,6 +19,11 @@
 | 界面衬线字体 | `player/app/src/main/res/font/game_serif*.ttf` | 霞鹜新致宋（LXGW Neo ZhiSong）子集，IPA Font License 1.0；完整许可文本见 `player/app/src/main/assets/fonts/IPA-LXGWNeoZhiSong.txt`，子集化脚本 `player/scripts/subset-font.py` |
 
 全局视觉设计准则与色板/形状规范见 [DESIGN.md](../DESIGN.md)；皮肤精灵的独立绘制说明见 `assets/skin/CREDITS.md`。
+
+多语言皮肤字形只覆盖 `main_change_bt_00/01`（基础名为 zh-CN，`_en` / `_ja` 为英文/日文变体），
+生成链路与加载回退顺序见 [i18n.md](i18n.md) §4。当前界面衬线字体子集 `game_serif*.ttf` 未因本地化
+改动，也未新增字体；SVG 栅格化需要构建机安装 SVG 字体栈引用的字体（`LXGW Neo ZhiSong`、
+`Noto Serif CJK SC/JP`、`DejaVu Serif` 等），缺失会导致非目标 PNG 哈希漂移。
 
 ## 2. 玩家导入素材（运行时由用户提供，仓库不分发）
 
@@ -48,7 +53,10 @@
 接受的条目（与移动端 `importSkinZip` 一致）：
 
 - `atlas.png`、`atlas.json`、`assets-manifest.json`
-- `ui/<name>.png`（界面贴图平铺命名空间）
+- `ui/<name>.png`（界面贴图平铺命名空间；可覆盖内置界面贴图，也包含多语言变体名如
+  `main_change_bt_00_en.png`、`main_change_bt_01_ja.png`。语言为 `en` / `ja` 时先按变体名走
+  「皮肤覆盖 → 内置素材」查找，未命中再用基础名（zh-CN 基础名）重复同一查找顺序，详见
+  [i18n.md](i18n.md) §4）
 - `anim/<name>.anim.json` 与 `anim/textures/<name>/*.png`（外部动画，见 `docs/anim-format.md`）
 
 ### 2.3 音效包（ZIP）
