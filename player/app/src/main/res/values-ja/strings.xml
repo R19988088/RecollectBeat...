@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RecollectBeat</string>
+
+    <!-- Shared actions and errors -->
+    <string name="common_close">閉じる</string>
+    <string name="common_cancel">キャンセル</string>
+    <string name="common_confirm">決定</string>
+    <string name="common_retry">リトライ</string>
+    <string name="common_back">戻る</string>
+    <string name="common_resume">再開</string>
+    <string name="common_clear">消去</string>
+    <string name="error_failed_reason">失敗：%1$s</string>
+    <string name="error_parse_failed">解析に失敗しました</string>
+    <string name="error_unknown">不明なエラー</string>
+    <string name="debug_snapshot_unavailable">デバッグスナップショットを取得できません</string>
+    <string name="debug_dump_failed">失敗：%1$s</string>
+    <string name="debug_dump_button">スナップショット出力</string>
+    <string name="folder_unclassified">未分類</string>
+
+    <!-- Language -->
+    <string name="settings_group_language">言語</string>
+    <string name="settings_language">言語</string>
+    <string name="language_system">システム設定に従う</string>
+    <string name="language_name_zh_cn">简体中文</string>
+    <string name="language_name_en">English</string>
+    <string name="language_name_ja">日本語</string>
+
+    <!-- Song select -->
+    <string name="select_open_settings">設定</string>
+    <string name="select_search_label">検索</string>
+    <string name="select_all_library">全曲</string>
+    <string name="select_sort_label">並び替え</string>
+    <string name="select_sort_title">曲名</string>
+    <string name="select_sort_artist">アーティスト</string>
+    <string name="select_sort_level">レベル</string>
+    <string name="select_sort_record">ランク</string>
+    <string name="select_filter_label">絞り込み</string>
+    <string name="select_filter_label_count">絞り込み（%1$d）</string>
+    <string name="select_back_all">‹ すべて</string>
+    <string name="select_folder_path">/ %1$s</string>
+    <string name="select_quick_scrollbar">クイックスクロールバー</string>
+    <string name="select_no_matching_songs">一致する楽曲がありません</string>
+    <string name="select_decide_start">プレー</string>
+    <string name="select_new_category_folder">新しいフォルダ</string>
+    <string name="select_folder_name">フォルダ名</string>
+    <string name="select_move">移動</string>
+    <string name="select_move_to">移動先</string>
+    <string name="select_new_ellipsis">新規…</string>
+    <string name="select_view_scores">スコア表示</string>
+    <string name="select_clear_scores">スコア消去</string>
+    <string name="select_scores_title">スコア記録</string>
+    <string name="select_clear_scores_confirm">「%1$s」の全難易度のスコアを消去しますか？元に戻せません。</string>
+    <string name="select_score_judge_area">判定エリア%1$d%%</string>
+    <string name="select_filter_level">レベル</string>
+    <string name="select_filter_bounds_hint">片方のみで一致検索、空欄は指定なし</string>
+    <string name="select_filter_min">下限</string>
+    <string name="select_filter_max">上限</string>
+    <string name="select_filter_score">スコア</string>
+    <string name="select_filter_tags">タグ</string>
+    <string name="select_filter_tags_hint">いずれかに一致</string>
+    <string name="select_filter_tag_chip">%1$s（%2$d）</string>
+    <string name="select_filter_artist">アーティスト</string>
+    <string name="select_filter_artist_any">指定なし</string>
+    <string name="select_filter_clear_all">すべて解除</string>
+    <string name="select_filter_record_any">指定なし</string>
+    <string name="select_filter_record_unplayed">未プレイ</string>
+    <string name="select_filter_record_played">プレイ済み</string>
+    <string name="select_filter_record_rank_at_least">ランク≥</string>
+    <string name="select_skill_rate_desc">%1$sスキルレート%2$d</string>
+    <string name="select_level_desc">%1$sレベル%2$d</string>
+    <string name="select_switch_to_level">レベル表示に切替</string>
+    <string name="select_switch_to_skill_rate">スキルレート表示に切替</string>
+    <string name="select_empty_library_title">楽曲がありません</string>
+    <string name="select_empty_library_hint">「設定 → インポート」から楽曲パックを追加してください。</string>
+
+    <plurals name="select_folder_chip">
+        <item quantity="other">%2$s · %1$d曲</item>
+    </plurals>
+    <plurals name="select_score_combo">
+        <item quantity="other">%1$dコンボ</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">設定</string>
+    <string name="settings_tab_display">表示</string>
+    <string name="settings_tab_audio">サウンド</string>
+    <string name="settings_tab_judgement">判定</string>
+    <string name="settings_tab_import">インポート</string>
+    <string name="settings_dual_play">2人モード</string>
+    <string name="settings_dual_play_hint">1画面で両側プレー（ハイスピード×1.0固定）</string>
+    <string name="settings_play_color">カラーセレクト</string>
+    <string name="settings_play_color_hint">レッド・ブルー選択（ランダムは毎曲抽選）</string>
+    <string name="settings_show_opponent">ライバル側オブジェクト表示</string>
+    <string name="settings_show_opponent_dual_hint">2人モードでは常に表示</string>
+    <string name="settings_show_opponent_hint">上側のライバル譜面とスコアを表示</string>
+    <string name="settings_autoplay">オートプレイ</string>
+    <string name="settings_autoplay_hint">全JUST自動演奏（スコア記録なし）</string>
+    <string name="settings_skip_ready_panel">READY画面をスキップ</string>
+    <string name="settings_skip_ready_panel_hint">選曲後すぐにプレー開始</string>
+    <string name="settings_hi_speed_value">ハイスピード×%1$s</string>
+    <string name="settings_hi_speed_dual_hint">2人モードでは×1.0に固定</string>
+    <string name="settings_note_size_value">オブジェクトサイズ%1$d</string>
+    <string name="settings_note_size_hint">見た目のみで判定には影響しません</string>
+    <string name="settings_note_size_min">-3最小</string>
+    <string name="settings_note_size_max">+1最大</string>
+    <string name="settings_judge_text_size_value">判定文字サイズ%1$d%%</string>
+    <string name="settings_judge_text_pos_value">判定文字位置%1$d%%</string>
+    <string name="settings_judge_text_pos_hint">0%で判定ライン、100%で判定リング</string>
+    <string name="settings_judge_area_value">判定エリア%1$d%%</string>
+    <string name="settings_judge_area_hint">タッチ範囲を拡大縮小（判定タイミング不変）</string>
+    <string name="settings_just_collection_marker">JUST未満マーカー</string>
+    <string name="settings_stage_background">ステージ背景</string>
+    <string name="settings_background_default">デフォルト</string>
+    <string name="settings_style_number">スタイル%1$d</string>
+    <string name="settings_stage_background_empty_hint">背景付きスキン導入後に選択可能</string>
+    <string name="settings_stage_frame">ステージフレーム</string>
+    <string name="settings_frame_none">なし</string>
+    <string name="settings_stage_frame_empty_hint">外枠付きスキン導入後に選択可能</string>
+    <string name="settings_multi_fx">同時押しエフェクト</string>
+    <string name="settings_multi_fx_standard">スタンダード</string>
+    <string name="settings_multi_fx_classic">クラシック</string>
+    <string name="settings_alternate_lower_hits">下側ヒットエフェクト切替</string>
+    <string name="settings_alternate_upper_hits">上側ヒットエフェクト切替</string>
+    <string name="settings_lane_guide">TOPオブジェクトアシスト</string>
+    <string name="settings_lane_guide_hint">到着前にガイドビームを表示</string>
+    <string name="settings_judge_area_overlay">判定エリアを表示</string>
+    <string name="settings_judge_area_overlay_hint">各種オブジェクトのタッチ範囲を表示</string>
+    <string name="settings_sim_beam">同時押しライン</string>
+    <string name="settings_sim_beam_hint">同時押しを横線でつなぐ</string>
+    <string name="settings_beam_color">ラインカラー</string>
+    <string name="settings_beam_gold">ゴールド</string>
+    <string name="settings_beam_pink">ピンク</string>
+    <string name="settings_beam_blue">ブルー</string>
+    <string name="settings_beam_white">ホワイト</string>
+    <string name="settings_hit_sound">オブジェクトショット音</string>
+    <string name="settings_volume_value">音量%1$d</string>
+    <string name="settings_hit_sound_set">オブジェクトショット音（音色）</string>
+    <string name="settings_hit_sound_default">デフォルト</string>
+    <string name="settings_hit_sound_empty_hint">効果音パック導入後に選択可能</string>
+    <string name="settings_correct_sound">正解音</string>
+    <string name="settings_ui_sounds">UIサウンド</string>
+    <string name="settings_calibration_group">キャリブレーション</string>
+    <string name="settings_audio_offset_value">オーディオオフセット%1$d ms</string>
+    <string name="settings_audio_offset_hint">正の値で遅らせる（早い時は大きく）</string>
+    <string name="settings_debug_group">デバッグ</string>
+    <string name="settings_debug_mode">デバッグモード</string>
+    <string name="settings_debug_mode_hint">時間・フレーム表示とスナップショット出力</string>
+    <string name="gauge_standard">スタンダード</string>
+    <string name="gauge_hard">ハード</string>
+    <string name="play_color_red">レッド</string>
+    <string name="play_color_blue">ブルー</string>
+    <string name="play_color_random">ランダム</string>
+
+    <!-- Import -->
+    <string name="import_classify_by">分類基準</string>
+    <string name="import_classify_by_label">基準</string>
+    <string name="import_classify_tags">最初のタグ</string>
+    <string name="import_classify_artist">アーティスト</string>
+    <string name="import_classify_none">分類しない</string>
+    <string name="import_target">インポート先</string>
+    <string name="import_target_label">ターゲット</string>
+    <string name="import_target_auto">自動分類</string>
+    <string name="import_target_new_folder">新しいフォルダ…</string>
+    <string name="import_new_folder_name">新しいフォルダ名</string>
+    <string name="import_new_folder_invalid">空欄・/ \\・「%1$s」は使用不可</string>
+    <string name="import_organize">ライブラリを整理</string>
+    <string name="import_organize_button">整理</string>
+    <string name="import_organize_hint">未分類パックを上の基準で整理</string>
+    <string name="import_organize_result">%1$sで整理：%2$d曲移動、%3$d曲維持</string>
+    <string name="import_inventory_loading">集計中…</string>
+    <string name="import_inventory_stats">楽曲%1$d曲 · スキン%2$d件 · 効果音%3$d種</string>
+    <string name="import_result_songs">%1$d曲（%2$dファイル）をインポート</string>
+    <string name="import_result_with_error">%1$s — エラー：%2$s</string>
+    <string name="import_result_with_errors">%1$s — エラー：%2$s、%3$s</string>
+    <string name="import_button_select">選択</string>
+    <string name="import_row_songs_dir">楽曲パック（フォルダ）</string>
+    <string name="import_row_songs_zip">楽曲パック（ZIP）</string>
+    <string name="import_row_skin">スキン（ZIP）</string>
+    <string name="import_row_sfx">効果音（ZIP）</string>
+    <string name="import_overwrite_hint">再インポート時は同名ファイルを上書き</string>
+
+    <plurals name="import_result_files">
+        <item quantity="other">%1$dファイルをインポートしました</item>
+    </plurals>
+
+    <!-- Library errors -->
+    <string name="library_error_open_folder">フォルダを開けません</string>
+    <string name="library_error_song_json_in_folder">選択したフォルダにsong.jsonが見つかりません</string>
+    <string name="library_error_open_zip">圧縮ファイルを開けません</string>
+    <string name="library_error_read_zip">圧縮ファイルを読み込めません：%1$s</string>
+    <string name="library_error_song_json_in_zip">圧縮ファイル内にsong.jsonが見つかりません</string>
+    <string name="library_error_read_failed">読み取りに失敗しました：%1$s</string>
+    <string name="library_error_write_failed">書き込みに失敗しました</string>
+    <string name="library_error_not_written">書き込まれませんでした</string>
+    <string name="library_error_incomplete">ファイルが不完全です（%1$d/%2$dバイト）</string>
+    <string name="library_error_invalid_folder_name">フォルダ名が無効です：%1$s</string>
+    <string name="library_error_target_exists">移動先に同名の項目があります：%1$s/%2$s</string>
+    <string name="library_error_move_failed">移動に失敗しました：%1$s</string>
+    <string name="library_error_organize_target_exists">%1$s：移動先に同名の項目があります</string>
+    <string name="library_error_organize_move_failed">%1$s：移動に失敗しました</string>
+    <string name="library_error_file_entry">%1$s：%2$s</string>
+
+    <!-- Play -->
+    <string name="play_load_failed">読み込みに失敗しました</string>
+    <string name="play_native_load_unavailable">読み込み結果を取得できません</string>
+    <string name="play_paused_title">一時停止中</string>
+    <string name="play_autoplay_tag">オートプレイ</string>
+    <string name="play_hud_score">スコア</string>
+    <string name="play_hud_combo">コンボ</string>
+    <string name="play_hit_sfx_load_failed">オブジェクトショット音の読み込みに失敗しました：%1$s</string>
+    <string name="play_hit_sfx_install_failed">オブジェクトショット音のインストールに失敗しました：%1$s</string>
+    <string name="play_ready_hi_speed">ハイスピード</string>
+    <string name="play_ready_hi_speed_value">×%1$s</string>
+    <string name="play_ready_hi_speed_hint">タップ±0.1 · 長押し±0.5</string>
+    <string name="play_ready_player_side">カラーセレクト</string>
+    <string name="play_ready_gauge">ゲージ</string>
+    <string name="play_ready_gauge_hard_hint">ハードはHP30%未満で危険警告</string>
+    <string name="play_ready_screen_shake">ビッグバンオブジェクト演出</string>
+    <string name="play_ready_screen_shake_hint">スライドヒット時に画面が揺れます</string>
+    <string name="play_ready_start">プレーを始める</string>
+    <string name="play_ready_start_directly">次回から直接プレー</string>
+
+    <!-- Result -->
+    <string name="result_title">リザルト</string>
+    <string name="result_autoplay_note">オートプレイ · 記録なし</string>
+    <string name="result_judge_area">判定エリア%1$d%%</string>
+    <string name="result_rival">ライバル</string>
+    <string name="result_you">プレーヤー</string>
+    <string name="result_player">プレーヤー</string>
+    <string name="result_skip_animation">リザルト演出をスキップ</string>
+    <string name="result_collection_description">JUST COLLECTION、レッド%1$d/%2$d、ブルー%3$d/%4$d</string>
+</resources>

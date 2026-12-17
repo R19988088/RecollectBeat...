@@ -2,6 +2,7 @@ package io.recollectbeat.player
 
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONObject
 import java.io.File
@@ -94,7 +95,11 @@ data class Library(val folders: List<SongFolder>, val rootSongs: List<SongEntry>
 }
 
 /** What a package is filed by when it is imported or the library is organized. */
-enum class ClassifyKey { Tags, Artist, None }
+enum class ClassifyKey(@StringRes val labelRes: Int) {
+    Tags(R.string.import_classify_tags),
+    Artist(R.string.import_classify_artist),
+    None(R.string.import_classify_none),
+}
 
 /** Folder a package belongs to under [key], or null for the library root. The Tags key
  *  files by the package's first tag (the unified list puts the generation first). */
@@ -125,8 +130,8 @@ fun sanitizeFolderName(raw: String): String? {
 fun isValidFolderName(name: String): Boolean {
     val trimmed = name.trim()
     return trimmed.isNotBlank() && trimmed == name && trimmed != "." && trimmed != ".." &&
-        trimmed != UNCLASSIFIED_FOLDER && trimmed.length <= 80 &&
-        trimmed.none { it == '/' || it == '\\' || it < ' ' }
+        trimmed != UNCLASSIFIED_FOLDER && trimmed != "Unclassified" && trimmed != "未分類" &&
+        trimmed.length <= 80 && trimmed.none { it == '/' || it == '\\' || it < ' ' }
 }
 
 /** The few manifest fields classification needs, read leniently from an untrusted `song.json`. */
@@ -282,7 +287,7 @@ fun scanLibrary(root: File): Library {
 }
 
 /** Outcome of [organizeLibrary]: packages moved, left where they were, and problems hit. */
-data class OrganizeResult(val moved: Int, val stayed: Int, val errors: List<String>)
+data class OrganizeResult(val moved: Int, val stayed: Int, val errors: List<UiText>)
 
 /**
  * Moves one package directory: a rename when the volumes allow it (the private library is a
@@ -323,7 +328,7 @@ fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
     val library = scanLibrary(root)
     var moved = 0
     var stayed = 0
-    val errors = ArrayList<String>()
+    val errors = ArrayList<UiText>()
     for (entry in library.rootSongs) {
         val folder = classifyFolder(entry, key)
         if (folder == null) {
@@ -337,13 +342,19 @@ fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
         }
         val target = File(folderDir, entry.dir.name)
         if (target.exists()) {
-            errors += "${entry.dir.name}：目标已存在"
+            errors += UiText.Res(
+                R.string.library_error_organize_target_exists,
+                listOf(UiText.Raw(entry.dir.name)),
+            )
             stayed++
             continue
         }
         if (moveDirectory(entry.dir, target)) moved++
         else {
-            errors += "${entry.dir.name}：移动失败"
+            errors += UiText.Res(
+                R.string.library_error_organize_move_failed,
+                listOf(UiText.Raw(entry.dir.name)),
+            )
             stayed++
         }
     }
@@ -354,22 +365,36 @@ fun organizeLibrary(root: File, key: ClassifyKey): OrganizeResult {
  * Moves one package into [targetFolder] (null = the library root), keeping its directory
  * name. Returns null on success (including already-there), or why it refused.
  */
-fun movePackage(root: File, entry: SongEntry, targetFolder: String?): String? {
+fun movePackage(root: File, entry: SongEntry, targetFolder: String?): UiText? {
     if (targetFolder != null && !isValidFolderName(targetFolder)) {
-        return "文件夹名无效：$targetFolder"
+        return UiText.Res(
+            R.string.library_error_invalid_folder_name,
+            listOf(UiText.Raw(targetFolder)),
+        )
     }
     val folderDir = targetFolder?.let { File(root, it) } ?: root
     if (entry.dir.parentFile?.canonicalFile == folderDir.canonicalFile) return null
     val target = File(folderDir, entry.dir.name)
-    if (target.exists()) return "目标已存在：${targetFolder ?: UNCLASSIFIED_FOLDER}/${entry.dir.name}"
-    return if (moveDirectory(entry.dir, target)) null else "移动失败：${entry.dir.name}"
+    if (target.exists()) {
+        val folder = targetFolder?.let { UiText.Raw(it) }
+            ?: UiText.Res(R.string.folder_unclassified)
+        return UiText.Res(
+            R.string.library_error_target_exists,
+            listOf(folder, UiText.Raw(entry.dir.name)),
+        )
+    }
+    return if (moveDirectory(entry.dir, target)) {
+        null
+    } else {
+        UiText.Res(R.string.library_error_move_failed, listOf(UiText.Raw(entry.dir.name)))
+    }
 }
 
 data class ImportResult(
     val songs: Int,
     val files: Int,
     val skipped: Int,
-    val errors: List<String>,
+    val errors: List<UiText>,
 )
 
 /**
@@ -383,18 +408,22 @@ private fun copyVerified(
     out: File,
     sourceSize: Long,
     write: (java.io.OutputStream) -> Unit,
-): String? {
+): UiText? {
     val failure = runCatching {
         out.outputStream().use(write)
     }.exceptionOrNull()
     if (failure != null) {
         out.delete()
-        return failure.message ?: "写入失败"
+        return failure.message?.let { message -> UiText.Raw(message) }
+            ?: UiText.Res(R.string.library_error_write_failed)
     }
-    if (!out.isFile) return "未写入"
+    if (!out.isFile) return UiText.Res(R.string.library_error_not_written)
     if (sourceSize >= 0 && out.length() != sourceSize) {
         out.delete()
-        return "文件不完整 (${out.length()}/$sourceSize 字节)"
+        return UiText.Res(
+            R.string.library_error_incomplete,
+            listOf(out.length(), sourceSize),
+        )
     }
     return null
 }
@@ -440,13 +469,16 @@ fun importTree(
     target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
 ): ImportResult {
     val root = DocumentFile.fromTreeUri(context, tree)
-        ?: return ImportResult(0, 0, 0, listOf("无法打开目录"))
+        ?: return ImportResult(0, 0, 0, listOf(UiText.Res(R.string.library_error_open_folder)))
     val packages = collectPackages(root)
     if (packages.isEmpty()) {
-        return ImportResult(0, 0, 0, listOf("所选目录中未找到 song.json"))
+        return ImportResult(
+            0, 0, 0,
+            listOf(UiText.Res(R.string.library_error_song_json_in_folder)),
+        )
     }
     var files = 0
-    val errors = mutableListOf<String>()
+    val errors = mutableListOf<UiText>()
     val used = HashSet<String>()
     for (pkgDir in packages) {
         val base = sanitizeName(pkgDir.name ?: "imported")
@@ -467,7 +499,14 @@ fun importTree(
                     ?: throw java.io.IOException("cannot open source")
                 input.use { it.copyTo(output) }
             }
-            if (problem == null) files += 1 else errors += "${name}/$fileName: $problem"
+            if (problem == null) {
+                files += 1
+            } else {
+                errors += UiText.Res(
+                    R.string.library_error_file_entry,
+                    listOf(UiText.Raw("$name/$fileName"), problem),
+                )
+            }
         }
     }
     return ImportResult(packages.size, files, 0, errors)
@@ -503,9 +542,19 @@ fun importZipStream(
                     zip.closeEntry()
                 }
             }
-        } ?: return ImportResult(0, 0, 0, listOf("无法打开压缩包"))
+        } ?: return ImportResult(0, 0, 0, listOf(UiText.Res(R.string.library_error_open_zip)))
     }.exceptionOrNull()
-    if (scanError != null) return ImportResult(0, 0, 0, listOf("无法读取压缩包：${scanError.message}"))
+    if (scanError != null) {
+        return ImportResult(
+            0, 0, 0,
+            listOf(
+                UiText.Res(
+                    R.string.library_error_read_zip,
+                    listOf(UiText.Raw(scanError.message ?: scanError.javaClass.simpleName)),
+                ),
+            ),
+        )
+    }
 
     fun isUnsafe(name: String): Boolean =
         name.startsWith('/') || name.contains("\\") || name.split('/').any { it == ".." }
@@ -517,7 +566,12 @@ fun importZipStream(
             roots += name.removeSuffix("song.json").trimEnd('/')
         }
     }
-    if (roots.isEmpty()) return ImportResult(0, 0, 0, listOf("压缩包中未找到 song.json"))
+    if (roots.isEmpty()) {
+        return ImportResult(
+            0, 0, 0,
+            listOf(UiText.Res(R.string.library_error_song_json_in_zip)),
+        )
+    }
 
     // Root directory -> destination folder/leaf path; later duplicates get a numeric suffix.
     val targetOf = HashMap<String, String>(roots.size)
@@ -533,7 +587,7 @@ fun importZipStream(
 
     // Pass 2: extract only the flat files that sit directly inside a package root.
     var files = 0
-    val errors = mutableListOf<String>()
+    val errors = mutableListOf<UiText>()
     val copyError = runCatching {
         open()?.use { input ->
             ZipInputStream(input).use { zip ->
@@ -556,13 +610,25 @@ fun importZipStream(
                     val out = File(dest, "$target/$fileName")
                     out.parentFile?.mkdirs()
                     val failure = copyVerified(out, entry.size) { output -> zip.copyTo(output) }
-                    if (failure == null) files += 1 else errors += "$name: $failure"
+                    if (failure == null) {
+                        files += 1
+                    } else {
+                        errors += UiText.Res(
+                            R.string.library_error_file_entry,
+                            listOf(UiText.Raw(name), failure),
+                        )
+                    }
                     zip.closeEntry()
                 }
             }
         }
     }.exceptionOrNull()
-    if (copyError != null) errors += "读取失败：${copyError.message}"
+    if (copyError != null) {
+        errors += UiText.Res(
+            R.string.library_error_read_failed,
+            listOf(UiText.Raw(copyError.message ?: copyError.javaClass.simpleName)),
+        )
+    }
     return ImportResult(roots.size, files, 0, errors)
 }
 
@@ -606,12 +672,12 @@ private fun skinRelativePath(name: String): String? {
 }
 
 /** Result of a skin import: how many files landed, plus per-entry problems. */
-data class SkinImport(val files: Int, val errors: List<String>)
+data class SkinImport(val files: Int, val errors: List<UiText>)
 
 /** Imports a skin zip into [dest]; unknown entries are ignored so a stray file cannot break it. */
 fun importSkinZip(context: Context, uri: Uri, dest: File): SkinImport {
     var files = 0
-    val errors = mutableListOf<String>()
+    val errors = mutableListOf<UiText>()
     val copyError = runCatching {
         context.contentResolver.openInputStream(uri)?.use { input ->
             ZipInputStream(input).use { zip ->
@@ -625,13 +691,25 @@ fun importSkinZip(context: Context, uri: Uri, dest: File): SkinImport {
                     val out = File(dest, relative)
                     out.parentFile?.mkdirs()
                     val failure = copyVerified(out, entry.size) { output -> zip.copyTo(output) }
-                    if (failure == null) files += 1 else errors += "${entry.name}: $failure"
+                    if (failure == null) {
+                        files += 1
+                    } else {
+                        errors += UiText.Res(
+                            R.string.library_error_file_entry,
+                            listOf(UiText.Raw(entry.name), failure),
+                        )
+                    }
                     zip.closeEntry()
                 }
             }
-        } ?: return SkinImport(0, listOf("无法打开压缩包"))
+        } ?: return SkinImport(0, listOf(UiText.Res(R.string.library_error_open_zip)))
     }.exceptionOrNull()
-    if (copyError != null) errors += "读取失败：${copyError.message}"
+    if (copyError != null) {
+        errors += UiText.Res(
+            R.string.library_error_read_failed,
+            listOf(UiText.Raw(copyError.message ?: copyError.javaClass.simpleName)),
+        )
+    }
     return SkinImport(files, errors)
 }
 
@@ -642,7 +720,7 @@ fun importSkinZip(context: Context, uri: Uri, dest: File): SkinImport {
  */
 fun importSfxZip(context: Context, uri: Uri, dest: File): SkinImport {
     var files = 0
-    val errors = mutableListOf<String>()
+    val errors = mutableListOf<UiText>()
     val copyError = runCatching {
         context.contentResolver.openInputStream(uri)?.use { input ->
             ZipInputStream(input).use { zip ->
@@ -671,13 +749,25 @@ fun importSfxZip(context: Context, uri: Uri, dest: File): SkinImport {
                     val out = File(dest, tail)
                     out.parentFile?.mkdirs()
                     val failure = copyVerified(out, entry.size) { output -> zip.copyTo(output) }
-                    if (failure == null) files += 1 else errors += "${entry.name}: $failure"
+                    if (failure == null) {
+                        files += 1
+                    } else {
+                        errors += UiText.Res(
+                            R.string.library_error_file_entry,
+                            listOf(UiText.Raw(entry.name), failure),
+                        )
+                    }
                     zip.closeEntry()
                 }
             }
-        } ?: return SkinImport(0, listOf("无法打开压缩包"))
+        } ?: return SkinImport(0, listOf(UiText.Res(R.string.library_error_open_zip)))
     }.exceptionOrNull()
-    if (copyError != null) errors += "读取失败：${copyError.message}"
+    if (copyError != null) {
+        errors += UiText.Res(
+            R.string.library_error_read_failed,
+            listOf(UiText.Raw(copyError.message ?: copyError.javaClass.simpleName)),
+        )
+    }
     return SkinImport(files, errors)
 }
 

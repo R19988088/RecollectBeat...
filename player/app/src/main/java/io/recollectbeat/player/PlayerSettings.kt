@@ -3,6 +3,7 @@ package io.recollectbeat.player
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.annotation.StringRes
 import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -11,10 +12,10 @@ private const val TAG = "RecollectBeat"
 
 /** The existing player_side preference stores a colour choice (1 red, 0 blue, 3 random).
  *  Keep those values stable across upgrades. Resolve to the arcade chart half at song load. */
-enum class PlayColor(val savedValue: Int, val label: String) {
-    Red(1, "红侧"),
-    Blue(0, "蓝侧"),
-    Random(3, "随机");
+enum class PlayColor(val savedValue: Int, @StringRes val labelRes: Int) {
+    Red(1, R.string.play_color_red),
+    Blue(0, R.string.play_color_blue),
+    Random(3, R.string.play_color_random);
 
     fun chartSide(): Int = when (this) {
         Red -> 0
@@ -28,9 +29,9 @@ enum class PlayColor(val savedValue: Int, val label: String) {
 }
 
 /** 普通模式量表规则。与原版一致：0 是 CLEAR GAUGE，HARD 是 HP/DANGER；与难度无关。 */
-enum class GaugeRule(val savedValue: Int, val label: String, val nativeName: String) {
-    Standard(0, "标准", "standard"),
-    Hard(1, "HP", "hard");
+enum class GaugeRule(val savedValue: Int, @StringRes val labelRes: Int, val nativeName: String) {
+    Standard(0, R.string.gauge_standard, "standard"),
+    Hard(1, R.string.gauge_hard, "hard");
 
     companion object {
         fun fromSaved(value: Int): GaugeRule = entries.firstOrNull { it.savedValue == value } ?: Standard
@@ -104,12 +105,15 @@ data class PlayerSettings(
     /** Browse difficulty of the song-select grid: every card shows this difficulty, so it is
      *  the one piece of browse state persisted across navigation. */
     val currentDifficulty: String = "h",
+    /** UI language preference; [AppLanguage.System] follows the system locale. */
+    val language: AppLanguage = AppLanguage.System,
 ) {
     /** Renderer scale for [noteSizeSteps]; viewer rule: scale = 1 + steps * 0.1. */
     val noteScale: Float
         get() = 1f + noteSizeSteps * NOTE_SIZE_STEP
 
     companion object {
+        internal const val KEY_APP_LANGUAGE = "app_language"
         const val HI_SPEED_MIN = 1.0f
         const val HI_SPEED_MAX = 3.0f
         const val HI_SPEED_STEP = 0.5f
@@ -128,60 +132,70 @@ data class PlayerSettings(
         const val SFX_VOLUME_MIN = 0
         const val SFX_VOLUME_MAX = 100
 
-        fun load(context: Context): PlayerSettings {
-            val prefs = prefs(context)
-            return PlayerSettings(
-                hiSpeed = prefs.getFloat("hi_speed", 1.5f).coerceIn(HI_SPEED_MIN, HI_SPEED_MAX),
-                gaugeRule = GaugeRule.fromSaved(prefs.getInt("gauge_rule", 0)),
-                audioOffsetMs = prefs.getInt("audio_offset_ms", 0),
-                playColor = PlayColor.fromSaved(prefs.getInt("player_side", PlayColor.Red.savedValue)),
-                uiSounds = prefs.getBoolean("ui_sounds", true),
-                noteSizeSteps = prefs.getInt("note_size_steps", 0)
-                    .coerceIn(NOTE_SIZE_MIN, NOTE_SIZE_MAX),
-                justCollection = prefs.getBoolean("just_collection", false),
-                multiFxClassic = prefs.getBoolean("multi_fx_classic", false),
-                alternateLowerHits = prefs.getBoolean("alternate_lower_hits", false),
-                alternateUpperHits = prefs.getBoolean("alternate_upper_hits", false),
-                // Styles whose animation is not on the device fall back to the plain
-                // default, matching what the picker can offer (scanAnimStyles).
-                backgroundStyle = prefs.getInt("background_style", -1)
-                    .takeIf { it in scanAnimStyles(context, "gmbg", 3) } ?: -1,
-                frameStyle = prefs.getInt("frame_style", -1)
-                    .takeIf { it in scanAnimStyles(context, "gmframe", 6) } ?: -1,
-                hitSfxEnabled = prefs.getBoolean("hit_sfx_enabled", true),
-                hitSfxVolume = prefs.getInt("hit_sfx_volume", 70)
-                    .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
-                correctSfxEnabled = prefs.getBoolean("correct_sfx_enabled", true),
-                correctSfxVolume = prefs.getInt("correct_sfx_volume", 70)
-                    .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
-                laneGuide = prefs.getBoolean("lane_guide", true),
-                judgeAreaOverlay = prefs.getBoolean("judge_area_overlay", false),
-                bigbangShake = prefs.getBoolean("bigbang_shake", true),
-                autoplay = prefs.getBoolean("autoplay", false),
-                dualPlay = prefs.getBoolean("dual_play", false),
-                showOpponent = prefs.getBoolean("show_opponent", false),
-                debugMode = prefs.getBoolean("debug_mode", false),
-                simBeam = prefs.getBoolean("sim_beam", true),
-                simBeamColor = prefs.getInt("sim_beam_color", 0xFFC833),
-                skipReadyPanel = prefs.getBoolean("skip_ready_panel", false),
-                hitSound = prefs.getString("hit_sound", "") ?: "",
-                judgeTextSize = prefs.getInt("judge_text_size", 100)
-                    .coerceIn(JUDGE_TEXT_SIZE_MIN, JUDGE_TEXT_SIZE_MAX),
-                judgeTextPos = prefs.getInt("judge_text_pos", 50)
-                    .coerceIn(JUDGE_TEXT_POS_MIN, JUDGE_TEXT_POS_MAX),
-                judgeAreaPercent = prefs.getInt("judge_area_percent", 100)
-                    .coerceIn(JUDGE_AREA_MIN, JUDGE_AREA_MAX),
-                currentDifficulty = prefs.getString("current_difficulty", "h")
-                    ?.takeIf { it in DIFFICULTY_KEYS } ?: "h",
-            )
-        }
+        fun load(context: Context): PlayerSettings =
+            loadFrom(prefs(context)) { prefix, count -> scanAnimStyles(context, prefix, count) }
+
+        internal fun loadFrom(
+            prefs: SharedPreferences,
+            animStyles: (prefix: String, count: Int) -> List<Int>,
+        ): PlayerSettings = PlayerSettings(
+            hiSpeed = prefs.getFloat("hi_speed", 1.5f).coerceIn(HI_SPEED_MIN, HI_SPEED_MAX),
+            gaugeRule = GaugeRule.fromSaved(prefs.getInt("gauge_rule", 0)),
+            audioOffsetMs = prefs.getInt("audio_offset_ms", 0),
+            playColor = PlayColor.fromSaved(prefs.getInt("player_side", PlayColor.Red.savedValue)),
+            uiSounds = prefs.getBoolean("ui_sounds", true),
+            noteSizeSteps = prefs.getInt("note_size_steps", 0)
+                .coerceIn(NOTE_SIZE_MIN, NOTE_SIZE_MAX),
+            justCollection = prefs.getBoolean("just_collection", false),
+            multiFxClassic = prefs.getBoolean("multi_fx_classic", false),
+            alternateLowerHits = prefs.getBoolean("alternate_lower_hits", false),
+            alternateUpperHits = prefs.getBoolean("alternate_upper_hits", false),
+            // Styles whose animation is not on the device fall back to the plain
+            // default, matching what the picker can offer (scanAnimStyles).
+            backgroundStyle = prefs.getInt("background_style", -1)
+                .takeIf { it in animStyles("gmbg", 3) } ?: -1,
+            frameStyle = prefs.getInt("frame_style", -1)
+                .takeIf { it in animStyles("gmframe", 6) } ?: -1,
+            hitSfxEnabled = prefs.getBoolean("hit_sfx_enabled", true),
+            hitSfxVolume = prefs.getInt("hit_sfx_volume", 70)
+                .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
+            correctSfxEnabled = prefs.getBoolean("correct_sfx_enabled", true),
+            correctSfxVolume = prefs.getInt("correct_sfx_volume", 70)
+                .coerceIn(SFX_VOLUME_MIN, SFX_VOLUME_MAX),
+            laneGuide = prefs.getBoolean("lane_guide", true),
+            judgeAreaOverlay = prefs.getBoolean("judge_area_overlay", false),
+            bigbangShake = prefs.getBoolean("bigbang_shake", true),
+            autoplay = prefs.getBoolean("autoplay", false),
+            dualPlay = prefs.getBoolean("dual_play", false),
+            showOpponent = prefs.getBoolean("show_opponent", false),
+            debugMode = prefs.getBoolean("debug_mode", false),
+            simBeam = prefs.getBoolean("sim_beam", true),
+            simBeamColor = prefs.getInt("sim_beam_color", 0xFFC833),
+            skipReadyPanel = prefs.getBoolean("skip_ready_panel", false),
+            hitSound = prefs.getString("hit_sound", "") ?: "",
+            judgeTextSize = prefs.getInt("judge_text_size", 100)
+                .coerceIn(JUDGE_TEXT_SIZE_MIN, JUDGE_TEXT_SIZE_MAX),
+            judgeTextPos = prefs.getInt("judge_text_pos", 50)
+                .coerceIn(JUDGE_TEXT_POS_MIN, JUDGE_TEXT_POS_MAX),
+            judgeAreaPercent = prefs.getInt("judge_area_percent", 100)
+                .coerceIn(JUDGE_AREA_MIN, JUDGE_AREA_MAX),
+            currentDifficulty = prefs.getString("current_difficulty", "h")
+                ?.takeIf { it in DIFFICULTY_KEYS } ?: "h",
+            language = AppLanguage.fromSaved(
+                prefs.getString(KEY_APP_LANGUAGE, AppLanguage.System.savedValue),
+            ),
+        )
 
         private fun prefs(context: Context): SharedPreferences =
             context.getSharedPreferences("player_settings", Context.MODE_PRIVATE)
     }
 
     fun save(context: Context) {
-        prefs(context).edit()
+        saveTo(prefs(context))
+    }
+
+    internal fun saveTo(prefs: SharedPreferences) {
+        prefs.edit()
             .putFloat("hi_speed", hiSpeed)
             .putInt("gauge_rule", gaugeRule.savedValue)
             .putInt("audio_offset_ms", audioOffsetMs)
@@ -213,6 +227,7 @@ data class PlayerSettings(
             .putInt("judge_text_pos", judgeTextPos)
             .putInt("judge_area_percent", judgeAreaPercent)
             .putString("current_difficulty", currentDifficulty)
+            .putString(KEY_APP_LANGUAGE, language.savedValue)
             .apply()
     }
 }

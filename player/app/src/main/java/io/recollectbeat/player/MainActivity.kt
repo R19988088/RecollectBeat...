@@ -46,43 +46,47 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun RecollectBeatApp() {
-    val context = LocalContext.current
+    val base = LocalContext.current
     var screen by remember { mutableStateOf<Screen>(Screen.Select) }
-    var settings by remember { mutableStateOf(PlayerSettings.load(context)) }
+    var settings by remember { mutableStateOf(PlayerSettings.load(base)) }
     // Held here, above the screen switch, so the song-select browse state survives a round
     // trip through the play screen (the select tree itself is disposed on navigation).
     val selectState = remember { SelectUiState() }
-    val sfx = remember { SfxPlayer(context) { settings.uiSounds } }
+    val sfx = remember { SfxPlayer(base) { settings.uiSounds } }
+    val systemTag = base.resources.configuration.locales[0].toLanguageTag()
+    val languageTag = resolveLanguageTag(settings.language, systemTag)
 
-    when (val current = screen) {
-        Screen.Select -> SelectScreen(
-            state = selectState,
-            settings = settings,
-            onSettings = { next ->
-                settings = next
-                next.save(context)
-            },
-            sfx = sfx,
-            onDecide = { song, diff, previewReleased ->
-                screen = Screen.Play(song, diff, previewReleased)
-            },
-        )
-
-        is Screen.Play -> {
-            // Back handling lives inside PlayScreen: mid-song it opens the pause menu,
-            // elsewhere it exits to select.
-            PlayScreen(
+    ProvideLocalized(languageTag) {
+        when (val current = screen) {
+            Screen.Select -> SelectScreen(
+                state = selectState,
                 settings = settings,
                 onSettings = { next ->
                     settings = next
-                    next.save(context)
+                    next.save(base)
                 },
-                entry = current.song,
-                difficulty = current.difficulty,
-                previewReleased = current.previewReleased,
                 sfx = sfx,
-                onExit = { screen = Screen.Select },
+                onDecide = { song, diff, previewReleased ->
+                    screen = Screen.Play(song, diff, previewReleased)
+                },
             )
+
+            is Screen.Play -> {
+                // Back handling lives inside PlayScreen: mid-song it opens the pause menu,
+                // elsewhere it exits to select.
+                PlayScreen(
+                    settings = settings,
+                    onSettings = { next ->
+                        settings = next
+                        next.save(base)
+                    },
+                    entry = current.song,
+                    difficulty = current.difficulty,
+                    previewReleased = current.previewReleased,
+                    sfx = sfx,
+                    onExit = { screen = Screen.Select },
+                )
+            }
         }
     }
 }

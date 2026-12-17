@@ -121,6 +121,8 @@ class SongLibraryTest {
         assertTrue(!isValidFolderName(".."))
         assertTrue(!isValidFolderName("a/b"))
         assertTrue(!isValidFolderName(UNCLASSIFIED_FOLDER))
+        assertTrue(!isValidFolderName("Unclassified"))
+        assertTrue(!isValidFolderName("未分類"))
         assertTrue(!isValidFolderName("x".repeat(81)))
 
         val longArtist = "a".repeat(120)

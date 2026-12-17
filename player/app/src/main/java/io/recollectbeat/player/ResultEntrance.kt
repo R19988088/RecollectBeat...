@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import java.util.concurrent.atomic.AtomicLong
@@ -35,6 +36,7 @@ import kotlin.math.roundToInt
 /** The movie covers the whole result panel while its own 60 Hz root plays once. */
 @Composable
 internal fun ResultEntrance(state: HudState, card: @Composable BoxScope.(Int) -> Unit) {
+    val skipAnimationLabel = stringResource(R.string.result_skip_animation)
     val clock = remember(state.resultStartNs) { mutableIntStateOf(0) }
     val duration = state.entranceFrames.takeIf { it > 0 } ?: 120
     val end = state.entranceLead + duration
@@ -70,7 +72,7 @@ internal fun ResultEntrance(state: HudState, card: @Composable BoxScope.(Int) ->
                 Box(Modifier.fillMaxSize().clickable(
                     interactionSource = null,
                     indication = null,
-                    onClickLabel = "跳过结算动画",
+                    onClickLabel = skipAnimationLabel,
                     onClick = RbPlayer::nativeSkipResultEntrance,
                 ))
             }

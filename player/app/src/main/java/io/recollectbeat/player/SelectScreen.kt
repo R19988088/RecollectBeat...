@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -80,6 +81,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -96,6 +99,33 @@ import org.json.JSONObject
 
 private const val TAG = "RecollectBeat"
 
+/** Candidate bitmap names in lookup order; duplicate fallback names are dropped. */
+internal fun uiBitmapCandidates(name: String, fallbacks: List<String>): List<String> =
+    (listOf(name) + fallbacks).distinct()
+
+/** Device-local skin files for one bitmap name, in archive-texture then skin-ui order. */
+internal fun uiBitmapSkinFiles(skinRoot: File, name: String, archive: String?): List<File> =
+    listOfNotNull(
+        archive?.let { File(skinRoot, "anim/textures/$it/$name.png") },
+        File(skinRoot, "ui/$name.png"),
+    )
+
+/**
+ * Loads the first available bitmap in priority order: for each candidate name, archive texture
+ * file, skin ui file, then the bundled asset; a failed decode falls through to the next tier.
+ */
+internal fun <T> firstUiBitmap(
+    candidates: List<String>,
+    skinRoot: File,
+    archive: String?,
+    decodeFile: (File) -> T?,
+    loadBundled: (String) -> T?,
+): T? = candidates.firstNotNullOfOrNull { candidate ->
+    uiBitmapSkinFiles(skinRoot, candidate, archive).firstNotNullOfOrNull { file ->
+        if (!file.isFile) null else decodeFile(file)
+    } ?: loadBundled(candidate)
+}
+
 /** Cache shared chrome across the visible cards, including imported bitmap bindings. */
 private object UiBitmaps {
     private val cache = HashMap<String, ImageBitmap?>()
@@ -108,22 +138,27 @@ private object UiBitmaps {
         revision++
     }
 
-    /** Two-tier chrome lookup, same rule as the playfield atlas: the arcade export at
-     * `files/skin/ui/<name>.png` (device-local, never bundled) wins over the committed
-     * self-drawn `assets/ui/<name>.png`; a missing file falls through to the next tier. */
-    fun load(context: Context, name: String, archive: String?): ImageBitmap? =
-        cache.getOrPut("${archive.orEmpty()}/$name") {
-            val skin = skinDir(context)
-            val images = listOfNotNull(
-                archive?.let { File(skin, "anim/textures/$it/$name.png") },
-                File(skin, "ui/$name.png"),
+    /** Chrome lookup: archive texture, then skin ui, then bundled asset, per candidate name
+     * (localized variant before the base asset). A missing or undecodable file falls through. */
+    fun load(
+        context: Context,
+        name: String,
+        archive: String?,
+        fallbacks: List<String> = emptyList(),
+    ): ImageBitmap? {
+        val candidates = uiBitmapCandidates(name, fallbacks)
+        return cache.getOrPut("${archive.orEmpty()}/${candidates.joinToString("/")}") {
+            firstUiBitmap(
+                candidates = candidates,
+                skinRoot = skinDir(context),
+                archive = archive,
+                decodeFile = { file ->
+                    runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
+                },
+                loadBundled = { candidate -> loadBundled(context, candidate) },
             )
-            images.firstNotNullOfOrNull { file ->
-                if (!file.isFile) null else runCatching {
-                    BitmapFactory.decodeFile(file.path)?.asImageBitmap()
-                }.getOrNull()
-            } ?: loadBundled(context, name)
         }
+    }
 
     private fun loadBundled(context: Context, name: String): ImageBitmap? =
         runCatching {
@@ -133,9 +168,15 @@ private object UiBitmaps {
 }
 
 @Composable
-internal fun uiBitmap(name: String, archive: String? = null): ImageBitmap? {
+internal fun uiBitmap(
+    name: String,
+    archive: String? = null,
+    fallbacks: List<String> = emptyList(),
+): ImageBitmap? {
     val context = LocalContext.current
-    return remember(name, archive, UiBitmaps.revision) { UiBitmaps.load(context, name, archive) }
+    return remember(name, archive, fallbacks, UiBitmaps.revision) {
+        UiBitmaps.load(context, name, archive, fallbacks)
+    }
 }
 
 /** Import pipeline state shared by the settings import page. Kept outside composition so a
@@ -143,19 +184,24 @@ internal fun uiBitmap(name: String, archive: String? = null): ImageBitmap? {
  *  completion and keys the inventory recount. */
 private object ImportCenter {
     val running = mutableStateMapOf<String, Boolean>()
-    val results = mutableStateMapOf<String, String>()
+    val results = mutableStateMapOf<String, UiText>()
     var version by mutableIntStateOf(0)
         private set
 
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
 
     /** Serial per key: a second pick for the same kind while one runs is dropped. */
-    fun start(key: String, work: () -> String, onDone: (String) -> Unit = {}) {
+    fun start(key: String, work: () -> UiText, onDone: (UiText) -> Unit = {}) {
         if (running[key] == true) return
         running[key] = true
         scope.launch {
             val text = withContext(Dispatchers.IO) {
-                runCatching(work).getOrElse { "失败：${it.message ?: it.javaClass.simpleName}" }
+                runCatching(work).getOrElse {
+                    UiText.Res(
+                        R.string.error_failed_reason,
+                        listOf(UiText.Raw(it.message ?: it.javaClass.simpleName)),
+                    )
+                }
             }
             running[key] = false
             results[key] = text
@@ -165,6 +211,28 @@ private object ImportCenter {
         }
     }
 }
+
+private data class Inventory(val songCount: Int, val skinCount: Int, val hitCount: Int)
+
+/** Appends up to two error details to an import result with a localized suffix template. */
+private fun importResult(base: UiText, errors: List<UiText>): UiText = when (errors.size) {
+    0 -> base
+    1 -> UiText.Res(R.string.import_result_with_error, listOf(base, errors[0]))
+    else -> UiText.Res(R.string.import_result_with_errors, listOf(base, errors[0], errors[1]))
+}
+
+private fun languageLabel(language: AppLanguage, context: Context): String =
+    context.getString(
+        when (language) {
+            AppLanguage.System -> R.string.language_system
+            AppLanguage.ZhCn -> R.string.language_name_zh_cn
+            AppLanguage.En -> R.string.language_name_en
+            AppLanguage.Ja -> R.string.language_name_ja
+        },
+    )
+
+private fun sortLabel(context: Context, mode: SongSortMode): String =
+    mode.labelRes?.let { context.getString(it) } ?: "BPM"
 
 /**
  * Owns one audition MediaPlayer at a time. It never releases a player while prepareAsync is
@@ -389,20 +457,20 @@ internal fun DifficultyOrb(
 data class BrowsePick(val song: SongEntry, val diff: String)
 
 /** Sort orders for the song grid; [SongSortMode.Level] uses the active browse difficulty. */
-enum class SongSortMode(val menuLabel: String, val shortLabel: String) {
-    Title("标题", "标题"),
-    Artist("曲师", "曲师"),
-    Level("等级", "等级"),
-    Record("评价", "评价"),
-    Bpm("BPM", "BPM"),
+enum class SongSortMode(@StringRes val labelRes: Int?) {
+    Title(R.string.select_sort_title),
+    Artist(R.string.select_sort_artist),
+    Level(R.string.select_sort_level),
+    Record(R.string.select_sort_record),
+    Bpm(null),
 }
 
 /** Record condition of the filter panel; [rank] applies only to [RankAtLeast]. */
-enum class RecordKind(val label: String) {
-    Any("任意"),
-    Unplayed("未游玩"),
-    Played("已游玩"),
-    RankAtLeast("评价 ≥"),
+enum class RecordKind(@StringRes val labelRes: Int) {
+    Any(R.string.select_filter_record_any),
+    Unplayed(R.string.select_filter_record_unplayed),
+    Played(R.string.select_filter_record_played),
+    RankAtLeast(R.string.select_filter_record_rank_at_least),
 }
 
 /** Rank labels by `nativeRankIndex` (rbsim `ResultRate::rank`). */
@@ -568,6 +636,7 @@ private fun QuickScrollbar(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val scrollbarDescription = stringResource(R.string.select_quick_scrollbar)
     Canvas(
         modifier
             .height(24.dp)
@@ -591,7 +660,7 @@ private fun QuickScrollbar(
                     }
                 }
             }
-            .semantics { contentDescription = "曲目快捷滚动条" }
+            .semantics { contentDescription = scrollbarDescription }
     ) {
         if (itemCount <= 0) return@Canvas
         val visible = gridState.layoutInfo.visibleItemsInfo.size
@@ -655,11 +724,12 @@ fun SelectScreen(
     onDecide: (SongEntry, String, CompletableFuture<Unit>) -> Unit,
 ) {
     val context = LocalContext.current
+    val languageTag = LocalAppLocale.current
     val scope = rememberCoroutineScope()
     var library by remember { mutableStateOf<Library?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
-    var moveError by remember { mutableStateOf<String?>(null) }
+    var moveError by remember { mutableStateOf<UiText?>(null) }
     // Long-press card menu: the song the menu is for, plus the dialogs it opens.
     var menuSong by remember { mutableStateOf<SongEntry?>(null) }
     var newFolderTarget by remember { mutableStateOf<SongEntry?>(null) }
@@ -792,7 +862,7 @@ fun SelectScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { sfx?.play("open"); showSettings = true }) {
-                Text("设置", color = GameTheme.Gold, fontFamily = GameSerif)
+                Text(stringResource(R.string.select_open_settings), color = GameTheme.Gold, fontFamily = GameSerif)
             }
         }
         Row(
@@ -805,7 +875,7 @@ fun SelectScreen(
                 onValueChange = { state.query = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("搜索") },
+                label = { Text(stringResource(R.string.select_search_label)) },
             )
             TextButton(
                 onClick = {
@@ -814,15 +884,15 @@ fun SelectScreen(
                 },
             ) {
                 Text(
-                    "全库",
+                    stringResource(R.string.select_all_library),
                     color = if (state.allLibrary) GameTheme.GoldBright else GameTheme.InkMuted,
                     fontFamily = GameSerif,
                 )
             }
             SelectMenuButton(
-                label = "排序",
-                value = state.sortMode.shortLabel,
-                options = SongSortMode.entries.map { it to it.menuLabel },
+                label = stringResource(R.string.select_sort_label),
+                value = sortLabel(context, state.sortMode),
+                options = SongSortMode.entries.map { it to sortLabel(context, it) },
                 selected = state.sortMode,
                 onSelect = {
                     state.sortMode = it
@@ -835,7 +905,11 @@ fun SelectScreen(
             }) {
                 val count = state.filter.activeCount()
                 Text(
-                    if (count == 0) "筛选" else "筛选 ($count)",
+                    if (count == 0) {
+                        stringResource(R.string.select_filter_label)
+                    } else {
+                        stringResource(R.string.select_filter_label_count, count)
+                    },
                     color = if (count == 0) GameTheme.Gold else GameTheme.GoldBright,
                     fontFamily = GameSerif,
                 )
@@ -879,10 +953,16 @@ fun SelectScreen(
                     state.folder = null
                     sfx?.play("back")
                 }) {
-                    Text("‹ 全部", color = GameTheme.Gold, fontFamily = GameSerif)
+                    Text(stringResource(R.string.select_back_all), color = GameTheme.Gold, fontFamily = GameSerif)
+                }
+                val folderName = state.folder.orEmpty()
+                val folderLabel = if (folderName == UNCLASSIFIED_FOLDER) {
+                    stringResource(R.string.folder_unclassified)
+                } else {
+                    folderName
                 }
                 Text(
-                    "/ ${state.folder}",
+                    stringResource(R.string.select_folder_path, folderLabel),
                     color = GameTheme.InkMuted,
                     fontFamily = GameSerif,
                     style = MaterialTheme.typography.bodyMedium,
@@ -963,7 +1043,7 @@ fun SelectScreen(
                 )
                 if (moveError != null) {
                     Text(
-                        moveError!!,
+                        moveError!!.resolve(context),
                         color = GameTheme.InkMuted,
                         fontFamily = GameSerif,
                         style = MaterialTheme.typography.bodySmall,
@@ -976,7 +1056,7 @@ fun SelectScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            "没有符合条件的曲目",
+                            stringResource(R.string.select_no_matching_songs),
                             color = GameTheme.InkMuted,
                             fontFamily = GameSerif,
                         )
@@ -1065,31 +1145,53 @@ fun SelectScreen(
         var folderName by remember(target) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { newFolderTarget = null },
-            title = { Text("新建分类文件夹", fontFamily = GameSerif, color = GameTheme.GoldBright) },
+            title = {
+                ProvideLocalized(languageTag) {
+                    Text(
+                        stringResource(R.string.select_new_category_folder),
+                        fontFamily = GameSerif,
+                        color = GameTheme.GoldBright,
+                    )
+                }
+            },
             text = {
-                OutlinedTextField(
-                    value = folderName,
-                    onValueChange = { folderName = it },
-                    singleLine = true,
-                    label = { Text("文件夹名") },
-                    isError = folderName.isNotEmpty() && !isValidFolderName(folderName.trim()),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                ProvideLocalized(languageTag) {
+                    OutlinedTextField(
+                        value = folderName,
+                        onValueChange = { folderName = it },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.select_folder_name)) },
+                        isError = folderName.isNotEmpty() && !isValidFolderName(folderName.trim()),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             },
             confirmButton = {
-                TextButton(
-                    enabled = isValidFolderName(folderName.trim()),
-                    onClick = {
-                        newFolderTarget = null
-                        moveSongTo(target, folderName.trim())
-                    },
-                ) {
-                    Text("移动", color = GameTheme.GoldBright, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(
+                        enabled = isValidFolderName(folderName.trim()),
+                        onClick = {
+                            newFolderTarget = null
+                            moveSongTo(target, folderName.trim())
+                        },
+                    ) {
+                        Text(
+                            stringResource(R.string.select_move),
+                            color = GameTheme.GoldBright,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { newFolderTarget = null }) {
-                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = { newFolderTarget = null }) {
+                        Text(
+                            stringResource(R.string.common_cancel),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
         )
@@ -1100,89 +1202,107 @@ fun SelectScreen(
         AlertDialog(
             onDismissRequest = { menuSong = null },
             title = {
-                Column {
-                    Text(song.title, fontFamily = GameSerif, color = GameTheme.GoldBright)
-                    if (song.artist.isNotBlank()) {
-                        Text(
-                            song.artist,
-                            fontFamily = GameSerif,
-                            color = GameTheme.InkMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                ProvideLocalized(languageTag) {
+                    Column {
+                        Text(song.title, fontFamily = GameSerif, color = GameTheme.GoldBright)
+                        if (song.artist.isNotBlank()) {
+                            Text(
+                                song.artist,
+                                fontFamily = GameSerif,
+                                color = GameTheme.InkMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "移动到",
-                        color = GameTheme.InkMuted,
-                        fontFamily = GameSerif,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        FolderChip(
-                            name = UNCLASSIFIED_FOLDER,
-                            count = lib?.rootSongs?.size ?: 0,
-                            selected = currentFolder == null,
+                ProvideLocalized(languageTag) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            stringResource(R.string.select_move_to),
+                            color = GameTheme.InkMuted,
+                            fontFamily = GameSerif,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            menuSong = null
-                            moveSongTo(song, null)
-                        }
-                        lib?.folders?.forEach { folder ->
                             FolderChip(
-                                name = folder.name,
-                                count = folder.songs.size,
-                                selected = currentFolder == folder.name,
+                                name = UNCLASSIFIED_FOLDER,
+                                count = lib?.rootSongs?.size ?: 0,
+                                selected = currentFolder == null,
                             ) {
                                 menuSong = null
-                                moveSongTo(song, folder.name)
+                                moveSongTo(song, null)
+                            }
+                            lib?.folders?.forEach { folder ->
+                                FolderChip(
+                                    name = folder.name,
+                                    count = folder.songs.size,
+                                    selected = currentFolder == folder.name,
+                                ) {
+                                    menuSong = null
+                                    moveSongTo(song, folder.name)
+                                }
+                            }
+                            FolderChip(
+                                name = stringResource(R.string.select_new_ellipsis),
+                                count = 0,
+                                selected = false,
+                            ) {
+                                menuSong = null
+                                newFolderTarget = song
                             }
                         }
-                        FolderChip(name = "新建…", count = 0, selected = false) {
-                            menuSong = null
-                            newFolderTarget = song
-                        }
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        TextButton(
-                            onClick = {
-                                menuSong = null
-                                scoresSong = song
-                                sfx?.play("open")
-                            },
-                            modifier = Modifier.weight(1f),
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("查看成绩", color = GameTheme.Gold, fontFamily = GameSerif)
-                        }
-                        TextButton(
-                            onClick = {
-                                menuSong = null
-                                confirmClearSong = song
-                                sfx?.play("open")
-                            },
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(
-                                "清除成绩",
-                                color = MaterialTheme.colorScheme.error,
-                                fontFamily = GameSerif,
-                            )
+                            TextButton(
+                                onClick = {
+                                    menuSong = null
+                                    scoresSong = song
+                                    sfx?.play("open")
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(R.string.select_view_scores),
+                                    color = GameTheme.Gold,
+                                    fontFamily = GameSerif,
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    menuSong = null
+                                    confirmClearSong = song
+                                    sfx?.play("open")
+                                },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(R.string.select_clear_scores),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontFamily = GameSerif,
+                                )
+                            }
                         }
                     }
                 }
             },
             confirmButton = {},
             dismissButton = {
-                TextButton(onClick = { menuSong = null }) {
-                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = { menuSong = null }) {
+                        Text(
+                            stringResource(R.string.common_cancel),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
         )
@@ -1192,65 +1312,89 @@ fun SelectScreen(
         AlertDialog(
             onDismissRequest = { scoresSong = null },
             title = {
-                Column {
-                    Text("成绩记录", fontFamily = GameSerif, color = GameTheme.GoldBright)
-                    Text(
-                        song.title,
-                        fontFamily = GameSerif,
-                        color = GameTheme.InkMuted,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                ProvideLocalized(languageTag) {
+                    Column {
+                        Text(
+                            stringResource(R.string.select_scores_title),
+                            fontFamily = GameSerif,
+                            color = GameTheme.GoldBright,
+                        )
+                        Text(
+                            song.title,
+                            fontFamily = GameSerif,
+                            color = GameTheme.InkMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    song.availableDiffs.forEach { diff ->
-                        val score = Records.bestScore(context, song.id, diff)
-                        val rate = Records.bestRate(context, song.id, diff)
-                        val combo = Records.bestCombo(context, song.id, diff)
-                        val area = Records.bestJudgeArea(context, song.id, diff)
-                        val rank = rate?.let { RbPlayer.nativeRankIndex(it) }
-                            ?.let { RANK_LABELS.getOrNull(it) }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                DIFF_NAMES[diff] ?: diff,
-                                fontFamily = GameSerif,
-                                color = GameTheme.Gold,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (score == null && rate == null) {
+                ProvideLocalized(languageTag) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        song.availableDiffs.forEach { diff ->
+                            val score = Records.bestScore(context, song.id, diff)
+                            val rate = Records.bestRate(context, song.id, diff)
+                            val combo = Records.bestCombo(context, song.id, diff)
+                            val area = Records.bestJudgeArea(context, song.id, diff)
+                            val rank = rate?.let { RbPlayer.nativeRankIndex(it) }
+                                ?.let { RANK_LABELS.getOrNull(it) }
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    "未游玩",
+                                    DIFF_NAMES[diff] ?: diff,
                                     fontFamily = GameSerif,
-                                    color = GameTheme.InkMuted,
-                                    style = MaterialTheme.typography.bodySmall,
+                                    color = GameTheme.Gold,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
                                 )
-                            } else {
-                                val parts = buildList {
-                                    score?.let { add(it.toString()) }
-                                    rate?.let { add(String.format(java.util.Locale.ROOT, "%.2f%%", it / 100.0)) }
-                                    rank?.let { add(it) }
-                                    combo?.let { add("$it 连击") }
-                                    if (area != null && area != 100) add("判定范围 $area%")
+                                if (score == null && rate == null) {
+                                    Text(
+                                        stringResource(R.string.select_filter_record_unplayed),
+                                        fontFamily = GameSerif,
+                                        color = GameTheme.InkMuted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                } else {
+                                    val comboText = combo?.let {
+                                        pluralStringResource(R.plurals.select_score_combo, it, it)
+                                    }
+                                    val areaText = if (area != null && area != 100) {
+                                        stringResource(R.string.select_score_judge_area, area)
+                                    } else {
+                                        null
+                                    }
+                                    val parts = listOfNotNull(
+                                        score?.toString(),
+                                        rate?.let {
+                                            String.format(java.util.Locale.ROOT, "%.2f%%", it / 100.0)
+                                        },
+                                        rank,
+                                        comboText,
+                                        areaText,
+                                    )
+                                    Text(
+                                        parts.joinToString(" · "),
+                                        fontFamily = GameSerif,
+                                        color = GameTheme.InkLight,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
                                 }
-                                Text(
-                                    parts.joinToString(" · "),
-                                    fontFamily = GameSerif,
-                                    color = GameTheme.InkLight,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
                             }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { scoresSong = null }) {
-                    Text("关闭", color = GameTheme.GoldBright, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = { scoresSong = null }) {
+                        Text(
+                            stringResource(R.string.common_close),
+                            color = GameTheme.GoldBright,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
         )
@@ -1259,28 +1403,50 @@ fun SelectScreen(
     confirmClearSong?.let { song ->
         AlertDialog(
             onDismissRequest = { confirmClearSong = null },
-            title = { Text("清除成绩", fontFamily = GameSerif, color = GameTheme.GoldBright) },
+            title = {
+                ProvideLocalized(languageTag) {
+                    Text(
+                        stringResource(R.string.select_clear_scores),
+                        fontFamily = GameSerif,
+                        color = GameTheme.GoldBright,
+                    )
+                }
+            },
             text = {
-                Text(
-                    "清除《${song.title}》全部难度的成绩记录？此操作不可恢复。",
-                    fontFamily = GameSerif,
-                    color = GameTheme.InkLight,
-                )
+                ProvideLocalized(languageTag) {
+                    Text(
+                        stringResource(R.string.select_clear_scores_confirm, song.title),
+                        fontFamily = GameSerif,
+                        color = GameTheme.InkLight,
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    Records.clearSong(context, song.id)
-                    recordsVersion++
-                    confirmClearSong = null
-                    sfx?.play("confirm")
-                    rescan()
-                }) {
-                    Text("清除", color = MaterialTheme.colorScheme.error, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = {
+                        Records.clearSong(context, song.id)
+                        recordsVersion++
+                        confirmClearSong = null
+                        sfx?.play("confirm")
+                        rescan()
+                    }) {
+                        Text(
+                            stringResource(R.string.common_clear),
+                            color = MaterialTheme.colorScheme.error,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearSong = null }) {
-                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+                ProvideLocalized(languageTag) {
+                    TextButton(onClick = { confirmClearSong = null }) {
+                        Text(
+                            stringResource(R.string.common_cancel),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             },
         )
@@ -1387,26 +1553,35 @@ private fun SettingsDialog(
     onLibraryChanged: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val languageTag = LocalAppLocale.current
+    // Original-style pagination (docs/ui-design.md section F): page 1 display, page 2 audio,
+    // page 3 calibration/debug, page 4 import.
+    var page by remember { mutableStateOf(1) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("关闭", color = GameTheme.Gold, fontFamily = GameSerif)
+            ProvideLocalized(languageTag) {
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        stringResource(R.string.common_close),
+                        color = GameTheme.Gold,
+                        fontFamily = GameSerif,
+                    )
+                }
             }
         },
         title = {
-            Text(
-                "设置",
-                fontFamily = GameSerif,
-                color = GameTheme.GoldBright,
-            )
+            ProvideLocalized(languageTag) {
+                Text(
+                    stringResource(R.string.settings_title),
+                    fontFamily = GameSerif,
+                    color = GameTheme.GoldBright,
+                )
+            }
         },
         containerColor = GameTheme.PanelDarkSolid,
         text = {
-            // Original-style pagination (docs/ui-design.md section F): page 1 display, page 2
-            // audio, page 3 calibration/debug. The arcade's page 3 is online-only content that
-            // does not exist here, so the pages collapse to three.
-            var page by remember { mutableStateOf(1) }
+            ProvideLocalized(languageTag) {
             val context = LocalContext.current
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -1416,7 +1591,12 @@ private fun SettingsDialog(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(1 to "显示", 2 to "音效", 3 to "判定", 4 to "导入").forEach { (index, label) ->
+                    listOf(
+                        1 to stringResource(R.string.settings_tab_display),
+                        2 to stringResource(R.string.settings_tab_audio),
+                        3 to stringResource(R.string.settings_tab_judgement),
+                        4 to stringResource(R.string.settings_tab_import),
+                    ).forEach { (index, label) ->
                         SettingChoice(
                             label = label,
                             selected = page == index,
@@ -1427,62 +1607,89 @@ private fun SettingsDialog(
                 }
 
                 if (page == 1) {
-                SettingsGroup("显示")
+                SettingsGroup(stringResource(R.string.settings_group_language))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SelectMenuButton(
+                        label = stringResource(R.string.settings_language),
+                        value = languageLabel(settings.language, context),
+                        options = AppLanguage.entries.map { it to languageLabel(it, context) },
+                        selected = settings.language,
+                        onSelect = { onChange(settings.copy(language = it)) },
+                    )
+                }
+                SettingsGroup(stringResource(R.string.settings_tab_display))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("双人模式", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_dual_play), Modifier.weight(1f))
                     Switch(
                         checked = settings.dualPlay,
                         onCheckedChange = { onChange(settings.copy(dualPlay = it)) },
                     )
                 }
-                SettingsHint("双侧同屏手打，流速锁定 1.0x")
+                SettingsHint(stringResource(R.string.settings_dual_play_hint))
 
                 if (!settings.dualPlay) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        SettingsLabel("游玩侧", Modifier.weight(1f))
+                        SettingsLabel(stringResource(R.string.settings_play_color), Modifier.weight(1f))
                         SelectMenuButton(
                             label = "",
-                            value = settings.playColor.label,
-                            options = PlayColor.entries.map { it to it.label },
+                            value = context.getString(settings.playColor.labelRes),
+                            options = PlayColor.entries.map { it to context.getString(it.labelRes) },
                             selected = settings.playColor,
                             onSelect = { onChange(settings.copy(playColor = it)) },
                         )
                     }
-                    SettingsHint("选定红侧或蓝侧，随机则每首重抽")
+                    SettingsHint(stringResource(R.string.settings_play_color_hint))
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("显示对手半场", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_show_opponent), Modifier.weight(1f))
                     Switch(
                         checked = settings.showOpponent,
                         onCheckedChange = { onChange(settings.copy(showOpponent = it)) },
                         enabled = !settings.dualPlay,
                     )
                 }
-                SettingsHint(if (settings.dualPlay) "双人模式下始终显示" else "显示上半区对手音符与得分")
+                SettingsHint(
+                    stringResource(
+                        if (settings.dualPlay) {
+                            R.string.settings_show_opponent_dual_hint
+                        } else {
+                            R.string.settings_show_opponent_hint
+                        },
+                    ),
+                )
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("自动游玩", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_autoplay), Modifier.weight(1f))
                     Switch(
                         checked = settings.autoplay,
                         onCheckedChange = { onChange(settings.copy(autoplay = it)) },
                     )
                 }
-                SettingsHint("自动全 JUST 演示，不计入成绩")
+                SettingsHint(stringResource(R.string.settings_autoplay_hint))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("跳过准备页", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_skip_ready_panel), Modifier.weight(1f))
                     Switch(
                         checked = settings.skipReadyPanel,
                         onCheckedChange = { onChange(settings.copy(skipReadyPanel = it)) },
                     )
                 }
-                SettingsHint("选曲后直接开始，不显示开局设置")
+                SettingsHint(stringResource(R.string.settings_skip_ready_panel_hint))
 
-                SettingsLabel("流速 ${"%.1f".format(if (settings.dualPlay) 1.0f else settings.hiSpeed)}x")
+                SettingsLabel(
+                    stringResource(
+                        R.string.settings_hi_speed_value,
+                        String.format(
+                            java.util.Locale.ROOT,
+                            "%.1f",
+                            if (settings.dualPlay) 1.0f else settings.hiSpeed,
+                        ),
+                    ),
+                )
                 if (settings.dualPlay) {
-                    SettingsHint("双人模式锁定 1.0x")
+                    SettingsHint(stringResource(R.string.settings_hi_speed_dual_hint))
                 }
                 // 0.1 granularity matches the original's ±0.1 fine tuning (user request);
                 // the READY stepper keeps 0.5 as the long-press coarse step.
@@ -1506,8 +1713,8 @@ private fun SettingsDialog(
                     steps = 29,
                 )
 
-                SettingsLabel("音符大小 ${settings.noteSizeSteps}")
-                SettingsHint("仅影响显示，不影响判定")
+                SettingsLabel(stringResource(R.string.settings_note_size_value, settings.noteSizeSteps))
+                SettingsHint(stringResource(R.string.settings_note_size_hint))
                 Slider(
                     value = settings.noteSizeSteps.toFloat(),
                     onValueChange = { raw ->
@@ -1525,15 +1732,15 @@ private fun SettingsDialog(
                     steps = 3,
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SettingsHint("-3 最小")
-                    SettingsHint("+1 最大")
+                    SettingsHint(stringResource(R.string.settings_note_size_min))
+                    SettingsHint(stringResource(R.string.settings_note_size_max))
                 }
 
                 // Judgement captions: user request — they read oversized and low on phones,
                 // so both size and zone position are tunable. Position is the fraction inside
                 // the caption zone from the judgement line toward the ring line; 50 centres
                 // the caption with equal margins.
-                SettingsLabel("判定文字大小 ${settings.judgeTextSize}%")
+                SettingsLabel(stringResource(R.string.settings_judge_text_size_value, settings.judgeTextSize))
                 Slider(
                     value = settings.judgeTextSize.toFloat(),
                     onValueChange = { raw ->
@@ -1550,8 +1757,8 @@ private fun SettingsDialog(
                         PlayerSettings.JUDGE_TEXT_SIZE_MIN.toFloat()..PlayerSettings.JUDGE_TEXT_SIZE_MAX.toFloat(),
                     steps = 14,
                 )
-                SettingsLabel("判定文字位置 ${settings.judgeTextPos}%")
-                SettingsHint("0% 贴判定线，100% 贴判定环")
+                SettingsLabel(stringResource(R.string.settings_judge_text_pos_value, settings.judgeTextPos))
+                SettingsHint(stringResource(R.string.settings_judge_text_pos_hint))
                 Slider(
                     value = settings.judgeTextPos.toFloat(),
                     onValueChange = { raw ->
@@ -1572,8 +1779,8 @@ private fun SettingsDialog(
                 // Judgement area: one factor scales every touch rectangle (width and height
                 // together); timing windows are untouched. Applies to the next song loaded;
                 // a run away from 100% is marked on the result screen and in the record.
-                SettingsLabel("判定范围 ${settings.judgeAreaPercent}%")
-                SettingsHint("缩放触控有效区（100% 为标准），不影响判定时窗")
+                SettingsLabel(stringResource(R.string.settings_judge_area_value, settings.judgeAreaPercent))
+                SettingsHint(stringResource(R.string.settings_judge_area_hint))
                 Slider(
                     value = settings.judgeAreaPercent.toFloat(),
                     onValueChange = { raw ->
@@ -1592,7 +1799,7 @@ private fun SettingsDialog(
                 )
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("未达 JUST 标记", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_just_collection_marker), Modifier.weight(1f))
                     Switch(
                         checked = settings.justCollection,
                         onCheckedChange = { onChange(settings.copy(justCollection = it)) },
@@ -1603,53 +1810,53 @@ private fun SettingsDialog(
                 // like the hit-sound picker, offer only the styles actually on the device.
                 val backgroundStyles = remember { scanAnimStyles(context, "gmbg", 3) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("场地背景", Modifier.weight(1f))
-                    val bgOptions = listOf(-1 to "默认") +
-                        backgroundStyles.map { it to "样式 ${it + 1}" }
+                    SettingsLabel(stringResource(R.string.settings_stage_background), Modifier.weight(1f))
+                    val bgOptions = listOf(-1 to context.getString(R.string.settings_background_default)) +
+                        backgroundStyles.map { it to context.getString(R.string.settings_style_number, it + 1) }
                     SelectMenuButton(
                         label = "",
                         value = bgOptions.firstOrNull { it.first == settings.backgroundStyle }?.second
-                            ?: "默认",
+                            ?: context.getString(R.string.settings_background_default),
                         options = bgOptions,
                         selected = settings.backgroundStyle,
                         onSelect = { onChange(settings.copy(backgroundStyle = it)) },
                     )
                 }
                 if (backgroundStyles.isEmpty()) {
-                    SettingsHint("导入含背景动画的皮肤包后可选")
+                    SettingsHint(stringResource(R.string.settings_stage_background_empty_hint))
                 }
 
                 val frameStyles = remember { scanAnimStyles(context, "gmframe", 6) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("场地外框", Modifier.weight(1f))
-                    val frameOptions = listOf(-1 to "无") +
-                        frameStyles.map { it to "样式 ${it + 1}" }
+                    SettingsLabel(stringResource(R.string.settings_stage_frame), Modifier.weight(1f))
+                    val frameOptions = listOf(-1 to context.getString(R.string.settings_frame_none)) +
+                        frameStyles.map { it to context.getString(R.string.settings_style_number, it + 1) }
                     SelectMenuButton(
                         label = "",
                         value = frameOptions.firstOrNull { it.first == settings.frameStyle }?.second
-                            ?: "无",
+                            ?: context.getString(R.string.settings_frame_none),
                         options = frameOptions,
                         selected = settings.frameStyle,
                         onSelect = { onChange(settings.copy(frameStyle = it)) },
                     )
                 }
                 if (frameStyles.isEmpty()) {
-                    SettingsHint("导入含外框动画的皮肤包后可选")
+                    SettingsHint(stringResource(R.string.settings_stage_frame_empty_hint))
                 }
 
-                SettingsLabel("多押特效")
+                SettingsLabel(stringResource(R.string.settings_multi_fx))
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SettingChoice(
-                        label = "标准",
+                        label = stringResource(R.string.settings_multi_fx_standard),
                         selected = !settings.multiFxClassic,
                         onClick = { onChange(settings.copy(multiFxClassic = false)) },
                         modifier = Modifier.weight(1f),
                     )
                     SettingChoice(
-                        label = "经典",
+                        label = stringResource(R.string.settings_multi_fx_classic),
                         selected = settings.multiFxClassic,
                         onClick = { onChange(settings.copy(multiFxClassic = true)) },
                         modifier = Modifier.weight(1f),
@@ -1657,14 +1864,14 @@ private fun SettingsDialog(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("下半场备用击打特效", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_alternate_lower_hits), Modifier.weight(1f))
                     Switch(
                         checked = settings.alternateLowerHits,
                         onCheckedChange = { onChange(settings.copy(alternateLowerHits = it)) },
                     )
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("上半场备用击打特效", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_alternate_upper_hits), Modifier.weight(1f))
                     Switch(
                         checked = settings.alternateUpperHits,
                         onCheckedChange = { onChange(settings.copy(alternateUpperHits = it)) },
@@ -1672,43 +1879,43 @@ private fun SettingsDialog(
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("车道提示光柱", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_lane_guide), Modifier.weight(1f))
                     Switch(
                         checked = settings.laneGuide,
                         onCheckedChange = { onChange(settings.copy(laneGuide = it)) },
                     )
                 }
-                SettingsHint("音符到达前亮起引导光柱")
+                SettingsHint(stringResource(R.string.settings_lane_guide_hint))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("显示判定范围", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_judge_area_overlay), Modifier.weight(1f))
                     Switch(
                         checked = settings.judgeAreaOverlay,
                         onCheckedChange = { onChange(settings.copy(judgeAreaOverlay = it)) },
                     )
                 }
-                SettingsHint("标出各类型音符的触控有效区")
+                SettingsHint(stringResource(R.string.settings_judge_area_overlay_hint))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("同押连线", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_sim_beam), Modifier.weight(1f))
                     Switch(
                         checked = settings.simBeam,
                         onCheckedChange = { onChange(settings.copy(simBeam = it)) },
                     )
                 }
-                SettingsHint("用横线连接同时到达的音符")
+                SettingsHint(stringResource(R.string.settings_sim_beam_hint))
                 if (settings.simBeam) {
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SettingsLabel("连线颜色", Modifier.weight(1f))
+                        SettingsLabel(stringResource(R.string.settings_beam_color), Modifier.weight(1f))
                         listOf(
-                            0xFFC833 to "金",
-                            0xFF4D9E to "粉",
-                            0x53A8FF to "蓝",
-                            0xEEEEEE to "白",
+                            0xFFC833 to context.getString(R.string.settings_beam_gold),
+                            0xFF4D9E to context.getString(R.string.settings_beam_pink),
+                            0x53A8FF to context.getString(R.string.settings_beam_blue),
+                            0xEEEEEE to context.getString(R.string.settings_beam_white),
                         ).forEach { (rgb, label) ->
                             SettingChoice(
                                 label = label,
@@ -1721,16 +1928,16 @@ private fun SettingsDialog(
                 }
 
                 if (page == 2) {
-                SettingsGroup("音效")
+                SettingsGroup(stringResource(R.string.settings_tab_audio))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("打击音", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_hit_sound), Modifier.weight(1f))
                     Switch(
                         checked = settings.hitSfxEnabled,
                         onCheckedChange = { onChange(settings.copy(hitSfxEnabled = it)) },
                     )
                 }
-                SettingsLabel("音量 ${settings.hitSfxVolume}")
+                SettingsLabel(stringResource(R.string.settings_volume_value, settings.hitSfxVolume))
                 Slider(
                     value = settings.hitSfxVolume.toFloat(),
                     onValueChange = { raw ->
@@ -1752,11 +1959,12 @@ private fun SettingsDialog(
                 // by bare name (docs/assets.md); empty dir collapses to the synth default.
                 val hitSounds = remember { scanHitSounds(context) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("打击音效", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_hit_sound_set), Modifier.weight(1f))
+                    val defaultHitSound = context.getString(R.string.settings_hit_sound_default)
                     SelectMenuButton(
                         label = "",
-                        value = settings.hitSound.ifEmpty { "默认" },
-                        options = listOf("" to "默认") + hitSounds.map { it to it },
+                        value = settings.hitSound.ifEmpty { defaultHitSound },
+                        options = listOf("" to defaultHitSound) + hitSounds.map { it to it },
                         selected = settings.hitSound,
                         onSelect = { onChange(settings.copy(hitSound = it)) },
                         // Tapping an option must sound it right away (user request), even when
@@ -1765,17 +1973,17 @@ private fun SettingsDialog(
                     )
                 }
                 if (hitSounds.isEmpty()) {
-                    SettingsHint("导入音效包后可选")
+                    SettingsHint(stringResource(R.string.settings_hit_sound_empty_hint))
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("正解音", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_correct_sound), Modifier.weight(1f))
                     Switch(
                         checked = settings.correctSfxEnabled,
                         onCheckedChange = { onChange(settings.copy(correctSfxEnabled = it)) },
                     )
                 }
-                SettingsLabel("音量 ${settings.correctSfxVolume}")
+                SettingsLabel(stringResource(R.string.settings_volume_value, settings.correctSfxVolume))
                 Slider(
                     value = settings.correctSfxVolume.toFloat(),
                     onValueChange = { raw ->
@@ -1794,7 +2002,7 @@ private fun SettingsDialog(
                 )
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("界面音效", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_ui_sounds), Modifier.weight(1f))
                     Switch(
                         checked = settings.uiSounds,
                         onCheckedChange = { onChange(settings.copy(uiSounds = it)) },
@@ -1804,10 +2012,10 @@ private fun SettingsDialog(
                 }
 
                 if (page == 3) {
-                SettingsGroup("校准")
+                SettingsGroup(stringResource(R.string.settings_calibration_group))
 
-                SettingsLabel("音频偏移 ${settings.audioOffsetMs} ms")
-                SettingsHint("正值延后音符到达，感觉偏早可调大")
+                SettingsLabel(stringResource(R.string.settings_audio_offset_value, settings.audioOffsetMs))
+                SettingsHint(stringResource(R.string.settings_audio_offset_hint))
                 Slider(
                     value = settings.audioOffsetMs.toFloat(),
                     onValueChange = { raw ->
@@ -1818,24 +2026,23 @@ private fun SettingsDialog(
                     steps = 39,
                 )
 
-                SettingsGroup("调试")
+                SettingsGroup(stringResource(R.string.settings_debug_group))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("调试模式", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.settings_debug_mode), Modifier.weight(1f))
                     Switch(
                         checked = settings.debugMode,
                         onCheckedChange = { onChange(settings.copy(debugMode = it)) },
                     )
                 }
-                SettingsHint("显示时间与帧数，支持导出场景快照")
+                SettingsHint(stringResource(R.string.settings_debug_mode_hint))
                 }
 
                 if (page == 4) {
-                SettingsGroup("导入")
+                SettingsGroup(stringResource(R.string.settings_tab_import))
 
                 val zipMime = arrayOf("application/zip", "application/octet-stream", "*/*")
-                fun errSuffix(errors: List<String>) =
-                    if (errors.isEmpty()) "" else " — 错误：${errors.take(2).joinToString()}"
+                val rootFolderLabel = stringResource(R.string.folder_unclassified)
 
                 var classifyKey by remember { mutableStateOf(ClassifyKey.Tags) }
                 // Import destination, encoded as auto | root | folder:<name> | new.
@@ -1858,21 +2065,15 @@ private fun SettingsDialog(
                 }
                 val newFolderInvalid = targetChoice == "new" && !isValidFolderName(newFolderName.trim())
 
-                fun classifyLabel(key: ClassifyKey): String = when (key) {
-                    ClassifyKey.Tags -> "首标签"
-                    ClassifyKey.Artist -> "曲师"
-                    ClassifyKey.None -> "不分类"
-                }
-
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsLabel("分类依据", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.import_classify_by), Modifier.weight(1f))
                     SelectMenuButton(
-                        label = "依据",
-                        value = classifyLabel(classifyKey),
-                        options = ClassifyKey.entries.map { it to classifyLabel(it) },
+                        label = stringResource(R.string.import_classify_by_label),
+                        value = context.getString(classifyKey.labelRes),
+                        options = ClassifyKey.entries.map { it to context.getString(it.labelRes) },
                         selected = classifyKey,
                         onSelect = { classifyKey = it },
                     )
@@ -1881,16 +2082,17 @@ private fun SettingsDialog(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SettingsLabel("导入到", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.import_target), Modifier.weight(1f))
                     val options = buildList<Pair<String, String>> {
-                        add("auto" to "自动分类")
-                        add("root" to UNCLASSIFIED_FOLDER)
+                        add("auto" to context.getString(R.string.import_target_auto))
+                        add("root" to rootFolderLabel)
                         existingFolders.forEach { add("folder:$it" to it) }
-                        add("new" to "新建文件夹…")
+                        add("new" to context.getString(R.string.import_target_new_folder))
                     }
                     SelectMenuButton(
-                        label = "目标",
-                        value = options.firstOrNull { it.first == targetChoice }?.second ?: "自动分类",
+                        label = stringResource(R.string.import_target_label),
+                        value = options.firstOrNull { it.first == targetChoice }?.second
+                            ?: context.getString(R.string.import_target_auto),
                         options = options,
                         selected = targetChoice,
                         onSelect = { targetChoice = it },
@@ -1901,16 +2103,16 @@ private fun SettingsDialog(
                         value = newFolderName,
                         onValueChange = { newFolderName = it },
                         singleLine = true,
-                        label = { Text("新文件夹名") },
+                        label = { Text(stringResource(R.string.import_new_folder_name)) },
                         isError = newFolderInvalid,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (newFolderInvalid) {
-                        SettingsHint("名称不能为空、不能含 / \\，也不能叫「$UNCLASSIFIED_FOLDER」")
+                        SettingsHint(stringResource(R.string.import_new_folder_invalid, rootFolderLabel))
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SettingsLabel("整理曲库", Modifier.weight(1f))
+                    SettingsLabel(stringResource(R.string.import_organize), Modifier.weight(1f))
                     if (ImportCenter.running["organize"] == true) {
                         CircularProgressIndicator(
                             Modifier.height(18.dp).width(18.dp),
@@ -1924,22 +2126,40 @@ private fun SettingsDialog(
                                     "organize",
                                     work = {
                                         val r = organizeLibrary(songsDir(context), classifyKey)
-                                        "按${classifyLabel(classifyKey)}整理：移动 ${r.moved} 首，保留 ${r.stayed} 首" +
-                                            errSuffix(r.errors)
+                                        importResult(
+                                            UiText.Res(
+                                                R.string.import_organize_result,
+                                                listOf(
+                                                    UiText.Res(classifyKey.labelRes),
+                                                    r.moved,
+                                                    r.stayed,
+                                                ),
+                                            ),
+                                            r.errors,
+                                        )
                                     },
                                     onDone = { onLibraryChanged() },
                                 )
                             },
                         ) {
-                            Text("整理", color = GameTheme.Gold, fontFamily = GameSerif)
+                            Text(
+                                stringResource(R.string.import_organize_button),
+                                color = GameTheme.Gold,
+                                fontFamily = GameSerif,
+                            )
                         }
                     }
                 }
-                SettingsHint(ImportCenter.results["organize"] ?: "按上述依据整理根目录曲包")
+                val organizeResult = ImportCenter.results["organize"]
+                if (organizeResult != null) {
+                    SettingsHint(organizeResult)
+                } else {
+                    SettingsHint(stringResource(R.string.import_organize_hint))
+                }
 
                 // Inventory recounts whenever an import finishes anywhere in this session.
-                val inventory = androidx.compose.runtime.produceState(
-                    initialValue = "统计中…",
+                val inventory = androidx.compose.runtime.produceState<Inventory?>(
+                    initialValue = null,
                     ImportCenter.version,
                 ) {
                     value = withContext(Dispatchers.IO) {
@@ -1947,14 +2167,23 @@ private fun SettingsDialog(
                         val skinCount = skinDir(context).walk().count { it.isFile }
                         val hitRoot = File(sfxDir(context), "hit")
                         val hitCount = hitRoot.listFiles()?.size ?: 0
-                        "曲库 $songCount 首 · 皮肤 $skinCount 个 · 音效 $hitCount 套"
+                        Inventory(songCount, skinCount, hitCount)
                     }
+                }.value
+                if (inventory == null) {
+                    SettingsHint(stringResource(R.string.import_inventory_loading))
+                } else {
+                    Text(
+                        stringResource(
+                            R.string.import_inventory_stats,
+                            inventory.songCount,
+                            inventory.skinCount,
+                            inventory.hitCount,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GameTheme.InkMuted,
+                    )
                 }
-                Text(
-                    inventory.value,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GameTheme.InkMuted,
-                )
 
                 val treeImporter = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocumentTree(),
@@ -1964,7 +2193,13 @@ private fun SettingsDialog(
                             "songsDir",
                             work = {
                                 val r = importTree(context, uri, songsDir(context), importTarget)
-                                "已导入 ${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+                                importResult(
+                                    UiText.Res(
+                                        R.string.import_result_songs,
+                                        listOf(r.songs, r.files),
+                                    ),
+                                    r.errors,
+                                )
                             },
                             onDone = { onLibraryChanged() },
                         )
@@ -1978,7 +2213,13 @@ private fun SettingsDialog(
                             "songsZip",
                             work = {
                                 val r = importZip(context, uri, songsDir(context), importTarget)
-                                "已导入 ${r.songs} 首 / ${r.files} 个文件" + errSuffix(r.errors)
+                                importResult(
+                                    UiText.Res(
+                                        R.string.import_result_songs,
+                                        listOf(r.songs, r.files),
+                                    ),
+                                    r.errors,
+                                )
                             },
                             onDone = { onLibraryChanged() },
                         )
@@ -1997,7 +2238,14 @@ private fun SettingsDialog(
                                 val log = installSkin(context)
                                 Log.i(TAG, "skin reload: $log")
                                 UiBitmaps.clear()
-                                "已导入 ${r.files} 个文件" + errSuffix(r.errors)
+                                importResult(
+                                    UiText.Plural(
+                                        R.plurals.import_result_files,
+                                        r.files,
+                                        listOf(r.files),
+                                    ),
+                                    r.errors,
+                                )
                             },
                         )
                     }
@@ -2010,7 +2258,14 @@ private fun SettingsDialog(
                             "sfx",
                             work = {
                                 val r = importSfxZip(context, uri, sfxDir(context))
-                                "已导入 ${r.files} 个文件" + errSuffix(r.errors)
+                                importResult(
+                                    UiText.Plural(
+                                        R.plurals.import_result_files,
+                                        r.files,
+                                        listOf(r.files),
+                                    ),
+                                    r.errors,
+                                )
                             },
                         )
                     }
@@ -2027,19 +2282,32 @@ private fun SettingsDialog(
                             )
                         } else {
                             TextButton(onClick = action) {
-                                Text("选择", color = GameTheme.Gold, fontFamily = GameSerif)
+                                Text(
+                                    stringResource(R.string.import_button_select),
+                                    color = GameTheme.Gold,
+                                    fontFamily = GameSerif,
+                                )
                             }
                         }
                     }
                     ImportCenter.results[key]?.let { SettingsHint(it) }
                 }
 
-                importRow("songsDir", "曲包（目录）") { if (!newFolderInvalid) treeImporter.launch(null) }
-                importRow("songsZip", "曲包（ZIP）") { if (!newFolderInvalid) zipSongImporter.launch(zipMime) }
-                importRow("skin", "皮肤（ZIP）") { skinZipImporter.launch(zipMime) }
-                importRow("sfx", "音效（ZIP）") { sfxZipImporter.launch(zipMime) }
-                SettingsHint("重复导入将覆盖同名文件")
+                importRow("songsDir", stringResource(R.string.import_row_songs_dir)) {
+                    if (!newFolderInvalid) treeImporter.launch(null)
                 }
+                importRow("songsZip", stringResource(R.string.import_row_songs_zip)) {
+                    if (!newFolderInvalid) zipSongImporter.launch(zipMime)
+                }
+                importRow("skin", stringResource(R.string.import_row_skin)) {
+                    skinZipImporter.launch(zipMime)
+                }
+                importRow("sfx", stringResource(R.string.import_row_sfx)) {
+                    sfxZipImporter.launch(zipMime)
+                }
+                SettingsHint(stringResource(R.string.import_overwrite_hint))
+                }
+            }
             }
         },
     )
@@ -2076,6 +2344,11 @@ private fun SettingsHint(text: String) {
         style = MaterialTheme.typography.bodySmall,
         color = GameTheme.InkMuted,
     )
+}
+
+@Composable
+private fun SettingsHint(text: UiText) {
+    SettingsHint(text.resolve(LocalContext.current))
 }
 
 @Composable
@@ -2164,125 +2437,155 @@ private fun FilterDialog(
         }
     }
 
+    val languageTag = LocalAppLocale.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("筛选", fontFamily = GameSerif, color = GameTheme.GoldBright) },
+        title = {
+            ProvideLocalized(languageTag) {
+                Text(
+                    stringResource(R.string.select_filter_label),
+                    fontFamily = GameSerif,
+                    color = GameTheme.GoldBright,
+                )
+            }
+        },
         text = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SettingsLabel("谱面等级")
-                SettingsHint("只填一项即精确匹配，留空不限")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = levelMin,
-                        onValueChange = { levelMin = it },
-                        label = { Text("下限") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = levelMax,
-                        onValueChange = { levelMax = it },
-                        label = { Text("上限") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                SettingsLabel("BPM")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = bpmMin,
-                        onValueChange = { bpmMin = it },
-                        label = { Text("下限") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = bpmMax,
-                        onValueChange = { bpmMax = it },
-                        label = { Text("上限") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                SettingsLabel("成绩")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RecordKind.entries.forEach { kind ->
-                        SettingChoice(
-                            label = kind.label,
-                            selected = recordKind == kind,
-                            onClick = { recordKind = kind },
+            ProvideLocalized(languageTag) {
+                val context = LocalContext.current
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SettingsLabel(stringResource(R.string.select_filter_level))
+                    SettingsHint(stringResource(R.string.select_filter_bounds_hint))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = levelMin,
+                            onValueChange = { levelMin = it },
+                            label = { Text(stringResource(R.string.select_filter_min)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = levelMax,
+                            onValueChange = { levelMax = it },
+                            label = { Text(stringResource(R.string.select_filter_max)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             modifier = Modifier.weight(1f),
                         )
                     }
-                }
-                if (recordKind == RecordKind.RankAtLeast) {
+                    SettingsLabel("BPM")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RANK_LABELS.forEachIndexed { index, label ->
+                        OutlinedTextField(
+                            value = bpmMin,
+                            onValueChange = { bpmMin = it },
+                            label = { Text(stringResource(R.string.select_filter_min)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = bpmMax,
+                            onValueChange = { bpmMax = it },
+                            label = { Text(stringResource(R.string.select_filter_max)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    SettingsLabel(stringResource(R.string.select_filter_score))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RecordKind.entries.forEach { kind ->
                             SettingChoice(
-                                label = label,
-                                selected = recordRank == index,
-                                onClick = { recordRank = index },
+                                label = context.getString(kind.labelRes),
+                                selected = recordKind == kind,
+                                onClick = { recordKind = kind },
                                 modifier = Modifier.weight(1f),
                             )
                         }
                     }
-                }
-                // Tag options come from the library itself: whatever tags the packages
-                // carry is what can be picked; a library without tags shows no section.
-                val tagCounts = remember(songs) {
-                    songs.flatMap { it.tags }.groupingBy { it }.eachCount()
-                        .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-                }
-                if (tagCounts.isNotEmpty()) {
-                    SettingsLabel("标签")
-                    SettingsHint("命中任一标签即可")
-                    val tagNames = tagCounts.map { it.key }
-                    chipRow(
-                        labels = tagCounts.map { (tag, count) -> "$tag ($count)" to (tag in tags) },
-                    ) { index ->
-                        val tag = tagNames[index]
-                        tags = if (tag in tags) tags - tag else tags + tag
+                    if (recordKind == RecordKind.RankAtLeast) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            RANK_LABELS.forEachIndexed { index, label ->
+                                SettingChoice(
+                                    label = label,
+                                    selected = recordRank == index,
+                                    onClick = { recordRank = index },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
+                    // Tag options come from the library itself: whatever tags the packages
+                    // carry is what can be picked; a library without tags shows no section.
+                    val tagCounts = remember(songs) {
+                        songs.flatMap { it.tags }.groupingBy { it }.eachCount()
+                            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                    }
+                    if (tagCounts.isNotEmpty()) {
+                        SettingsLabel(stringResource(R.string.select_filter_tags))
+                        SettingsHint(stringResource(R.string.select_filter_tags_hint))
+                        val tagNames = tagCounts.map { it.key }
+                        chipRow(
+                            labels = tagCounts.map { (tag, count) ->
+                                context.getString(R.string.select_filter_tag_chip, tag, count) to (tag in tags)
+                            },
+                        ) { index ->
+                            val tag = tagNames[index]
+                            tags = if (tag in tags) tags - tag else tags + tag
+                        }
+                    }
+                    SettingsLabel(stringResource(R.string.select_filter_artist))
+                    OutlinedTextField(
+                        value = artistQuery,
+                        onValueChange = { artistQuery = it },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.select_filter_artist_any)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                SettingsLabel("曲师")
-                OutlinedTextField(
-                    value = artistQuery,
-                    onValueChange = { artistQuery = it },
-                    singleLine = true,
-                    placeholder = { Text("不限") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
         },
         confirmButton = {
-            TextButton(onClick = ::confirm) {
-                Text("确定", color = GameTheme.GoldBright, fontFamily = GameSerif)
+            ProvideLocalized(languageTag) {
+                TextButton(onClick = ::confirm) {
+                    Text(
+                        stringResource(R.string.common_confirm),
+                        color = GameTheme.GoldBright,
+                        fontFamily = GameSerif,
+                    )
+                }
             }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = {
-                    levelMin = ""
-                    levelMax = ""
-                    bpmMin = ""
-                    bpmMax = ""
-                    tags = emptySet()
-                    artistQuery = ""
-                    recordKind = RecordKind.Any
-                }) {
-                    Text("清空", color = GameTheme.InkMuted, fontFamily = GameSerif)
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("取消", color = GameTheme.Gold, fontFamily = GameSerif)
+            ProvideLocalized(languageTag) {
+                Row {
+                    TextButton(onClick = {
+                        levelMin = ""
+                        levelMax = ""
+                        bpmMin = ""
+                        bpmMax = ""
+                        tags = emptySet()
+                        artistQuery = ""
+                        recordKind = RecordKind.Any
+                    }) {
+                        Text(
+                            stringResource(R.string.select_filter_clear_all),
+                            color = GameTheme.InkMuted,
+                            fontFamily = GameSerif,
+                        )
+                    }
+                    TextButton(onClick = onDismiss) {
+                        Text(
+                            stringResource(R.string.common_cancel),
+                            color = GameTheme.Gold,
+                            fontFamily = GameSerif,
+                        )
+                    }
                 }
             }
         },
@@ -2292,6 +2595,12 @@ private fun FilterDialog(
 /** One classification folder on the root view: name plus its package count. */
 @Composable
 private fun FolderChip(name: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+    val displayName = if (name == UNCLASSIFIED_FOLDER) {
+        stringResource(R.string.folder_unclassified)
+    } else {
+        name
+    }
+    val label = pluralStringResource(R.plurals.select_folder_chip, count, count, displayName)
     Box(
         Modifier
             .border(1.dp, GameTheme.Gold, RoundedCornerShape(8.dp))
@@ -2301,7 +2610,7 @@ private fun FolderChip(name: String, count: Int, selected: Boolean, onClick: () 
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            "$name · $count 首",
+            label,
             color = if (selected) GameTheme.GoldBright else GameTheme.Gold,
             fontFamily = GameSerif,
             style = MaterialTheme.typography.bodyMedium,
@@ -2318,14 +2627,14 @@ private fun EmptyLibrary() {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            "暂无曲目",
+            stringResource(R.string.select_empty_library_title),
             style = MaterialTheme.typography.titleLarge,
             fontFamily = GameSerif,
             color = GameTheme.GoldBright,
         )
         OrnamentDivider(Modifier.padding(horizontal = 60.dp))
         Text(
-            "请打开「设置 → 导入」，选择曲包目录或 ZIP 压缩包。",
+            stringResource(R.string.select_empty_library_hint),
             style = MaterialTheme.typography.bodyMedium,
             color = GameTheme.InkMuted,
         )
@@ -2490,7 +2799,7 @@ private fun DetailPanel(
                 )
             }
             Text(
-                "开始",
+                stringResource(R.string.select_decide_start),
                 style = MaterialTheme.typography.titleSmall,
                 fontFamily = GameSerif,
                 maxLines = 1,

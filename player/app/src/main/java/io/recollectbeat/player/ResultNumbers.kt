@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import org.json.JSONObject
@@ -206,7 +207,13 @@ internal fun CollectionNumbers(state: ResultCollection, side: Int, skill: Record
     val families = digitImages(listOf("result_sc", "result_as_a", "result_as_a_s", "result_as_$accent",
         "result_as_${accent}_s", "result_as_b", "result_as_b_s", "result_as_r", "result_as_r_s"))
     val dots = listOf("result_as_b_10", "result_as_r_10").map { uiBitmap(it, "result")?.asAndroidBitmap() }
-    val description = "Just Collection, red ${state.just[0]}/${state.total[0]}, blue ${state.just[1]}/${state.total[1]}"
+    val description = stringResource(
+        R.string.result_collection_description,
+        state.just[0],
+        state.total[0],
+        state.just[1],
+        state.total[1],
+    )
     NumberPanel("result_score_01", 248f, startNs, tick, families, setOf(2, 4, 6, 8), description) {
         board?.let { image(it, 188f, 124f, 376f, 248f) }
  val palette = if (side == 1) 0xff1872ad.toInt() else 0xffb52156.toInt()

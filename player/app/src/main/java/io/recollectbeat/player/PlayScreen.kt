@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -87,7 +88,7 @@ sealed interface LoadState {
     /** [session] tags this load in `nativeState`; snapshots of any other session are ignored. */
     data class Ready(val song: SongInfo, val session: Long) : LoadState
 
-    data class Failed(val message: String) : LoadState
+    data class Failed(val message: UiText) : LoadState
 }
 
 enum class Phase { READY, PLAYING, PAUSED, ENDED }
@@ -308,7 +309,10 @@ internal fun HudState.hasSameScreenState(other: HudState): Boolean =
 private fun parseLoadReply(json: String): LoadState = runCatching {
     val o = JSONObject(json)
     if (!o.optBoolean("ok", false)) {
-        LoadState.Failed(o.optString("error", "unknown error"))
+        val error = o.optString("error")
+        LoadState.Failed(
+            if (error.isNotEmpty()) UiText.Raw(error) else UiText.Res(R.string.error_unknown),
+        )
     } else {
         LoadState.Ready(
             SongInfo(
@@ -323,7 +327,12 @@ private fun parseLoadReply(json: String): LoadState = runCatching {
             session = o.optLong("session", 0L),
         )
     }
-}.getOrElse { LoadState.Failed(it.message ?: "parse error") }
+}.getOrElse {
+    LoadState.Failed(
+        it.message?.let { message -> UiText.Raw(message) }
+            ?: UiText.Res(R.string.error_parse_failed),
+    )
+}
 
 /** Keys the native mixer actually decoded from `nativeInstallHitSfx`'s reply. */
 private fun parseInstalledHitSfx(reply: String): Set<String> = runCatching {
@@ -367,7 +376,7 @@ fun PlayScreen(
     var retryAutoPlay by remember { mutableStateOf(false) }
     var requestedPlay by remember { mutableStateOf(false) }
     var installedHitSound by remember { mutableStateOf<String?>(null) }
-    var hitSfxFailure by remember { mutableStateOf<String?>(null) }
+    var hitSfxFailure by remember { mutableStateOf<UiText?>(null) }
     var hitSfxReloadId by remember { mutableIntStateOf(0) }
 
     var reloadId by remember { mutableIntStateOf(0) }
@@ -380,7 +389,7 @@ fun PlayScreen(
         hudClock.value = HudClock(0, 0L)
         judgementFlashes.value = emptyList()
         keepCaptions.value = emptyList()
-        val reply = withContext(songLoadDispatcher) {
+        load = withContext(songLoadDispatcher) {
             StartupAssets.awaitReady()
             previewReleased.join()
             runCatching {
@@ -395,11 +404,22 @@ fun PlayScreen(
                     settings.showOpponent,
                     settings.autoplay,
                     settings.judgeAreaPercent,
-                ) ?: """{"ok":false,"error":"native load reply unavailable"}"""
-            }.getOrElse { "{\"ok\":false,\"error\":\"${it.message}\"}" }
+                )
+            }.fold(
+                onSuccess = { reply ->
+                    Log.i(TAG, "loadSong: $reply")
+                    if (reply == null) {
+                        LoadState.Failed(UiText.Res(R.string.play_native_load_unavailable))
+                    } else {
+                        parseLoadReply(reply)
+                    }
+                },
+                onFailure = {
+                    Log.w(TAG, "loadSong failed", it)
+                    LoadState.Failed(UiText.Raw(it.message ?: it.javaClass.simpleName))
+                },
+            )
         }
-        Log.i(TAG, "loadSong: $reply")
-        load = parseLoadReply(reply)
     }
 
     // Native hit-sound decoding is not free; unpack/install on IO before the chart can start.
@@ -418,15 +438,19 @@ fun PlayScreen(
             if (missing.isEmpty()) {
                 installedHitSound = settings.hitSound
             } else {
-                val failure = "判定音效加载失败：" +
-                    missing.sorted().joinToString()
-                hitSfxFailure = failure
-                Log.w(TAG, failure)
+                val missingList = missing.sorted().joinToString()
+                hitSfxFailure = UiText.Res(
+                    R.string.play_hit_sfx_load_failed,
+                    listOf(UiText.Raw(missingList)),
+                )
+                Log.w(TAG, "hit sfx load failed: $missingList")
             }
         }.onFailure {
-            val failure = "判定音效安装失败：${it.message}"
-            hitSfxFailure = failure
-            Log.w(TAG, failure, it)
+            hitSfxFailure = UiText.Res(
+                R.string.play_hit_sfx_install_failed,
+                listOf(UiText.Raw(it.message ?: it.javaClass.simpleName)),
+            )
+            Log.w(TAG, "hit sfx install failed", it)
         }
     }
 
@@ -626,7 +650,7 @@ fun PlayScreen(
             }
             if (hud?.autoplay == true) {
                 Text(
-                    "自动游玩",
+                    stringResource(R.string.play_autoplay_tag),
                     fontFamily = GameSerif,
                     color = GameTheme.Gold,
                     style = MaterialTheme.typography.titleSmall,
@@ -794,19 +818,19 @@ private fun PauseMenu(onResume: () -> Unit, onRetry: () -> Unit, onExit: () -> U
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    "已暂停",
+                    stringResource(R.string.play_paused_title),
                     fontFamily = GameSerif,
                     color = GameTheme.GoldBright,
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Button(onClick = onResume, modifier = Modifier.fillMaxWidth()) {
-                    Text("继续")
+                    Text(stringResource(R.string.common_resume))
                 }
                 OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-                    Text("重试")
+                    Text(stringResource(R.string.common_retry))
                 }
                 OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-                    Text("返回")
+                    Text(stringResource(R.string.common_back))
                 }
             }
         }
@@ -814,12 +838,16 @@ private fun PauseMenu(onResume: () -> Unit, onRetry: () -> Unit, onExit: () -> U
 }
 
 @Composable
-private fun FailureCard(message: String, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+private fun FailureCard(message: UiText, modifier: Modifier = Modifier, onRetry: () -> Unit) {
+    val context = LocalContext.current
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("加载失败", style = MaterialTheme.typography.titleMedium)
-            Text(message, style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = onRetry) { Text("重试") }
+            Text(
+                stringResource(R.string.play_load_failed),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(message.resolve(context), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
         }
     }
 }
@@ -872,7 +900,7 @@ private fun ScoreBlock(
  color = Color(0xFFFF6FA8),
             )
             Text(
-                "得分",
+                stringResource(R.string.play_hud_score),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = GameSerif,
  color = Color(0xCCA04070),
@@ -886,7 +914,7 @@ private fun ScoreBlock(
                 color = GameTheme.InkLight,
             )
             Text(
-                "连击",
+                stringResource(R.string.play_hud_combo),
                 style = MaterialTheme.typography.labelSmall,
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
@@ -937,7 +965,7 @@ private fun ReadyPanel(
         if (!settings.dualPlay) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "流速",
+                    stringResource(R.string.play_ready_hi_speed),
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -958,10 +986,14 @@ private fun ReadyPanel(
                     },
                 )
                 Text(
-                    " ×%.1f ".format(settings.hiSpeed),
+                    stringResource(
+                        R.string.play_ready_hi_speed_value,
+                        String.format(java.util.Locale.ROOT, "%.1f", settings.hiSpeed),
+                    ),
                     fontFamily = GameSerif,
                     color = GameTheme.GoldBright,
                     style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 HiSpeedButton(
                     label = "＋",
@@ -974,7 +1006,7 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "点按 ±0.1 · 长按 ±0.5",
+                stringResource(R.string.play_ready_hi_speed_hint),
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -982,26 +1014,30 @@ private fun ReadyPanel(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "游玩侧",
+                    stringResource(R.string.play_ready_player_side),
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.weight(1f),
                 )
-                ColorOrb("红", Color(0xFFFF5FA2), settings.playColor == PlayColor.Red) {
+                ColorOrb(stringResource(PlayColor.Red.labelRes), Color(0xFFFF5FA2), settings.playColor == PlayColor.Red) {
                     onSettings(settings.copy(playColor = PlayColor.Red)); onReload()
                 }
-                ColorOrb("随机", Color(0xFF9A9A9A), settings.playColor == PlayColor.Random) {
+                ColorOrb(
+                    stringResource(PlayColor.Random.labelRes),
+                    Color(0xFF9A9A9A),
+                    settings.playColor == PlayColor.Random,
+                ) {
                     onSettings(settings.copy(playColor = PlayColor.Random)); onReload()
                 }
-                ColorOrb("蓝", Color(0xFF53A8FF), settings.playColor == PlayColor.Blue) {
+                ColorOrb(stringResource(PlayColor.Blue.labelRes), Color(0xFF53A8FF), settings.playColor == PlayColor.Blue) {
                     onSettings(settings.copy(playColor = PlayColor.Blue)); onReload()
                 }
             }
         }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "量表",
+                    stringResource(R.string.play_ready_gauge),
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -1009,7 +1045,7 @@ private fun ReadyPanel(
                 )
                 for (rule in GaugeRule.entries) {
                     ColorOrb(
-                        label = rule.label,
+                        label = stringResource(rule.labelRes),
  color = if (rule == GaugeRule.Hard) Color(0xFFE2453C) else Color(0xFF53A8FF),
                         selected = settings.gaugeRule == rule,
                     ) {
@@ -1018,7 +1054,7 @@ private fun ReadyPanel(
                 }
             }
             Text(
-                "HP 模式在血量低于 30% 时显示危险提示",
+                stringResource(R.string.play_ready_gauge_hard_hint),
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -1026,7 +1062,7 @@ private fun ReadyPanel(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "自动游玩",
+                    stringResource(R.string.settings_autoplay),
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -1041,7 +1077,7 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "自动全 JUST 演示，不计入成绩",
+                stringResource(R.string.settings_autoplay_hint),
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -1051,7 +1087,7 @@ private fun ReadyPanel(
             // renderer-only, so it applies at once and needs no reload.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "画面震动",
+                    stringResource(R.string.play_ready_screen_shake),
                     fontFamily = GameSerif,
                     color = GameTheme.InkMuted,
                     style = MaterialTheme.typography.bodySmall,
@@ -1063,7 +1099,7 @@ private fun ReadyPanel(
                 )
             }
             Text(
-                "击中滑动横条时界面震动",
+                stringResource(R.string.play_ready_screen_shake_hint),
                 fontFamily = GameSerif,
                 color = GameTheme.InkMuted,
                 style = MaterialTheme.typography.labelSmall,
@@ -1071,7 +1107,7 @@ private fun ReadyPanel(
             )
         Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
             GameSkinButton(
-                label = "开始",
+                label = stringResource(R.string.play_ready_start),
                 onClick = onPlay,
                 base = uiBitmap("main_decide_bt_base"),
             )
@@ -1086,7 +1122,7 @@ private fun ReadyPanel(
                 onCheckedChange = { onSettings(settings.copy(skipReadyPanel = it)) },
             )
             Text(
-                "下次直接开始",
+                stringResource(R.string.play_ready_start_directly),
                 style = MaterialTheme.typography.bodySmall,
                 color = GameTheme.InkMuted,
             )
@@ -1342,7 +1378,7 @@ private fun DebugOverlay(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf<UiText?>(null) }
     Column(
         modifier = modifier.padding(8.dp),
         horizontalAlignment = Alignment.End,
@@ -1358,27 +1394,40 @@ private fun DebugOverlay(
             OutlinedButton(
                 onClick = {
                     scope.launch {
-                        status = "…"
+                        status = UiText.Raw("…")
                         val result = withContext(Dispatchers.IO) {
                             runCatching {
                                 val json = RbPlayer.nativeDebugJson()
-                                    ?: error("native debug snapshot unavailable")
-                                // Private dir: the app-specific external dir is unwritable on
-                                // HyperOS 3. Pull the file with `adb shell run-as` (debug builds).
-                                val dir = java.io.File(context.filesDir, "debug-dumps").apply { mkdirs() }
-                                val file = java.io.File(dir, "dump-${System.currentTimeMillis()}.json")
-                                file.writeText(json)
-                                file.name
-                            }.getOrElse { "failed: ${it.message}" }
+                                if (json == null) {
+                                    UiText.Res(R.string.debug_snapshot_unavailable)
+                                } else {
+                                    // Private dir: the app-specific external dir is unwritable on
+                                    // HyperOS 3. Pull the file with `adb shell run-as` (debug builds).
+                                    val dir = java.io.File(context.filesDir, "debug-dumps").apply { mkdirs() }
+                                    val file = java.io.File(dir, "dump-${System.currentTimeMillis()}.json")
+                                    file.writeText(json)
+                                    UiText.Raw(file.name)
+                                }
+                            }.getOrElse {
+                                UiText.Res(
+                                    R.string.debug_dump_failed,
+                                    listOf(UiText.Raw(it.message ?: it.javaClass.simpleName)),
+                                )
+                            }
                         }
                         status = result
                         Log.i(TAG, "debug dump: $result")
                     }
                 },
-            ) { Text("DUMP", fontSize = 12.sp) }
+            ) { Text(stringResource(R.string.debug_dump_button), fontSize = 12.sp) }
         }
-        if (status.isNotEmpty()) {
- Text(status, color = Color(0xFF80FF80), fontFamily = FontFamily.Monospace, fontSize = 10.sp)
+        status?.let {
+            Text(
+                it.resolve(context),
+                color = Color(0xFF80FF80),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+            )
         }
     }
 }

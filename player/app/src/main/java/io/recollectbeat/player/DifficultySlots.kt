@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -100,7 +101,13 @@ private val changeBtTouch = listOf(
 @Composable
 private fun SkillRateButton(skillMode: Boolean, track: ScorePanelTrack?, frame: ScorePanelFrame?,
     unit: Dp, onToggle: () -> Unit) {
-    val art = uiBitmap(if (skillMode) "main_change_bt_01" else "main_change_bt_00", "music")
+    val locale = LocalAppLocale.current
+    val base = if (skillMode) "main_change_bt_01" else "main_change_bt_00"
+    val candidates = localizedAssetCandidates(base, locale)
+    val art = uiBitmap(candidates.first(), "music", fallbacks = candidates.drop(1))
+    val toggleLabel = stringResource(
+        if (skillMode) R.string.select_switch_to_level else R.string.select_switch_to_skill_rate,
+    )
     var press by remember { mutableIntStateOf(0) }
     var touch by remember { mutableIntStateOf(-1) }
     LaunchedEffect(press) {
@@ -122,7 +129,7 @@ private fun SkillRateButton(skillMode: Boolean, track: ScorePanelTrack?, frame: 
             }
         }
         Box(Modifier.fillMaxSize().clickable(
-            onClickLabel = if (skillMode) "切至等级" else "切至技巧分",
+            onClickLabel = toggleLabel,
             interactionSource = null, indication = null,
         ) {
             press += 1
@@ -137,6 +144,18 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
     unit: Dp, shownLevel: Int? = song.levels[occupied], shownCoefficient: Int? = null) {
     val result = archive == "result"
     val family = difficultyFamily(occupied)
+    val level = song.levels[occupied]
+    val difficultyName = DIFF_NAMES[occupied] ?: occupied
+    val skillRateDescription = if (shownCoefficient != null) {
+        stringResource(R.string.select_skill_rate_desc, difficultyName, shownCoefficient)
+    } else {
+        ""
+    }
+    val levelDescription = if (level != null) {
+        stringResource(R.string.select_level_desc, difficultyName, level)
+    } else {
+        ""
+    }
     val track = MenuMovies.resultLayouts[if (result) "music_main_dif" else "main_dif"]
     val frame by rememberPanelFrame(track, start)
     val special = occupied == "s"
@@ -169,7 +188,6 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
             }
             At("main_dif_select", 40, 78, 62) { Art("main_dif_select") }
         }
-        val level = song.levels[occupied]
         At("main_difas", 41, 36, 32) {
             val coefficient = shownCoefficient
             if (coefficient != null) {
@@ -177,13 +195,13 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
                     //One-digit coefficients keep the main_difas slot with the wide
                     // main_skillas_a glyph; two digits move to the narrow b pair.
                     skillGlyph(occupied, 'a', coefficient, archive)?.let {
-                        Image(it, "${DIFF_NAMES[occupied]} 技巧系数 $coefficient", Modifier.fillMaxSize(),
+                        Image(it, skillRateDescription, Modifier.fillMaxSize(),
                             contentScale = ContentScale.FillBounds)
                     }
                 }
             } else {
                 levelGlyph(occupied, shownLevel, archive)?.let {
-                    Image(it, "${DIFF_NAMES[occupied]} 等级 $level", Modifier.fillMaxSize(),
+                    Image(it, levelDescription, Modifier.fillMaxSize(),
                         contentScale = ContentScale.FillBounds, colorFilter = if (special) digitTint(occupied) else null)
                 }
             }
@@ -198,8 +216,7 @@ internal fun DifficultySlot(song: SongEntry, occupied: String, active: Boolean, 
             }
             ResultPlacement(track, frame, "main_skillas_01", unit, 48, 41, 20, 32) {
                 skillGlyph(occupied, 'b', shownCoefficient % 10, archive)?.let {
-                    Image(it, "${DIFF_NAMES[occupied]} 技巧系数 $shownCoefficient",
-                        Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    Image(it, skillRateDescription, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                 }
             }
         }
