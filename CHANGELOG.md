@@ -5,6 +5,46 @@ the entry matching the pushed tag and publishes it as the GitHub release body.
 
 格式约定：每个版本一节 `## [vX.Y.Z] - YYYY-MM-DD`，方括号里写与 tag 同名的版本号，CI 按 tag 名精确匹配提取。
 
+## [v1.4.0] - 2026-12-18
+
+### 新增
+
+- 多语言界面：Android 与 Web 支持简体中文 / English / 日本語，默认跟随系统或浏览器语言并回退
+  `zh-CN`，设置页切换立即生效且持久化（Android 不重建 Activity，Web 不刷新页面）；界面文案
+  精简、调试分组并入判定页，三份 `strings.xml` 与 Web 三语字典补齐并有完整性测试；皮肤
+  `main_change_bt_00/01` 新增 `_en` / `_ja` 字形变体
+- 选曲页默认显示全库曲目（关闭「全库」可返回文件夹卡片），卡片网格底部新增横向快捷拖动条，
+  根布局预留 48dp 底部安全边距避开全面屏手势热区
+- 全局音频偏移扩展至 `-300..=300 ms`、1 ms 步进（旧 `audio_offset_ms` 读取钳制兼容）：
+  设置页提供离散滑块、`−1` / 重置 / `+1` 微调与「显示判定偏差」`showTiming` 开关（默认开）；
+  Web 设置页提供偏移输入、重置与「判定与校准」分组
+- 共享 Rust 核心新增 `timing` 模块：仅统计 Game 模式本地 `Hit` 的 `1 - c0` 偏差（60 Hz 单步
+  16.67 ms），增量维护最新/平均/中位与早/正点/晚计数；50 样本阈值按 `no_audio → mixed_offset →
+  insufficient → ready` 生成四舍五入到 1 ms 的中位数校准建议，Android 与 Web 共用
+- Android 游玩 HUD 显示最新/平均偏差摘要；结算页新增「延迟校准」卡（统计、原因、建议与
+  Apply/Dismiss/有限/已应用状态，Apply 经三语确认框保存设置供下一局/重试生效），结算右列
+  状态/重试/返回等距排布并同步命中区；`state_json` 暴露 `timing` / `calibration` /
+  `audio_driven` / `timing_contaminated` / `run_offset_ms`，`nativeLoadSong` 传入初始
+  `audioOffsetMs`
+- Web 游玩 HUD 与校准面板展示本局偏差与建议：曲目音频解码期间以 `audioPending` 禁用并拒绝
+  提前起播，`AudioEngine` 提供资源 id/时长、状态事件订阅、`ensureRunning` 启动门禁与偏移时钟
+  换算；`TimingRunState` 跟踪本局基线/音频驱动/污染（播放中改偏移或换源整局禁用校准），
+  在加载、重建、后退 seek 与重开等真实日志重置点清空样本，语言切换同步重译动态文案
+
+### 修复
+
+- 本地化界面中 `rememberLauncherForActivityResult` 找不到 registry owner（本地化
+  `LocalContext` 不是 `ContextWrapper`）：`ProvideLocalized` 在原 Context 解析
+  `LocalActivityResultRegistryOwner` 并继续下发，设置页 SAF 导入可正常拉起系统选择器
+- 下拉框统一为单行值，移除独立标签行；Android 设置页语言选择行移至「显示」页底部
+
+### 文档与发版
+
+- 新增 `docs/latency.md` 记录偏移符号、偏差样本过滤、统计、四态校准、Android/Web 契约与验证
+  清单；同步更新 `docs/ui-design.md`、`docs/i18n.md`、`player/AGENTS.md`、`viewer/README.md`
+- `AGENTS.md` 明确发版遵循 Semantic Versioning：向后兼容的新功能递增 MINOR，纯修复递增 PATCH，
+  破坏性变更递增 MAJOR
+
 ## [v1.3.2] - 2026-12-16
 
 ### 修复
