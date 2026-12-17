@@ -848,7 +848,8 @@ fun SelectScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // Keep bottom-edge controls (the quick scrollbar) out of the immersive gesture area.
+    Column(Modifier.fillMaxSize().padding(bottom = 48.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -890,7 +891,6 @@ fun SelectScreen(
                 )
             }
             SelectMenuButton(
-                label = stringResource(R.string.select_sort_label),
                 value = sortLabel(context, state.sortMode),
                 options = SongSortMode.entries.map { it to sortLabel(context, it) },
                 selected = state.sortMode,
@@ -1475,10 +1475,9 @@ fun SelectScreen(
     }
 }
 
-/** Compact gold-framed dropdown used by the search bar; closes without firing on same-value picks. */
+/** Compact single-line gold-framed dropdown. */
 @Composable
 private fun <T> SelectMenuButton(
-    label: String,
     value: String,
     options: List<Pair<T, String>>,
     selected: T,
@@ -1489,35 +1488,26 @@ private fun <T> SelectMenuButton(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier) {
-        Column(
+        Row(
             Modifier
                 .goldFrame(8.dp)
                 .clickable { expanded = true }
                 .padding(horizontal = 9.dp, vertical = 5.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                label,
-                style = MaterialTheme.typography.labelSmall,
+                value,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = GameSerif,
-                color = GameTheme.InkMuted,
+                color = GameTheme.GoldBright,
                 maxLines = 1,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    value,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontFamily = GameSerif,
-                    color = GameTheme.GoldBright,
-                    maxLines = 1,
-                )
-                Text(
-                    "▾",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = GameTheme.GoldDim,
-                    modifier = Modifier.padding(start = 2.dp),
-                )
-            }
+            Text(
+                "▾",
+                style = MaterialTheme.typography.labelSmall,
+                color = GameTheme.GoldDim,
+                modifier = Modifier.padding(start = 2.dp),
+            )
         }
         DropdownMenu(
             expanded = expanded,
@@ -1607,16 +1597,6 @@ private fun SettingsDialog(
                 }
 
                 if (page == 1) {
-                SettingsGroup(stringResource(R.string.settings_group_language))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    SelectMenuButton(
-                        label = stringResource(R.string.settings_language),
-                        value = languageLabel(settings.language, context),
-                        options = AppLanguage.entries.map { it to languageLabel(it, context) },
-                        selected = settings.language,
-                        onSelect = { onChange(settings.copy(language = it)) },
-                    )
-                }
                 SettingsGroup(stringResource(R.string.settings_tab_display))
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1632,7 +1612,6 @@ private fun SettingsDialog(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         SettingsLabel(stringResource(R.string.settings_play_color), Modifier.weight(1f))
                         SelectMenuButton(
-                            label = "",
                             value = context.getString(settings.playColor.labelRes),
                             options = PlayColor.entries.map { it to context.getString(it.labelRes) },
                             selected = settings.playColor,
@@ -1814,7 +1793,6 @@ private fun SettingsDialog(
                     val bgOptions = listOf(-1 to context.getString(R.string.settings_background_default)) +
                         backgroundStyles.map { it to context.getString(R.string.settings_style_number, it + 1) }
                     SelectMenuButton(
-                        label = "",
                         value = bgOptions.firstOrNull { it.first == settings.backgroundStyle }?.second
                             ?: context.getString(R.string.settings_background_default),
                         options = bgOptions,
@@ -1832,7 +1810,6 @@ private fun SettingsDialog(
                     val frameOptions = listOf(-1 to context.getString(R.string.settings_frame_none)) +
                         frameStyles.map { it to context.getString(R.string.settings_style_number, it + 1) }
                     SelectMenuButton(
-                        label = "",
                         value = frameOptions.firstOrNull { it.first == settings.frameStyle }?.second
                             ?: context.getString(R.string.settings_frame_none),
                         options = frameOptions,
@@ -1925,6 +1902,15 @@ private fun SettingsDialog(
                         }
                     }
                 }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    SettingsLabel(stringResource(R.string.settings_language), Modifier.weight(1f))
+                    SelectMenuButton(
+                        value = languageLabel(settings.language, context),
+                        options = AppLanguage.entries.map { it to languageLabel(it, context) },
+                        selected = settings.language,
+                        onSelect = { onChange(settings.copy(language = it)) },
+                    )
+                }
                 }
 
                 if (page == 2) {
@@ -1962,7 +1948,6 @@ private fun SettingsDialog(
                     SettingsLabel(stringResource(R.string.settings_hit_sound_set), Modifier.weight(1f))
                     val defaultHitSound = context.getString(R.string.settings_hit_sound_default)
                     SelectMenuButton(
-                        label = "",
                         value = settings.hitSound.ifEmpty { defaultHitSound },
                         options = listOf("" to defaultHitSound) + hitSounds.map { it to it },
                         selected = settings.hitSound,
@@ -2071,7 +2056,6 @@ private fun SettingsDialog(
                 ) {
                     SettingsLabel(stringResource(R.string.import_classify_by), Modifier.weight(1f))
                     SelectMenuButton(
-                        label = stringResource(R.string.import_classify_by_label),
                         value = context.getString(classifyKey.labelRes),
                         options = ClassifyKey.entries.map { it to context.getString(it.labelRes) },
                         selected = classifyKey,
@@ -2090,7 +2074,6 @@ private fun SettingsDialog(
                         add("new" to context.getString(R.string.import_target_new_folder))
                     }
                     SelectMenuButton(
-                        label = stringResource(R.string.import_target_label),
                         value = options.firstOrNull { it.first == targetChoice }?.second
                             ?: context.getString(R.string.import_target_auto),
                         options = options,
