@@ -30,6 +30,24 @@ OVERRIDES = {
     "swich_long_body_off": "swich_long_body_off.png",
 }
 
+# Object sprites cut from `gm_parts1.png` (official Ro buttons, 191/192 px) and resampled
+# into the existing 72x72 note slots.
+#   pink Ro    = (397,185)   blue Ro  = (593,185)   gold Ro = (4,184)
+#   pink tri   = (5,1505)    blue tri = (593,1505)  (top / long-head variants)
+PARTS1 = "gm_parts1.png"
+PART_CROPS = {
+    "tap_local": (397, 185, 191, 191),
+    "tap_opponent": (593, 185, 191, 191),
+    "top_local": (5, 1505, 191, 191),
+    "top_opponent": (593, 1505, 191, 191),
+    "gold_local": (4, 184, 192, 192),
+    "gold_opponent": (4, 184, 192, 192),
+    "long_head_local": (397, 185, 191, 191),
+    "long_head_opponent": (593, 185, 191, 191),
+    "long_head_top_local": (5, 1505, 191, 191),
+    "long_head_top_opponent": (593, 1505, 191, 191),
+}
+
 # Stage backdrop (720x1024) appended below the packed sprites; rendered full-screen.
 BACKDROP_SPRITE = "bg_classic"
 BACKDROP_FILE = "gm_bg_classic_default.png"
@@ -55,6 +73,14 @@ def main():
             cell = src
         atlas.paste(cell, (x, y))
         print(f"{name:22} <- {filename} ({cell.width}x{cell.height}) @ {x},{y}")
+
+    parts1 = Image.open(OFFICIAL / PARTS1).convert("RGBA")
+    for name, (sx, sy, sw, sh) in PART_CROPS.items():
+        sprite = manifest["sprites"][name]
+        x, y, w, h = sprite["x"], sprite["y"], sprite["w"], sprite["h"]
+        cell = parts1.crop((sx, sy, sx + sw, sy + sh)).resize((w, h), Image.LANCZOS)
+        atlas.paste(cell, (x, y))
+        print(f"{name:22} <- {PARTS1}[{sx},{sy} {sw}x{sh}] -> {w}x{h} @ {x},{y}")
 
     backdrop = Image.open(OFFICIAL / BACKDROP_FILE).convert("RGBA")
     if BACKDROP_SPRITE not in manifest["sprites"]:
