@@ -1,9 +1,11 @@
 // External resource import for the browser viewer.
 //
 // Mirrors the Android importer's package semantics (player SongLibrary.kt):
-// - song packages are directories (or ZIP entries) whose root holds song.json plus the
-//   flat chart/audio/cover files it references; every path must be safe (no leading '/',
-//   no backslashes, no '..' segments);
+// - song packages are directories (or ZIP entries) that hold at least one canonical
+//   `notes_*.json` chart file, plus optional song.json / audio / cover; a package without
+//   song.json gets a synthesized manifest (inferManifest) checked and added like a written
+//   song.json — the browser cannot write to disk, so the generated file lives in the stored
+//   package files; every path must be safe (no leading '/', no backslashes, no '..' segments);
 // - skin packs contribute atlas.png/atlas.json/assets-manifest.json, ui/<name>.png and
 //   anim/** entries only;
 // - sound packs contribute the hit/ and ui/ trees (one wrapping directory tolerated).
@@ -18,6 +20,47 @@ function importError(key, params = {}) {
 
 const MAX_ZIP_ENTRIES = 20000;
 const MAX_ZIP_BYTES = 1024 * 1024 * 1024;
+
+// Canonical chart file per difficulty key (the same table as Android SongLibrary.kt).
+export const CHART_FILES = {
+  b: 'notes_basic.json',
+  m: 'notes_medium.json',
+  h: 'notes_hard.json',
+  s: 'notes_special.json',
+  w: 'notes_white_hard.json',
+};
+// Audio containers the native decoder reads (Ogg Vorbis, PCM WAV); image formats covers accept.
+const AUDIO_EXTS = new Set(['ogg', 'wav', 'm4a']);
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp']);
+
+function fileExtension(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
+// Manifest synthesized for a package directory that carries no song.json: id/title are the
+// directory label, charts maps every canonical notes_*.json present, audio/cover pick the first
+// file with a decodable extension (a file named audio.* / cover.* wins over the rest, which
+// sort by name). Null when the directory holds no chart file — it is not a package.
+export function inferManifest(label, filesByName) {
+  const charts = {};
+  for (const [diff, fileName] of Object.entries(CHART_FILES)) {
+    if (filesByName.has(fileName)) charts[diff] = fileName;
+  }
+  if (Object.keys(charts).length === 0) return null;
+  const names = [...filesByName.keys()].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' }));
+  const pick = (stem, exts) => {
+    const candidates = names.filter((name) => exts.has(fileExtension(name)));
+    const exact = candidates.find((name) => name.slice(0, name.lastIndexOf('.')).toLowerCase() === stem);
+    return exact ?? candidates[0] ?? null;
+  };
+  const manifest = { format: 1, id: label, title: label, artist: '', version: 0, charts };
+  const audio = pick('audio', AUDIO_EXTS);
+  if (audio) manifest.audio = audio;
+  const cover = pick('cover', IMAGE_EXTS);
+  if (cover) manifest.cover = cover;
+  return manifest;
+}
 
 export function isUnsafePath(name) {
   return (
@@ -287,7 +330,19 @@ export async function classifyEntries(entries) {
   const packages = [];
   for (const [root, filesByName] of roots) {
     const manifestBlob = filesByName.get('song.json');
-    if (!manifestBlob) continue;
+    if (!manifestBlob) {
+      // No song.json: a directory holding canonical chart files is still a package; its
+      // manifest is synthesized here and the generated song.json joins the package files.
+      const label = root === '' ? 'imported' : sanitizeName(root.split('/').pop());
+      const manifest = inferManifest(label, filesByName);
+      if (!manifest) continue;
+      const pkg = await packageFromManifest(root, manifest, filesByName, errors);
+      if (pkg) {
+        pkg.files.set('song.json', new Blob([JSON.stringify(pkg.manifest, null, 2) + '\n'], { type: 'application/json' }));
+        packages.push(pkg);
+      }
+      continue;
+    }
     let manifest;
     try {
       manifest = JSON.parse(await manifestBlob.text());

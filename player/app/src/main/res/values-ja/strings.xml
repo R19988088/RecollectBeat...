@@ -191,10 +191,10 @@
 
     <!-- Library errors -->
     <string name="library_error_open_folder">フォルダを開けません</string>
-    <string name="library_error_song_json_in_folder">選択したフォルダにsong.jsonが見つかりません</string>
+    <string name="library_error_no_charts_in_folder">選択したフォルダに譜面ファイル（notes_*.json / .rb）が見つかりません</string>
     <string name="library_error_open_zip">圧縮ファイルを開けません</string>
     <string name="library_error_read_zip">圧縮ファイルを読み込めません：%1$s</string>
-    <string name="library_error_song_json_in_zip">圧縮ファイル内にsong.jsonが見つかりません</string>
+    <string name="library_error_no_charts_in_zip">圧縮ファイル内に譜面ファイル（notes_*.json / .rb）が見つかりません</string>
     <string name="library_error_read_failed">読み取りに失敗しました：%1$s</string>
     <string name="library_error_write_failed">書き込みに失敗しました</string>
     <string name="library_error_not_written">書き込まれませんでした</string>

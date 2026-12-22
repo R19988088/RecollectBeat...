@@ -1,0 +1,1083 @@
+{
+  "defaultShotSet": "",
+  "formatVersion": 1,
+  "shotSets": {},
+  "skinId": "colette-default-ui",
+  "theme": "03_Colette",
+  "themeSounds": {},
+  "title": "Colette HD 界面包",
+  "ui": {
+    "assets": {
+      "capsule.compact.butter": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_compact_butter.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.coral": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_compact_coral.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.lime": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_lime.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.mint": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_compact_mint.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.orchid": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_orchid.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.pink": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_pink.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.sky": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_sky.png",
+        "slice": "threeSlice"
+      },
+      "capsule.compact.violet": {
+        "insets": [
+          60,
+          0,
+          60,
+          0
+        ],
+        "path": "ui/capsule_compact_violet.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.lime": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_lime.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.lime.glow": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_lime_glow.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.orchid": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_orchid.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.orchid.glow": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_orchid_glow.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.pink": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_pink.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.sky": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_sky.png",
+        "slice": "threeSlice"
+      },
+      "capsule.wide.sky.glow": {
+        "insets": [
+          72,
+          0,
+          72,
+          0
+        ],
+        "path": "ui/capsule_sky_glow.png",
+        "slice": "threeSlice"
+      },
+      "card.modal": {
+        "insets": [
+          24,
+          24,
+          24,
+          24
+        ],
+        "path": "ui/card_modal.png",
+        "slice": "ninePatch"
+      },
+      "card.outer": {
+        "insets": [
+          39,
+          40,
+          39,
+          40
+        ],
+        "path": "ui/card_outer.png",
+        "slice": "ninePatch"
+      },
+      "card.section.blank": {
+        "insets": [
+          0,
+          72,
+          0,
+          30
+        ],
+        "path": "ui/card_section_blank.png",
+        "slice": "threeSlice"
+      },
+      "card.section.shot": {
+        "insets": [
+          0,
+          72,
+          0,
+          30
+        ],
+        "path": "ui/card_section_shot.png",
+        "slice": "threeSlice"
+      },
+      "card.well": {
+        "insets": [
+          37,
+          64,
+          37,
+          64
+        ],
+        "path": "ui/card_well.png",
+        "slice": "ninePatch"
+      },
+      "chip.clear.basic": {
+        "insets": [
+          4,
+          4,
+          10,
+          4
+        ],
+        "path": "ui/chip_clear_basic.png",
+        "slice": "ninePatch"
+      },
+      "chip.clear.hard": {
+        "insets": [
+          4,
+          4,
+          10,
+          4
+        ],
+        "path": "ui/chip_clear_hard.png",
+        "slice": "ninePatch"
+      },
+      "chip.clear.medium": {
+        "insets": [
+          4,
+          4,
+          10,
+          4
+        ],
+        "path": "ui/chip_clear_medium.png",
+        "slice": "ninePatch"
+      },
+      "chip.clear.special": {
+        "insets": [
+          4,
+          4,
+          10,
+          4
+        ],
+        "path": "ui/chip_clear_special.png",
+        "slice": "ninePatch"
+      },
+      "chip.rank.basic": {
+        "insets": [
+          4,
+          4,
+          8,
+          4
+        ],
+        "path": "ui/chip_rank_basic.png",
+        "slice": "ninePatch"
+      },
+      "chip.rank.hard": {
+        "insets": [
+          4,
+          4,
+          8,
+          4
+        ],
+        "path": "ui/chip_rank_hard.png",
+        "slice": "ninePatch"
+      },
+      "chip.rank.medium": {
+        "insets": [
+          4,
+          4,
+          8,
+          4
+        ],
+        "path": "ui/chip_rank_medium.png",
+        "slice": "ninePatch"
+      },
+      "chip.rank.special": {
+        "insets": [
+          4,
+          4,
+          8,
+          4
+        ],
+        "path": "ui/chip_rank_special.png",
+        "slice": "ninePatch"
+      },
+      "halo.cell": {
+        "insets": [
+          19,
+          27,
+          19,
+          27
+        ],
+        "path": "ui/halo_cell.png",
+        "slice": "ninePatch"
+      },
+      "halo.pink": {
+        "insets": [
+          171,
+          0,
+          86,
+          0
+        ],
+        "path": "ui/halo_pink.png",
+        "slice": "threeSlice"
+      },
+      "halo.sky": {
+        "insets": [
+          171,
+          0,
+          86,
+          0
+        ],
+        "path": "ui/halo_sky.png",
+        "slice": "threeSlice"
+      },
+      "honor.clear": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1456,
+          0,
+          544,
+          108
+        ]
+      },
+      "honor.crown.win": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1476,
+          224,
+          140,
+          96
+        ]
+      },
+      "honor.failed": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1488,
+          112,
+          522,
+          108
+        ]
+      },
+      "honor.newrecord.left": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1364,
+          324,
+          252,
+          128
+        ]
+      },
+      "honor.newrecord.right": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1620,
+          312,
+          252,
+          140
+        ]
+      },
+      "honor.rank.a": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1536,
+          456,
+          124,
+          124
+        ]
+      },
+      "honor.rank.aa": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1664,
+          456,
+          124,
+          124
+        ]
+      },
+      "honor.rank.aaa": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1792,
+          456,
+          124,
+          124
+        ]
+      },
+      "honor.rank.aaap": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1920,
+          456,
+          124,
+          124
+        ]
+      },
+      "honor.rank.b": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1408,
+          456,
+          124,
+          124
+        ]
+      },
+      "honor.rank.c": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1280,
+          456,
+          124,
+          124
+        ]
+      },
+      "icon.playlist": {
+        "path": "ui/icon_playlist.png"
+      },
+      "icon.playlist.on": {
+        "path": "ui/icon_playlist_on.png"
+      },
+      "icon.random": {
+        "path": "ui/icon_random.png"
+      },
+      "icon.random.on": {
+        "path": "ui/icon_random_on.png"
+      },
+      "jacket.card.gold": {
+        "path": "ui/jacket_card_gold.png"
+      },
+      "jacket.card.special": {
+        "path": "ui/jacket_card_special.png"
+      },
+      "jacket.card.standard": {
+        "path": "ui/jacket_card_standard.png"
+      },
+      "jacket.frame.basic": {
+        "insets": [
+          9,
+          8,
+          8,
+          8
+        ],
+        "path": "ui/jacket_frame_basic.png",
+        "slice": "ninePatch"
+      },
+      "jacket.frame.hard": {
+        "insets": [
+          9,
+          8,
+          10,
+          10
+        ],
+        "path": "ui/jacket_frame_hard.png",
+        "slice": "ninePatch"
+      },
+      "jacket.frame.medium": {
+        "insets": [
+          9,
+          8,
+          8,
+          8
+        ],
+        "path": "ui/jacket_frame_medium.png",
+        "slice": "ninePatch"
+      },
+      "jacket.frame.special": {
+        "insets": [
+          9,
+          8,
+          8,
+          8
+        ],
+        "path": "ui/jacket_frame_special.png",
+        "slice": "ninePatch"
+      },
+      "news.strip": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/news_strip.png",
+        "slice": "threeSlice"
+      },
+      "result.badge.rival.cyan": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1440,
+          608,
+          200,
+          72
+        ]
+      },
+      "result.badge.rival.pink": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1644,
+          608,
+          200,
+          72
+        ]
+      },
+      "result.badge.you.cyan": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1032,
+          608,
+          200,
+          72
+        ]
+      },
+      "result.badge.you.pink": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1236,
+          608,
+          200,
+          72
+        ]
+      },
+      "result.diff.basic": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1081,
+          0,
+          150,
+          40
+        ]
+      },
+      "result.diff.hard": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1080,
+          88,
+          141,
+          40
+        ]
+      },
+      "result.diff.medium": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1080,
+          44,
+          210,
+          40
+        ]
+      },
+      "result.diff.special": {
+        "path": "ui/result_parts.png",
+        "region": [
+          392,
+          1048,
+          194,
+          40
+        ]
+      },
+      "result.digits.ar.dec": {
+        "path": "ui/result_digits_ar_dec.png"
+      },
+      "result.digits.ar.int": {
+        "path": "ui/result_digits_ar_int.png"
+      },
+      "result.digits.compare": {
+        "path": "ui/result_digits_compare.png"
+      },
+      "result.digits.ledger": {
+        "path": "ui/result_digits_ledger.png"
+      },
+      "result.digits.ledger.ar": {
+        "path": "ui/result_digits_ledger_ar.png"
+      },
+      "result.digits.level.basic": {
+        "path": "ui/result_digits_level_basic.png"
+      },
+      "result.digits.level.hard": {
+        "path": "ui/result_digits_level_hard.png"
+      },
+      "result.digits.level.medium": {
+        "path": "ui/result_digits_level_medium.png"
+      },
+      "result.digits.level.special": {
+        "path": "ui/result_digits_level_special.png"
+      },
+      "result.digits.score.cyan": {
+        "path": "ui/result_digits_score_cyan.png"
+      },
+      "result.digits.score.pink": {
+        "path": "ui/result_digits_score_pink.png"
+      },
+      "result.eyebrow.ar": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1876,
+          412,
+          44,
+          25
+        ]
+      },
+      "result.eyebrow.artist": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1876,
+          312,
+          98,
+          22
+        ]
+      },
+      "result.eyebrow.best": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1916,
+          654,
+          52,
+          23
+        ]
+      },
+      "result.eyebrow.bestar": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1900,
+          630,
+          84,
+          23
+        ]
+      },
+      "result.eyebrow.bestscore": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1860,
+          606,
+          170,
+          23
+        ]
+      },
+      "result.eyebrow.difficulty": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1876,
+          360,
+          156,
+          22
+        ]
+      },
+      "result.eyebrow.music": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1876,
+          336,
+          82,
+          22
+        ]
+      },
+      "result.eyebrow.rank": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1924,
+          412,
+          80,
+          25
+        ]
+      },
+      "result.eyebrow.score": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1876,
+          384,
+          98,
+          25
+        ]
+      },
+      "result.label.ar": {
+        "path": "ui/result_parts.png",
+        "region": [
+          984,
+          716,
+          272,
+          32
+        ]
+      },
+      "result.label.good": {
+        "path": "ui/result_parts.png",
+        "region": [
+          220,
+          716,
+          100,
+          32
+        ]
+      },
+      "result.label.great": {
+        "path": "ui/result_parts.png",
+        "region": [
+          100,
+          716,
+          116,
+          32
+        ]
+      },
+      "result.label.just": {
+        "path": "ui/result_parts.png",
+        "region": [
+          0,
+          716,
+          96,
+          32
+        ]
+      },
+      "result.label.justreflec": {
+        "path": "ui/result_parts.png",
+        "region": [
+          408,
+          716,
+          240,
+          32
+        ]
+      },
+      "result.label.level.basic": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1300,
+          0,
+          152,
+          36
+        ]
+      },
+      "result.label.level.hard": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1300,
+          80,
+          152,
+          36
+        ]
+      },
+      "result.label.level.medium": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1300,
+          40,
+          152,
+          36
+        ]
+      },
+      "result.label.level.special": {
+        "path": "ui/result_parts.png",
+        "region": [
+          612,
+          1048,
+          152,
+          36
+        ]
+      },
+      "result.label.maxcombo": {
+        "path": "ui/result_parts.png",
+        "region": [
+          652,
+          716,
+          212,
+          32
+        ]
+      },
+      "result.label.miss": {
+        "path": "ui/result_parts.png",
+        "region": [
+          324,
+          716,
+          80,
+          32
+        ]
+      },
+      "result.label.score": {
+        "path": "ui/result_parts.png",
+        "region": [
+          868,
+          716,
+          112,
+          32
+        ]
+      },
+      "result.rank.dish": {
+        "path": "ui/result_parts.png",
+        "region": [
+          388,
+          864,
+          180,
+          180
+        ]
+      },
+      "result.rank.mini.a": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1444,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.rank.mini.aa": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1536,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.rank.mini.aaa": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1628,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.rank.mini.aaap": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1720,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.rank.mini.b": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1352,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.rank.mini.c": {
+        "path": "ui/result_parts.png",
+        "region": [
+          1260,
+          684,
+          88,
+          88
+        ]
+      },
+      "result.row.bot": {
+        "path": "ui/result_parts.png",
+        "region": [
+          0,
+          688,
+          1028,
+          24
+        ]
+      },
+      "result.row.strip": {
+        "path": "ui/result_parts.png",
+        "region": [
+          0,
+          640,
+          1028,
+          44
+        ]
+      },
+      "result.row.top": {
+        "path": "ui/result_parts.png",
+        "region": [
+          0,
+          608,
+          1028,
+          28
+        ]
+      },
+      "ribbon.comparison.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_comparison_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.comparison.dot": {
+        "path": "ui/ribbon_comparison_dot.png"
+      },
+      "ribbon.detail.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_detail_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.detail.dot": {
+        "path": "ui/ribbon_detail_dot.png"
+      },
+      "ribbon.header.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_header_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.header.dot": {
+        "path": "ui/ribbon_header_dot.png"
+      },
+      "ribbon.howto.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_howto_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.howto.dot": {
+        "path": "ui/ribbon_howto_dot.png"
+      },
+      "ribbon.ranking.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_ranking_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.ranking.dot": {
+        "path": "ui/ribbon_ranking_dot.png"
+      },
+      "ribbon.result.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_result_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.result.dot": {
+        "path": "ui/ribbon_result_dot.png"
+      },
+      "ribbon.settings.band": {
+        "insets": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "path": "ui/ribbon_settings_band.png",
+        "slice": "threeSlice"
+      },
+      "ribbon.settings.dot": {
+        "path": "ui/ribbon_settings_dot.png"
+      },
+      "sky.arc.1": {
+        "path": "ui/sky_arc_1.png"
+      },
+      "sky.arc.2": {
+        "path": "ui/sky_arc_2.png"
+      },
+      "sky.arc.3": {
+        "path": "ui/sky_arc_3.png"
+      },
+      "sky.backdrop": {
+        "insets": [
+          0,
+          355,
+          0,
+          357
+        ],
+        "path": "ui/sky_backdrop.png",
+        "slice": "ninePatch"
+      },
+      "sky.bokeh.1": {
+        "path": "ui/sky_bokeh_1.png"
+      },
+      "sky.bokeh.2": {
+        "path": "ui/sky_bokeh_2.png"
+      },
+      "sky.bokeh.3": {
+        "path": "ui/sky_bokeh_3.png"
+      },
+      "sky.ring.1": {
+        "path": "ui/sky_ring_1.png"
+      },
+      "sky.ring.2": {
+        "path": "ui/sky_ring_2.png"
+      },
+      "sky.ring.3": {
+        "path": "ui/sky_ring_3.png"
+      },
+      "sky.ring.4": {
+        "path": "ui/sky_ring_4.png"
+      },
+      "slider.fill": {
+        "path": "ui/slider_fill.png"
+      },
+      "slider.grip": {
+        "path": "ui/slider_grip.png"
+      },
+      "slider.page.grip": {
+        "path": "ui/slider_page_grip.png"
+      },
+      "slider.speed.thumb": {
+        "path": "ui/slider_speed_thumb.png"
+      },
+      "slider.speed.track": {
+        "insets": [
+          42,
+          0,
+          42,
+          0
+        ],
+        "path": "ui/slider_speed_track.png",
+        "slice": "threeSlice"
+      },
+      "stamp.fullcombo": {
+        "path": "ui/result_parts.png",
+        "region": [
+          904,
+          540,
+          292,
+          48
+        ]
+      },
+      "swatch.puck.blue": {
+        "path": "ui/swatch_puck_blue.png"
+      },
+      "swatch.puck.pink": {
+        "path": "ui/swatch_puck_pink.png"
+      },
+      "swatch.puck.random": {
+        "path": "ui/swatch_puck_random.png"
+      },
+      "toggle.knob.fc": {
+        "path": "ui/toggle_knob_fc.png"
+      },
+      "toggle.knob.ghost": {
+        "path": "ui/toggle_knob_ghost.png"
+      },
+      "toggle.knob.jr": {
+        "path": "ui/toggle_knob_jr.png"
+      },
+      "toggle.knob.pastel": {
+        "path": "ui/toggle_knob_pastel.png"
+      },
+      "toggle.track": {
+        "insets": [
+          21,
+          0,
+          21,
+          0
+        ],
+        "path": "ui/toggle_track.png",
+        "slice": "threeSlice"
+      },
+      "well.difficulty": {
+        "path": "ui/well_difficulty.png"
+      }
+    },
+    "sourceDensity": 2.0,
+    "uiTokens": {
+      "card": "#F2EBDB",
+      "cardB": "#F1EADA",
+      "dash": "#5B4E40",
+      "ink": "#463A2E",
+      "rim": "#CBBFA5",
+      "well": "#EFE8D8",
+      "wellRim": "#FBF1D6"
+    }
+  }
+}

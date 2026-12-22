@@ -194,10 +194,10 @@
 
     <!-- Library errors -->
     <string name="library_error_open_folder">Could not open folder</string>
-    <string name="library_error_song_json_in_folder">No song.json found in the selected folder</string>
+    <string name="library_error_no_charts_in_folder">No chart files (notes_*.json / .rb) found in the selected folder</string>
     <string name="library_error_open_zip">Could not open ZIP</string>
     <string name="library_error_read_zip">Could not read ZIP: %1$s</string>
-    <string name="library_error_song_json_in_zip">No song.json found in the ZIP</string>
+    <string name="library_error_no_charts_in_zip">No chart files (notes_*.json / .rb) found in the ZIP</string>
     <string name="library_error_read_failed">Read failed: %1$s</string>
     <string name="library_error_write_failed">Write failed</string>
     <string name="library_error_not_written">Not written</string>

@@ -10,13 +10,32 @@ import java.util.zip.ZipInputStream
 
 /**
  * Song library model and scanning. The package layout is `docs/chart-format.md` §2.6: one
- * directory per song with `song.json` + `notes_*.json` + optional `cover.png`/`audio.ogg`.
+ * directory per song with `notes_<difficulty>.json` + optional `song.json`, `cover.*`, `audio.*`.
+ *
+ * `song.json` is optional on import: a directory holding at least one canonical chart file is a
+ * package, and the scan synthesizes (and writes) its `song.json` from the files it finds
+ * ([inferManifest]). An existing `song.json` always wins.
  *
  * Difficulty semantics replicate `viewer/www/library.mjs`: availability in DIFFS order, catalog
  * preference h,w,m,b,s, browse cycling per `cycleBrowseDiff`.
  */
 internal val DIFFS = listOf("b", "m", "h", "s", "w")
 private val PREFERRED_DIFFS = listOf("h", "w", "m", "b", "s")
+
+/** Canonical chart file name per difficulty key (`Difficulty::file_name` in the chart model). */
+private val CHART_FILES = mapOf(
+    "b" to "notes_basic.json",
+    "m" to "notes_medium.json",
+    "h" to "notes_hard.json",
+    "s" to "notes_special.json",
+    "w" to "notes_white_hard.json",
+)
+
+/** Audio containers the native decoder reads (Ogg Vorbis, PCM WAV). */
+private val AUDIO_EXTS = setOf("ogg", "wav", "m4a")
+
+/** Image formats the cover decoder reads. */
+private val IMAGE_EXTS = setOf("png", "jpg", "jpeg", "webp")
 
 val DIFF_NAMES = mapOf(
     "b" to "BASIC",
@@ -206,10 +225,57 @@ fun readStartBpm(file: File): Double? = runCatching {
     }
 }.getOrNull()
 
-private fun parseEntry(dir: File): SongEntry? {
+private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
+
+/**
+ * Manifest synthesized from the files directly inside [dir], used when the package has no
+ * `song.json`: `id` and `title` are the directory name, `charts` maps every canonical
+ * `notes_*.json` file present, `audio` is the first decodable audio file and `cover` the first
+ * image — a file named `audio.*` / `cover.*` wins over the rest, which sort by file name.
+ * Null when the directory holds no chart file (not a package).
+ */
+fun inferManifest(dir: File): JSONObject? {
+    val names = dir.listFiles()?.filter { it.isFile }?.map { it.name } ?: return null
+    val charts = JSONObject()
+    for (diff in DIFFS) {
+        val file = CHART_FILES.getValue(diff)
+        if (file in names) charts.put(diff, file)
+    }
+    if (charts.length() == 0) return null
+    fun pick(stem: String, exts: Set<String>): String? {
+        val candidates = names.filter { extensionOf(it) in exts }
+            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+        return candidates.firstOrNull { it.substringBeforeLast('.').lowercase() == stem }
+            ?: candidates.firstOrNull()
+    }
+    val json = JSONObject()
+        .put("format", 1)
+        .put("id", dir.name)
+        .put("title", dir.name)
+        .put("artist", "")
+        .put("version", 0)
+        .put("charts", charts)
+    pick("audio", AUDIO_EXTS)?.let { json.put("audio", it) }
+    pick("cover", IMAGE_EXTS)?.let { json.put("cover", it) }
+    return json
+}
+
+/**
+ * The package manifest of [dir]. A directory without `song.json` first gets one synthesized by
+ * [inferManifest] and written beside its charts, so the package is self-describing from then on
+ * (the native loader reads that same file). A present but unreadable `song.json` is never
+ * overwritten: the package is skipped, as before.
+ */
+private fun readOrCreateManifest(dir: File): JSONObject? {
     val manifestFile = File(dir, "song.json")
-    if (!manifestFile.isFile) return null
-    val json = runCatching { JSONObject(manifestFile.readText()) }.getOrNull() ?: return null
+    if (manifestFile.isFile) return runCatching { JSONObject(manifestFile.readText()) }.getOrNull()
+    val inferred = inferManifest(dir) ?: return null
+    runCatching { manifestFile.writeText(inferred.toString(2) + "\n") }
+    return inferred
+}
+
+private fun parseEntry(dir: File): SongEntry? {
+    val json = readOrCreateManifest(dir) ?: return null
     val charts = json.stringMap("charts")
     if (charts.isEmpty()) return null
     // Format constraint: chart files must live inside the song directory itself.
@@ -255,12 +321,14 @@ private fun parseEntry(dir: File): SongEntry? {
 }
 
 /**
- * Scans the library: a direct child with `song.json` is a root package (the unclassified
- * view); a direct child whose own children are packages is a classification folder. A
- * directory that is itself a package always wins over being a folder, so a song whose
- * directory happens to be named like a classification still scans as a song. A physical
- * folder literally named [UNCLASSIFIED_FOLDER] merges into the root view. Broken packages
- * are skipped. Exactly one folder level is recognized.
+ * Scans the library: a direct child holding chart files (or a `song.json`) is a root package
+ * (the unclassified view); a direct child whose own children are packages is a classification
+ * folder. Packages need no `song.json`: when it is missing the scan synthesizes it from the
+ * files present and writes it into the package directory, so later loads read the same manifest.
+ * A directory that is itself a package always wins over being a folder, so a song whose
+ * directory happens to be named like a classification still scans as a song. A physical folder
+ * literally named [UNCLASSIFIED_FOLDER] merges into the root view. Broken packages are skipped.
+ * Exactly one folder level is recognized.
  */
 fun scanLibrary(root: File): Library {
     val byTitle = compareBy(String.CASE_INSENSITIVE_ORDER, SongEntry::title)
@@ -446,21 +514,83 @@ private fun readManifestLite(context: Context, dir: DocumentFile): ManifestLite 
     return parseManifestLite(text)
 }
 
-/** Every directory at most [maxDepth] below [root] that directly contains `song.json`. */
+/** Whether [dir] directly holds a canonical chart file or a package manifest. */
+private fun isPackageDir(dir: DocumentFile): Boolean =
+    dir.findFile("song.json") != null || CHART_FILES.values.any { dir.findFile(it) != null }
+
+/** Every directory at most [maxDepth] below [root] that directly holds chart files or `song.json`. */
 private fun collectPackages(root: DocumentFile, maxDepth: Int = 3): List<DocumentFile> {
-    if (root.findFile("song.json") != null) return listOf(root)
+    if (isPackageDir(root)) return listOf(root)
     if (maxDepth <= 0) return emptyList()
     return root.listFiles()
         .filter { it.isDirectory }
         .flatMap { collectPackages(it, maxDepth - 1) }
 }
 
+/** Every Reflec Beat plus `.rb` file at most [maxDepth] levels below [root]. */
+private fun collectRbFiles(root: DocumentFile, maxDepth: Int = 4): List<DocumentFile> {
+    if (maxDepth < 0) return emptyList()
+    val found = ArrayList<DocumentFile>()
+    for (child in root.listFiles()) {
+        val name = child.name ?: continue
+        if (child.isDirectory) {
+            if (maxDepth > 0) found += collectRbFiles(child, maxDepth - 1)
+        } else if (RbPackage.isRbFileName(name)) {
+            found += child
+        }
+    }
+    return found
+}
+
+/**
+ * Converts raw `.rb` bytes into a canonical song package under [dest], filed by [target].
+ * Returns the number of files written plus a problem description when anything failed.
+ */
+private fun writeRbPackage(
+    bytes: ByteArray,
+    baseName: String,
+    dest: File,
+    target: ImportTarget,
+    used: MutableSet<String>,
+): Pair<Int, UiText?> {
+    val pkg = runCatching { RbPackage.convert(bytes, baseName) }.getOrElse { error ->
+        return 0 to UiText.Res(
+            R.string.library_error_file_entry,
+            listOf(UiText.Raw("$baseName.rb"), UiText.Raw(error.message ?: error.javaClass.simpleName)),
+        )
+    }
+    val base = sanitizeName(baseName)
+    val folder = resolveImportFolder(target, ManifestLite(emptyList(), pkg.artist))
+    var name = base
+    var n = 2
+    while (!used.add("$folder/$name")) name = "${base}_$n".also { n += 1 }
+    val dir = folder?.let { File(dest, it) } ?: dest
+    val outDir = File(dir, name)
+    outDir.mkdirs()
+    var written = 0
+    for ((fileName, data) in pkg.files) {
+        val out = File(outDir, fileName)
+        val failure = runCatching { out.writeBytes(data) }.exceptionOrNull()
+        if (failure == null && out.isFile && out.length() == data.size.toLong()) {
+            written += 1
+        } else {
+            return written to UiText.Res(
+                R.string.library_error_file_entry,
+                listOf(UiText.Raw("$name/$fileName"), UiText.Res(R.string.library_error_write_failed)),
+            )
+        }
+    }
+    return written to null
+}
+
 /**
  * Copies a SAF-picked tree into [dest]: packages are found at any depth up to three levels
  * below the picked root (a single package, a flat container, or an already-classified tree
- * all work), then filed under [target] — by default the classification key. Existing files
- * are overwritten; directory names are sanitized so re-imports update in place, and a name
- * repeated inside one target folder gets a numeric suffix.
+ * all work), then filed under [target] — by default the classification key. A package is a
+ * directory holding canonical `notes_*.json` files (with or without `song.json`; the missing
+ * manifest is synthesized by the next scan). Existing files are overwritten; directory names
+ * are sanitized so re-imports update in place, and a name repeated inside one target folder
+ * gets a numeric suffix.
  */
 fun importTree(
     context: Context,
@@ -471,10 +601,11 @@ fun importTree(
     val root = DocumentFile.fromTreeUri(context, tree)
         ?: return ImportResult(0, 0, 0, listOf(UiText.Res(R.string.library_error_open_folder)))
     val packages = collectPackages(root)
-    if (packages.isEmpty()) {
+    val rbFiles = collectRbFiles(root)
+    if (packages.isEmpty() && rbFiles.isEmpty()) {
         return ImportResult(
             0, 0, 0,
-            listOf(UiText.Res(R.string.library_error_song_json_in_folder)),
+            listOf(UiText.Res(R.string.library_error_no_charts_in_folder)),
         )
     }
     var files = 0
@@ -509,20 +640,45 @@ fun importTree(
             }
         }
     }
-    return ImportResult(packages.size, files, 0, errors)
+    // Reflec Beat plus `.rb` files: each one becomes its own canonical song package.
+    var rbSongs = 0
+    for (file in rbFiles) {
+        val fileName = file.name ?: continue
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
+        }.getOrNull()
+        if (bytes == null) {
+            errors += UiText.Res(
+                R.string.library_error_file_entry,
+                listOf(UiText.Raw(fileName), UiText.Res(R.string.library_error_read_failed, listOf(UiText.Raw(fileName)))),
+            )
+            continue
+        }
+        val (written, problem) = writeRbPackage(bytes, fileName.substringBeforeLast('.'), dest, target, used)
+        files += written
+        if (written > 0) rbSongs += 1
+        if (problem != null) errors += problem
+    }
+    return ImportResult(packages.size + rbSongs, files, 0, errors)
 }
 
 /**
- * Imports a zip archive. Every entry ending in `song.json` marks a package root; the flat files
+ * Imports a zip archive. Every entry named `song.json` or a canonical `notes_*.json` marks a
+ * package root (`song.json` is not required — the next scan synthesizes it); the flat files
  * beside it (the format forbids nested files inside a package) are extracted into [dest] under a
- * directory named after the package root, filed by [target]. Works for a single package, a whole
- * library, and an archive that wraps everything in extra directories, which is how release packs
- * are shipped. [open] is called once per pass, so a reopenable source (a Uri, a file) is needed.
+ * directory named after the package root, filed by [target]. Reflec Beat plus packages are
+ * accepted too: entries ending in `.rb` are converted into canonical song packages, and an
+ * archive that is itself one `.rb` file (entries `info`, `note_bas`, …) is converted whole.
+ * Works for a single package, a whole library, and an archive that wraps everything in extra
+ * directories, which is how release packs are shipped. [open] is called once per pass, so a
+ * reopenable source (a Uri, a file) is needed. [archiveName] is the display name (without
+ * extension) used when the archive itself is a single `.rb`.
  */
 fun importZipStream(
     open: () -> java.io.InputStream?,
     dest: File,
     target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
+    archiveName: String? = null,
 ): ImportResult {
     // Pass 1: collect entry names and the manifests, so package roots are located (and filed)
     // before anything is written.
@@ -559,17 +715,42 @@ fun importZipStream(
     fun isUnsafe(name: String): Boolean =
         name.startsWith('/') || name.contains("\\") || name.split('/').any { it == ".." }
 
-    val roots = LinkedHashSet<String>()
+    // Package roots: the directory of every `song.json` or canonical `notes_*.json` entry.
+    // Packages are flat, so a candidate nested inside another candidate belongs to that package.
+    val candidates = LinkedHashSet<String>()
     for (name in names) {
         if (isUnsafe(name)) continue
-        if (name == "song.json") roots += "" else if (name.endsWith("/song.json")) {
-            roots += name.removeSuffix("song.json").trimEnd('/')
+        val fileName = name.substringAfterLast('/')
+        if (fileName == "song.json" || fileName in CHART_FILES.values) {
+            candidates += if (name.contains('/')) name.substringBeforeLast('/') else ""
         }
     }
-    if (roots.isEmpty()) {
+    val roots = LinkedHashSet<String>()
+    for (root in candidates.sortedBy { it.length }) {
+        if (roots.any { parent -> parent.isEmpty() || root == parent || root.startsWith("$parent/") }) continue
+        roots += root
+    }
+    // Reflec Beat plus `.rb` files inside the archive: entry name -> base name for the package dir.
+    val rbEntries = LinkedHashMap<String, String>()
+    for (name in names) {
+        if (isUnsafe(name)) continue
+        val fileName = name.substringAfterLast('/')
+        if (RbPackage.isRbFileName(fileName)) rbEntries[name] = fileName.substringBeforeLast('.')
+    }
+    // A picked `.rb` file is itself a zip of `info` / `note_*` entries with no song package inside.
+    val isSingleRb = roots.isEmpty() && rbEntries.isEmpty() && RbPackage.looksLikeRbEntries(names)
+    if (isSingleRb) {
+        val bytes = runCatching { open()?.use { it.readBytes() } }.getOrNull()
+            ?: return ImportResult(0, 0, 0, listOf(UiText.Res(R.string.library_error_open_zip)))
+        val base = archiveName?.takeIf { it.isNotBlank() } ?: "imported"
+        val (written, problem) = writeRbPackage(bytes, base, dest, target, HashSet())
+        val errors = if (problem == null) emptyList() else listOf(problem)
+        return ImportResult(if (written > 0) 1 else 0, written, 0, errors)
+    }
+    if (roots.isEmpty() && rbEntries.isEmpty()) {
         return ImportResult(
             0, 0, 0,
-            listOf(UiText.Res(R.string.library_error_song_json_in_zip)),
+            listOf(UiText.Res(R.string.library_error_no_charts_in_zip)),
         )
     }
 
@@ -587,6 +768,7 @@ fun importZipStream(
 
     // Pass 2: extract only the flat files that sit directly inside a package root.
     var files = 0
+    var rbSongs = 0
     val errors = mutableListOf<UiText>()
     val copyError = runCatching {
         open()?.use { input ->
@@ -599,6 +781,16 @@ fun importZipStream(
                     }
                     val name = entry.name
                     val fileName = name.substringAfterLast('/')
+                    val rbBase = rbEntries[name]
+                    if (rbBase != null && !isUnsafe(name)) {
+                        val bytes = zip.readBytes()
+                        val (written, problem) = writeRbPackage(bytes, rbBase, dest, target, used)
+                        files += written
+                        if (written > 0) rbSongs += 1
+                        if (problem != null) errors += problem
+                        zip.closeEntry()
+                        continue
+                    }
                     val root = if (name.contains('/')) name.substringBeforeLast('/') else ""
                     val target = targetOf[root]
                     if (target == null || isUnsafe(name) || fileName != name.removePrefix("$root/") ||
@@ -629,7 +821,7 @@ fun importZipStream(
             listOf(UiText.Raw(copyError.message ?: copyError.javaClass.simpleName)),
         )
     }
-    return ImportResult(roots.size, files, 0, errors)
+    return ImportResult(roots.size + rbSongs, files, 0, errors)
 }
 
 fun importZip(
@@ -637,11 +829,26 @@ fun importZip(
     uri: Uri,
     dest: File,
     target: ImportTarget = ImportTarget.Auto(ClassifyKey.Tags),
-): ImportResult = importZipStream(
-    open = { context.contentResolver.openInputStream(uri) },
-    dest = dest,
-    target = target,
-)
+): ImportResult {
+    // A picked `.rb` file is imported whole; its display name (without extension) names the package.
+    val displayName = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()?.substringBeforeLast('.')
+    return importZipStream(
+        open = { context.contentResolver.openInputStream(uri) },
+        dest = dest,
+        target = target,
+        archiveName = displayName,
+    )
+}
 
 /**
  * Maps an archive/lookup name to a path under the skin root, or null when the entry is not part

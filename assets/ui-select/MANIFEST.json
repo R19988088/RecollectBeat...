@@ -1,12 +1,16 @@
 {
-  "version": 1,
-  "purpose": "RecollectBeat Android select-screen textures rasterized from viewer/www/ui; regenerate with player/scripts/rasterize-ui.py.",
-  "source_dir": "viewer/www/ui",
+  "version": 2,
+  "purpose": "RecollectBeat built-in UI skin: official ReflecBeat 6 (Reflesia) textures converted from skin-source/official (1x -> 2x geometry contract) by player/scripts/import-official-skin.py. Open-source self-drawn original of the same slots is preserved as assets/ui-select/MANIFEST.open-source.json.",
+  "source_dir": "skin-source/official",
   "output_dir": "player/app/src/main/assets/ui",
   "scale": 2.0,
   "scale_overrides": {
     "match_card_rank_*": 1.0
   },
+  "kept_open_source": [
+    "atlas.png",
+    "difficulty_light.png"
+  ],
   "files": [
     {
       "source_svg": "viewer/www/ui/atlas.svg",
@@ -14,1719 +18,2164 @@
       "raster_width": 2048,
       "raster_height": 8192,
       "sha256": "c884209280f345bfda0e606c36a8d157f1f98eb6adfa2e30bb26c3a699c7d843",
-      "bytes": 3644063
+      "bytes": 3644063,
+      "kept_open_source": true
     },
     {
-      "source_svg": "viewer/www/ui/bg_select.svg",
+      "source_png": "skin-source/official/extras/bg_select.png",
+      "source_origin": "RB_悠久/assets/bg/bg_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/bg_select.png",
       "raster_width": 1536,
       "raster_height": 2720,
-      "sha256": "781d6687c069510357014fcc599112706749015817fbe54bcfe8f25409ffaeda",
-      "bytes": 482213
+      "sha256": "1bda0ae2b12e0e057822979fbadb95cbe9e34519e6130167ebe78b7d4c0e3a7b",
+      "bytes": 4309606
     },
     {
-      "source_svg": "viewer/www/ui/card_base_b.svg",
+      "source_png": "skin-source/official/ui/card_base_b.png",
+      "source_origin": "RB_悠久/assets/music/card_base_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_b.png",
       "raster_width": 644,
       "raster_height": 304,
-      "sha256": "2e0f886ffacf492421807ebb3ce98cca471ef74647a43c16288b8c593f1d8d02",
-      "bytes": 38776
+      "sha256": "d72806bae51e498a7198136953230c9a2b20d7c77872ea59d3ea2aa28ebdde81",
+      "bytes": 98104
     },
     {
-      "source_svg": "viewer/www/ui/card_base_h.svg",
+      "source_png": "skin-source/official/ui/card_base_h.png",
+      "source_origin": "RB_悠久/assets/music/card_base_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_h.png",
       "raster_width": 644,
       "raster_height": 304,
-      "sha256": "1bc1d7c553867b9d33a1b6eae9c6b6390af3393a26a0d34df1b5108542e5cfdb",
-      "bytes": 36985
+      "sha256": "a52db8310d6534a591c6761123487d05b09fd0e45180aeaa9642197f0ffbea5d",
+      "bytes": 97231
     },
     {
-      "source_svg": "viewer/www/ui/card_base_light.svg",
+      "source_png": "skin-source/official/ui/card_base_light.png",
+      "source_origin": "RB_悠久/assets/music/card_base_light.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_light.png",
       "raster_width": 652,
       "raster_height": 312,
-      "sha256": "478318cc686ae497d2de5c69a701d72af218bad94655aab749dd6ac711883390",
-      "bytes": 9351
+      "sha256": "38eba8137a893fbcfc6efbe0f2cbe65e75ac8e0ea44945cb7f4ce85bc0529055",
+      "bytes": 30749
     },
     {
-      "source_svg": "viewer/www/ui/card_base_m.svg",
+      "source_png": "skin-source/official/ui/card_base_m.png",
+      "source_origin": "RB_悠久/assets/music/card_base_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_m.png",
       "raster_width": 644,
       "raster_height": 304,
-      "sha256": "ec737c50b7527fdc35e1cb004f6b38ebbfa76cf21b536a994bd3e27baab104ca",
-      "bytes": 37289
+      "sha256": "6ce6f24ae8738ac0a7054831dd4e39a8106ffedc974fd3efc63ddd3361f3e253",
+      "bytes": 97678
     },
     {
-      "source_svg": "viewer/www/ui/card_base_sdw.svg",
+      "source_png": "skin-source/official/ui/card_base_sdw.png",
+      "source_origin": "RB_悠久/assets/music/card_base_sdw.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_sdw.png",
       "raster_width": 660,
       "raster_height": 320,
-      "sha256": "d85c6df83f550570bb214c4f11e2e5a77bfbd2981b963ece8e55e9ffd4dc4441",
-      "bytes": 4369
+      "sha256": "c53d01142cf2d0fc530f911d131965c7fdc4bcfca0d5102ba5da508f68a96a13",
+      "bytes": 7937
     },
     {
-      "source_svg": "viewer/www/ui/card_base_wh.svg",
+      "source_png": "skin-source/official/ui/card_base_wh.png",
+      "source_origin": "RB_悠久/assets/music/card_base_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_base_wh.png",
       "raster_width": 644,
       "raster_height": 304,
-      "sha256": "07b28e1e4a1fa34c478943ae9e049fff15f69aeac86df063172015f740703887",
-      "bytes": 36571
+      "sha256": "03cff4a1b2a7e860b5a54295ed7fddc8c8547f0dbbd68bc50ca8206bd411ac3a",
+      "bytes": 96587
     },
     {
-      "source_svg": "viewer/www/ui/card_dif_base_b.svg",
+      "source_png": "skin-source/official/ui/card_dif_base_b.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_dif_base_b.png",
       "raster_width": 104,
       "raster_height": 104,
-      "sha256": "b93027f3a562febe9267c8d24fd1af3159774e3a00f14d1c70810d31fb6f8505",
-      "bytes": 12676
+      "sha256": "9dc23836596aab4864b651ba96ecd064b34a1b74811726acc3a98ad61a6d6aab",
+      "bytes": 15453
     },
     {
-      "source_svg": "viewer/www/ui/card_dif_base_h.svg",
+      "source_png": "skin-source/official/ui/card_dif_base_h.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_dif_base_h.png",
       "raster_width": 104,
       "raster_height": 104,
-      "sha256": "7829eb44191518ff6f3aa68fa284a9e65405df2e38585df384e51d1537858a6b",
-      "bytes": 12412
+      "sha256": "76f50c54c586d6f39cccde56e3b3c04117ef5812b43e37ee832c6975e850f353",
+      "bytes": 15261
     },
     {
-      "source_svg": "viewer/www/ui/card_dif_base_m.svg",
+      "source_png": "skin-source/official/ui/card_dif_base_m.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_dif_base_m.png",
       "raster_width": 104,
       "raster_height": 104,
-      "sha256": "7c6916df8e3a9768914d409f44afa321143731e97be97808c6c7cb31d7399ec3",
-      "bytes": 12465
+      "sha256": "93b5941ee0701a3117eebdbeb2c19044dddd50561b2be5a153e2140cf657e2cb",
+      "bytes": 15385
     },
     {
-      "source_svg": "viewer/www/ui/card_dif_base_wh.svg",
+      "source_png": "skin-source/official/ui/card_dif_base_wh.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_dif_base_wh.png",
       "raster_width": 104,
       "raster_height": 104,
-      "sha256": "9d9a4d1748c1a204cd5d8bd5103558b53b0f74c0dc37d39936deba08dafe5c76",
-      "bytes": 12437
+      "sha256": "250f23e1862dad5de2b2570fff7152ffc178393844b9cc2eb52afc46f648fceb",
+      "bytes": 14966
     },
     {
-      "source_svg": "viewer/www/ui/card_select.svg",
+      "source_png": "skin-source/official/ui/card_select.png",
+      "source_origin": "RB_悠久/assets/music/card_select.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_select.png",
       "raster_width": 636,
       "raster_height": 320,
-      "sha256": "d4223e06345d7f2947d11651632f3db4d8bd7409af4cbfa726026f47f6d23238",
-      "bytes": 3668
+      "sha256": "c6d960c7ef8dd079bd7b64995d867f9b254e615c778a262f3b7187bf3c63a64d",
+      "bytes": 11432
     },
     {
-      "source_svg": "viewer/www/ui/card_select_eff_00.svg",
+      "source_png": "skin-source/official/ui/card_select_eff_00.png",
+      "source_origin": "RB_悠久/assets/music/card_select_eff_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_select_eff_00.png",
       "raster_width": 100,
       "raster_height": 8,
-      "sha256": "f5a58bc33a359ace73ff935072c9fe6f0ff750c0f340e8f8f3799d5bf9d6783c",
-      "bytes": 341
+      "sha256": "14b295b39a22a85c976a16b8fc2f8aa08accaf058e267012bb44450068dfcb7c",
+      "bytes": 590
     },
     {
-      "source_svg": "viewer/www/ui/card_select_eff_01.svg",
+      "source_png": "skin-source/official/ui/card_select_eff_01.png",
+      "source_origin": "RB_悠久/assets/music/card_select_eff_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/card_select_eff_01.png",
       "raster_width": 632,
       "raster_height": 8,
-      "sha256": "b23edf988977230733760db1c467413031040358c44556816155f7f9f6210d59",
-      "bytes": 548
+      "sha256": "1fa9790c714e98cb8e8269fbb4a6628b4c09b0a453cc8dd4562fccc288fb0907",
+      "bytes": 640
     },
     {
-      "source_svg": "viewer/www/ui/characard_s_000.svg",
+      "source_png": "skin-source/official/ui/characard_s_000.png",
+      "source_origin": "RB_悠久/assets/game/characard/characard_s_000.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/characard_s_000.png",
       "raster_width": 320,
       "raster_height": 460,
-      "sha256": "d01bdb66263c640cfb7038ec2d0d09bf3acfe8cdf5d32726777d2975272752c2",
-      "bytes": 93994
+      "sha256": "52592328f0f9b5d9eba4d1c429687926175e0520d176520e17e8aa3e6054d441",
+      "bytes": 272456
     },
     {
-      "source_svg": "viewer/www/ui/characard_s_008.svg",
+      "source_png": "skin-source/official/ui/characard_s_008.png",
+      "source_origin": "RB_悠久/assets/game/characard/characard_s_008.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/characard_s_008.png",
       "raster_width": 320,
       "raster_height": 460,
-      "sha256": "215c846da4e83106011fcc7a1e500c20a3163673108d43a87b62e795d76a8ebb",
-      "bytes": 94421
+      "sha256": "8b80613ad29b49786966057b310d6f318b0c3ce7062be837f8f9e360f3f17f60",
+      "bytes": 175119
     },
     {
-      "source_svg": "viewer/www/ui/clear_star.svg",
+      "source_png": "skin-source/official/ui/clear_star.png",
+      "source_origin": "RB_悠久/assets/result/clear_star.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/clear_star.png",
       "raster_width": 44,
       "raster_height": 44,
-      "sha256": "1da47d0ecd57952d84c43e8db0a33f54be76b14d9ee8f87a51f84e190f7529f3",
-      "bytes": 3159
+      "sha256": "1f95df9c74b0c7580d3d9fd4db7779c880ad532b08288e6e585824f44595b95b",
+      "bytes": 3032
     },
     {
-      "source_svg": "viewer/www/ui/friend_card_waku_00.svg",
+      "output": "player/app/src/main/assets/ui/difficulty_light.png",
+      "raster_width": 368,
+      "raster_height": 322,
+      "sha256": "80f7b814b86fc28dbfffc0e8f2998c5a313a37bf86efa38567010b0877b82aa6",
+      "bytes": 152045,
+      "kept_open_source": true
+    },
+    {
+      "source_png": "skin-source/official/ui/friend_card_waku_00.png",
+      "source_origin": "RB_悠久/assets/result/friend_card_waku_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/friend_card_waku_00.png",
       "raster_width": 356,
       "raster_height": 516,
-      "sha256": "9ba833c347b19f413e92b7cb5a03c2703e6533a359aa8acb90da3004e6c449d4",
-      "bytes": 10021
+      "sha256": "44ff52c99251048467fd304d1f3b672bd3fcec700dee14ff9bcacfe5c74bb023",
+      "bytes": 9434
     },
     {
-      "source_svg": "viewer/www/ui/main_base.svg",
+      "source_png": "skin-source/official/ui/main_base.png",
+      "source_origin": "RB_悠久/assets/music/main_base.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_base.png",
       "raster_width": 1504,
       "raster_height": 540,
-      "sha256": "4c81a13096377bde83586640b141a1720ca4aa4fb662ef86c94797a0fe8e6407",
-      "bytes": 33940
+      "sha256": "657bd7b8297b762cfc857ae692c9d79bba4e2d3a7de4b6267a698f932b26a16b",
+      "bytes": 368086
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_00.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_00_clean.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "conversion": "clean+text",
       "output": "player/app/src/main/assets/ui/main_change_bt_00.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "dfd34cb98728ce62f5a1684ab942f4ad895bbd7c76bf270d323de3d76c60660a",
-      "bytes": 6955
+      "sha256": "8294a1301d2a3053a7d29444bb4f1c8495d273134bd5aeeb8f4eb8a4492b9bc1",
+      "bytes": 11418,
+      "text": "切至技巧系数",
+      "lang": "zh-CN"
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_00_en.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_00_clean.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "conversion": "clean+text",
       "output": "player/app/src/main/assets/ui/main_change_bt_00_en.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "9370753a190cdf6ba62030740625d4aca6f9ae4999d8c1cb6f34d6f353127360",
-      "bytes": 5999
+      "sha256": "810b80b4ae388644aac69dec4c42f044a786316fd4266699e418e4b50fb7ecb7",
+      "bytes": 9970,
+      "text": "Switch to Skill Rate",
+      "lang": "en"
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_00_ja.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_00_jp.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_change_bt_00_ja.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "f795bcfeb612d1b151dbf3bb22e7d18a4b3481f8d20b3fd8f7eec1964e204c84",
-      "bytes": 6459
+      "sha256": "190f9ed55b062fe7c74b5cb4f5aed5f33e864874bf8703731decdb4a05ca908c",
+      "bytes": 18704
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_01.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_01_clean.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "conversion": "clean+text",
       "output": "player/app/src/main/assets/ui/main_change_bt_01.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "3bf77e2dbf4816576267a494f1fddea80d10dc0bb075dae2f725171ba71daf95",
-      "bytes": 5282
+      "sha256": "af4a80cc837f43991a0f4c7924d3c97019b1a422266b43683e27de9ad39331b8",
+      "bytes": 9967,
+      "text": "切至等级",
+      "lang": "zh-CN"
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_01_en.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_01_clean.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "conversion": "clean+text",
       "output": "player/app/src/main/assets/ui/main_change_bt_01_en.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "89ac9868111dc7486740cf87d5bf1b73451e53d9cefac99189ffb3b61eeda698",
-      "bytes": 5033
+      "sha256": "1c50278bad6f4fee98bbec0b0e5ba36051fd38ec2deec21e2ce10afc8031c7ca",
+      "bytes": 10391,
+      "text": "Switch to Level",
+      "lang": "en"
     },
     {
-      "source_svg": "viewer/www/ui/main_change_bt_01_ja.svg",
+      "source_png": "skin-source/official/extras/main_change_bt_01_jp.png",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_change_bt_01_ja.png",
       "raster_width": 204,
       "raster_height": 40,
-      "sha256": "26194ed1120387222941da0af3ed816dd2ab3eb9d72ad07a7c3a5f995b7008e1",
-      "bytes": 5629
+      "sha256": "f9893e8bec25f6b09ab431eda476c4afbc2a4f1aa1601ff30947ccfd5cd8f611",
+      "bytes": 19000
     },
     {
-      "source_svg": "viewer/www/ui/main_decide_bt_base.svg",
+      "source_png": "skin-source/official/ui/main_decide_bt_base.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_decide_bt_base.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_decide_bt_base.png",
       "raster_width": 460,
       "raster_height": 160,
-      "sha256": "0f7030bc0721707ebdcc6f0550d4fa8892fa711fedc90bc02378f10c30e7ff5d",
-      "bytes": 26475
+      "sha256": "b08e6d3348f5de1d86f99467fd14a34a42662862a897e9569c5bf41f05107d34",
+      "bytes": 72464
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_b.svg",
+      "source_png": "skin-source/official/ui/main_dif_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_b.png",
       "raster_width": 184,
       "raster_height": 32,
-      "sha256": "e3b32c617b25b4134ad82c5954fb1bac31fad6d4dfac411983520cd90e8d977f",
-      "bytes": 2450
+      "sha256": "bb5226610b9318ce0d09f74797798e1a2c99d32f368dd73091d80813226c94b0",
+      "bytes": 8169
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_base_b.svg",
+      "source_png": "skin-source/official/ui/main_dif_base_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_base_b.png",
       "raster_width": 116,
       "raster_height": 116,
-      "sha256": "13a628939c741f5adecfc368b30c8c8bddba9647cab3a4fc6c48afd165941839",
-      "bytes": 14753
+      "sha256": "f30ecbce1e56fa72f6ca8fada4d89ea5d5455ffd58aa1615823d748757714cf3",
+      "bytes": 18430
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_base_h.svg",
+      "source_png": "skin-source/official/ui/main_dif_base_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_base_h.png",
       "raster_width": 116,
       "raster_height": 116,
-      "sha256": "bd7d134200c41ffbc4acc9e6782858983237ffd657f11dab928baadfe707bafd",
-      "bytes": 14451
+      "sha256": "adae879d5b6c52e163c2fc725da4bf25e33ee8203d8d6cc57efcef2e21004d11",
+      "bytes": 18287
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_base_m.svg",
+      "source_png": "skin-source/official/ui/main_dif_base_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_base_m.png",
       "raster_width": 116,
       "raster_height": 116,
-      "sha256": "2e48a6b0862fc1134b5be3eb4b4eed7bccb60c8e931adabfe0c52349a0b92a3a",
-      "bytes": 14411
+      "sha256": "fd6a2cdb58758f4d37d00c1a8f27dce099a32ea902cae2937ea86c8ce9fe11f4",
+      "bytes": 18314
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_base_wh.svg",
+      "source_png": "skin-source/official/ui/main_dif_base_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_base_wh.png",
       "raster_width": 116,
       "raster_height": 116,
-      "sha256": "4f1e5910cd5f739bbb296b4fbdca2bd7e116260f73f751d754bc372fdceffb1b",
-      "bytes": 14501
+      "sha256": "0fc333749f51188d431d56ced12bf113d2d08617738f0d88c98f2981b15a173e",
+      "bytes": 17410
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_h.svg",
+      "source_png": "skin-source/official/ui/main_dif_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_h.png",
       "raster_width": 184,
       "raster_height": 32,
-      "sha256": "66ea11e2717062e2fe3a00791565c333676c43763da91adc1e58134d20141693",
-      "bytes": 1838
+      "sha256": "4f321d01dceeaf1b2139d539a9c1eb9c0b7f4267ecf36c8718ec1cb111652e6d",
+      "bytes": 5713
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_m.svg",
+      "source_png": "skin-source/official/ui/main_dif_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_m.png",
       "raster_width": 184,
       "raster_height": 32,
-      "sha256": "cb131f2b32b3490eabd2d5779dc4a227a9930ee66e6dd9a7461122c2d160cea4",
-      "bytes": 2351
+      "sha256": "47a8095b6d12d2a0cd4495b0b7718d72aefeea638f3897360d31d3577491ba0f",
+      "bytes": 9376
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_select.svg",
+      "source_png": "skin-source/official/ui/main_dif_select.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_select.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_select.png",
       "raster_width": 156,
       "raster_height": 124,
-      "sha256": "b2640d6dda0d8d940cd5e6c169030f9f7f52b840bc6ea81f3d9916afe3202b0a",
-      "bytes": 5078
+      "sha256": "bbbf1615d2e1410c9036bb24f1c1cf41e069ded9ed5de4463d710d5a46c27eb6",
+      "bytes": 17678
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_title_b.svg",
+      "source_png": "skin-source/official/ui/main_dif_title_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_title_b.png",
       "raster_width": 100,
       "raster_height": 48,
-      "sha256": "0ef7abb7c096147a34d47b24216466f493fc792a838fcf5ffa50e9b74b7144b5",
-      "bytes": 3580
+      "sha256": "2d4c4b4bc6dfcd062b2bc35ae0bc9fda0779904b3af18816e60d28fd5fd7d3ee",
+      "bytes": 6326
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_title_h.svg",
+      "source_png": "skin-source/official/ui/main_dif_title_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_title_h.png",
       "raster_width": 100,
       "raster_height": 48,
-      "sha256": "f3c8a4febdfa0d95110a481cdb6ce91cf361c60cf8b9c6c0b796401a21c023ed",
-      "bytes": 2771
+      "sha256": "4ab0363159d7aaabf3f5e73e1cba29bc167803d4dc89766f6a61bf072d3562e5",
+      "bytes": 6398
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_title_m.svg",
+      "source_png": "skin-source/official/ui/main_dif_title_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_title_m.png",
       "raster_width": 100,
       "raster_height": 48,
-      "sha256": "79d737eae1e017d75e193ba4c557fd140549685694e97f6860d412b8a248346b",
-      "bytes": 3191
+      "sha256": "dd1b8953f3fa892eba7b4e1c999623450260d10928ac381ceb93df0d1f130409",
+      "bytes": 7506
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_title_wh.svg",
+      "source_png": "skin-source/official/ui/main_dif_title_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_title_wh.png",
       "raster_width": 100,
       "raster_height": 48,
-      "sha256": "fbec8d71fcbbdfd895324667e912c17b39a9b5835b4f005bf9c195fb745c8bb3",
-      "bytes": 2769
+      "sha256": "feefd5985224bf11cb9e419f736b55037b8c1e1b6df705b360b3d5adc68ca2ff",
+      "bytes": 6270
     },
     {
-      "source_svg": "viewer/www/ui/main_dif_wh.svg",
+      "source_png": "skin-source/official/ui/main_dif_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_dif_wh.png",
       "raster_width": 184,
       "raster_height": 32,
-      "sha256": "1bb2da888f697e76c5fb0c6127e1ced76a0a8344af20f6fa0da852a7285c3401",
-      "bytes": 1825
+      "sha256": "d28d3d9782241f8a499dfcd3c36cf80c7d6a7db7f10dc5f9ce78e88942dacb5b",
+      "bytes": 7279
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_00.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a23f50a054c41d0bdccec8f78180913597db18d045cdeff3e8a53f9f2521aa51",
-      "bytes": 1623
+      "sha256": "b3f50fed68ddd101c5a374833407c86d12829a698b9cd0ea8b9fe51676b34a41",
+      "bytes": 3177
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_01.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "30331418f0b57dfaf02c42d0995c3789cde2c02a8b95957f2020c8b79a1e52bf",
-      "bytes": 2461
+      "sha256": "85f34f86fd22db1c811bca16d64af95778bffb6870f5522af439721d558c56bf",
+      "bytes": 5747
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_02.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "bf61a776596a7dd38b5a7930ea582a23c26cd06e367b70ef17b72713a93fdc1d",
-      "bytes": 2749
+      "sha256": "66cf4983acc6579af2d8cce9159bd6b0025059917d64724d306ebdb291d1eaba",
+      "bytes": 5278
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_03.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a94e24039803a8c935e2eb4f95e27f6ec9a1737309e572338c2b7572f2b1ba66",
-      "bytes": 2153
+      "sha256": "a6dd71dd7be038ba7cb4f78d6ecfd1525830f8659bc6689222b8d91a24c41e10",
+      "bytes": 5176
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_04.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2b6134ffbdf38c7f2fd675e9c38065c659867b2b6caf71bc869ed11ed947a443",
-      "bytes": 2469
+      "sha256": "4158de2ebbffcd011d35d1461113f2bb9659dd35deb17c3bf32685d07f0bee81",
+      "bytes": 5357
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_05.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "b319c9a804b2cd204a8fcf61c63a5548b289be1af5d64a93ed408793d3e54f36",
-      "bytes": 2930
+      "sha256": "3ba02fb8849db454aa0fa28f431b64efb52f1e7960e25cbeba63867b861153ff",
+      "bytes": 6100
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_06.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "3df38df86407f054f20145c6f72400005d7db1f85e1b32b09b7d835cd0241f7c",
-      "bytes": 1934
+      "sha256": "36194ec462a158fa394a73dd5aa5e1864ba968e85db6b2d4e61083c3304be456",
+      "bytes": 5226
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_07.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "daa0e3f9a73e4bce964f98fc98d9aa548e5fa1b9247fd5ebb263b9c5b3c891f8",
-      "bytes": 2962
+      "sha256": "d3f64e1369bf09826771d70637859de13098e86f2c0008d475b6bd8eed2622ac",
+      "bytes": 6640
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_08.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "68325c642ba8a879189c116cba8e2c14c5318f4b0fb02e3e1b8f08710c20eab4",
-      "bytes": 2894
+      "sha256": "6117fa26d37ec3b371b30d0949c4fba2d942e08810bf3752fd0518a975d55812",
+      "bytes": 6267
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_09.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a3815ac397d2a63c9d32387f13242b1f5aa45eaf7e46d0f63f4b24a1b27428da",
-      "bytes": 3519
+      "sha256": "3197637f25abf52445617ccda199dfcf26508951112396042e92dfe8b133c415",
+      "bytes": 7895
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_10.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_10.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_10.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "fa42c5eade20b7935ab3076db1f43c86b9e7a3ca7da531e5451ea1d76138a388",
-      "bytes": 2448
+      "sha256": "b6c6bcbcedfc3ee1b42ff4f5c7950f1365f176000f48dd7bfc630f8ba23cb897",
+      "bytes": 3905
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_11.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_11.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_11.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "86a933fb81258fdd00fd2d403b855241ff457c51799074dd6b731e48664966e1",
-      "bytes": 3356
+      "sha256": "9399d94cf28f8cc203202d782adad84f7143d1f145be8f63f0ab26f0d4219417",
+      "bytes": 7876
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_12.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_12.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_12.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a3b4f2dab3c85ae4fc2770d75de4786ddd025585e5547df10b9e1946bb7a40a5",
-      "bytes": 3586
+      "sha256": "dcf4571f9db5932604e608f2196cf1d3d2c05699cdb08ba9dc51727b0c23a1f5",
+      "bytes": 7743
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_13.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_13.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_13.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "82c68bacd83822beb3e65e6dceaba4f86b527c416a4e982f7e102300088297d0",
-      "bytes": 2956
+      "sha256": "9d795edf6cce190f9309cbfc41986af89c42fe89d0843526f1e043ce202c646b",
+      "bytes": 7555
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_14.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_14.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_14.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "e131928af735ffb7679226767e6ed7e500c24750f479c0f0fae59e73d90443d8",
-      "bytes": 3333
+      "sha256": "7ef291937c88b040c82ec8c3bb9db5f118004e58c894f8610258ca2480042277",
+      "bytes": 7827
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_b_15.svg",
+      "source_png": "skin-source/official/ui/main_difas_b_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_b_15.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_b_15.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8438b614391a305d52a9cf76c4ddc106a9a8f44e21326d664a46d11b0209f360",
-      "bytes": 3717
+      "sha256": "a20ab297b7e905e2b4381436d8227b8dc6906b2154a05dd93d4f49e4e23ab7bf",
+      "bytes": 8376
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_00.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4d9e301d67d355354564f8cb2de098f417580444f259e9adf0ee5e39b3dc91aa",
-      "bytes": 1611
+      "sha256": "ba2abf3a51f606f824f73f4b8b46a3dccb8810bcf7f66f4ce53770129e446028",
+      "bytes": 3220
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_01.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "543cfe9090ce8346c042bfa6abaac71e0b7a7c2788d221f307a6a0738eb36810",
-      "bytes": 2456
+      "sha256": "d798c162c5c88cede78d828faf6142ac26d164af144bb31bbc2f803a992a90f1",
+      "bytes": 5818
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_02.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2d591f2035c65c54f9f8145ebf249d47ee271aa537f462aa525fc8cefc9275ea",
-      "bytes": 2719
+      "sha256": "c34e07d09363795e42eed9d36d0ce53a901b8ba383cf9069a6f2c983b638f84c",
+      "bytes": 5333
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_03.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "28cfc610a226a39beb5e6393aa48eaa4b5a11493d6ed008a87d4b562d44a1f77",
-      "bytes": 2150
+      "sha256": "504a5de1c0cb7e33f37295fd87b8cf970f4db80b540430037496b7ef85fc77c2",
+      "bytes": 5235
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_04.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4f612a98a82f80af5f5755a63b2e2fa2da3222caa946df8c7849fbea40d40202",
-      "bytes": 2450
+      "sha256": "ea9bd44c7568200a0897c912846072a8cec0ee6c9f9f5c5c446f9c16ba1ccdc7",
+      "bytes": 5388
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_05.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "80f383f39965a7b8fd954c8a1d634f3b57c572e262425ffb36dc82fb9fe83347",
-      "bytes": 2917
+      "sha256": "2400294a0d547bfd8c92f84a697e6d43a0de48d326f18b4e889a118a1f57b5b7",
+      "bytes": 6166
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_06.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4e1411b035416102fa736675e7176765d2353280fa5de910369947f711625152",
-      "bytes": 1934
+      "sha256": "a4fbd400fcf956189eb149a31bb2161b45e26c981f417c74e7a855946188d35c",
+      "bytes": 5284
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_07.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a88a22d64e0919114b3459d780af49f4bcdbf0891c3636a2e941355f6e22a5bb",
-      "bytes": 2916
+      "sha256": "11c259d5170b0cc12afa320da29558c1dbe7008a097e69a17cde1d81d0262117",
+      "bytes": 6696
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_08.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "466ca55694becbf9c4bfd19bde02b9b7c9605b28097443ee1c59dda682cb36e1",
-      "bytes": 2869
+      "sha256": "30606252b614e80375907bc73cea8188820fe7e6f4d122008cc45b36bc2f02a4",
+      "bytes": 6361
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_09.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "ed7769980ec247fb428f9ebad5d72abddb86cc5461b6c16797bac6d925611bad",
-      "bytes": 3474
+      "sha256": "7c4b8dc9b4b5f968738941aa51c0f26d1bbea01c0267ccc8f9436a21acae604d",
+      "bytes": 8002
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_10.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_10.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_10.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "d7e645509aeb401ddd789e6253189bf03d57df3d4b69a6957c9865871c98da85",
-      "bytes": 2399
+      "sha256": "03f36bb2824515c4678d2b63c5278795df4a9286170bba13e977657f710ea636",
+      "bytes": 3957
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_11.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_11.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_11.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "ffa2c0fb232c64b282b8225c272d369aa2e8e05b1ca1c31425cc180d4425a105",
-      "bytes": 3296
+      "sha256": "c83c2efac9c909be866115ac1c2d85853a1b46967068e683e5e6775ad818e9dd",
+      "bytes": 7978
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_12.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_12.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_12.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "9ec807d10edf4b2253592c8b4929a6d0426fba6f84f1d9e1b24f2059e32f4335",
-      "bytes": 3526
+      "sha256": "e7b65981d0136e5fbc18f1f13f3a16fb6199c98c90350ba28dfa4c8ecd76ddc1",
+      "bytes": 7826
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_13.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_13.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_13.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a7ca7975caa9c7b44eecbafae1404ea22edd488b738d323a6dc132e902fe8a79",
-      "bytes": 2888
+      "sha256": "daa50f377a762d431083a483a7d605038aacb2e6e8d702ace6d51b0a0600c7c9",
+      "bytes": 7663
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_14.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_14.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_14.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "6c563c175e4bfe2e82084607ac4d99012017e8b26cea5298b5df3b05a77ddc97",
-      "bytes": 3245
+      "sha256": "02ffc6695701e41ab0eab80e588cad9df7d0fa75ff21fd4dbe602d85ca0ce585",
+      "bytes": 7906
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_h_15.svg",
+      "source_png": "skin-source/official/ui/main_difas_h_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_h_15.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_h_15.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "9f238532230d5c64ab924465e0a9fb320ace1b33404a6bbd061022fb4687fd4e",
-      "bytes": 3652
+      "sha256": "b3d1ac0d62cc1057c57c3461a1959708e1046922daafc05616f0af680c98a3a8",
+      "bytes": 8470
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_00.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "319517586c61fdd847ef7643d30997770587cddc274b3dcbd065079eec45b92e",
-      "bytes": 1619
+      "sha256": "ad44f2454e2e9a94046cde82e8f017f11ec02933fe80dc964ec9ba1eaf451072",
+      "bytes": 3300
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_01.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "f74e2424b0825f5fd412466f02d1c26b9f3a7b5f7db078dd32d1a128220790db",
-      "bytes": 2474
+      "sha256": "eeeb840f1ec7fa7e879fb2838e0cb9c1ef998025c245e5c1d75169ff9d34047d",
+      "bytes": 5949
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_02.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "29798eee3c9f2e5b899fe22c8f9d918e65126edcda67f69ddb8356b1c1d4e2de",
-      "bytes": 2739
+      "sha256": "e508c758a306ea756ceb2e6441fb6de6948f31120e2f42d01886b50fe787fdee",
+      "bytes": 5450
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_03.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8a1803348cd60a01f5144a2edf2bce7c294d641cab00711f59a985f4f61d0ce0",
-      "bytes": 2133
+      "sha256": "7b6f18d135b4e4b0e73e6d5e4630e476784bf1b5f90c2dacc33ba185c592b857",
+      "bytes": 5367
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_04.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "55d5b8f7673d4e539844ac29cfc4299ba178fed5e4dad8598983ac3d48d61a0e",
-      "bytes": 2461
+      "sha256": "1bd5093f0a45afc969276b3eaaaa64c13f863d1199a2d21304091e18b7cdf3f3",
+      "bytes": 5459
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_05.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "0dae53d10dfb2701770038af699da2d63eb03b79360e7556bca9f7548deb80f1",
-      "bytes": 2920
+      "sha256": "316748455fe0186b4af3b235d5ec33162b5455bff948b21469ba26091b4e2441",
+      "bytes": 6272
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_06.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "69da6f8c2d73a5603651fcd7a03b6e9afdf70811813c0ef26389dbafe7e7d09b",
-      "bytes": 1949
+      "sha256": "3c2dee3bba5d1f48c0a2b26cdf34885c2de1c1e8b74d360a8a00591269c4b001",
+      "bytes": 5396
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_07.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "38e9d974ab39f75c2852adc4cac3411cabd97efcecc1be12cbfa9f9bc233d29a",
-      "bytes": 2941
+      "sha256": "74cd09c467b5f25aa8bc7266a22ea687641328aa57446d555f2237869aeb68cb",
+      "bytes": 6711
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_08.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8d9a58898b4e6ecd9488f7a3d69538bf3f68fb51396b2978d95c6ab731419c17",
-      "bytes": 2892
+      "sha256": "17a70c0854d3b2b40ffee36d3f14d51084cffaab7487879285b88f8870063672",
+      "bytes": 6458
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_09.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "3f36188c2a08626a732ffd7828b2ea367978ac775a047fdd96b0f498f3629922",
-      "bytes": 3499
+      "sha256": "a8db496263a1b99b52472348557ae0c2b0ff4505f4f751e6f20fe71934d1d8bf",
+      "bytes": 8027
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_10.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_10.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_10.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8293b5fc487b9e6f1dbb48467bba9d437d71f9977ef9c8e59aae77d53d763fe2",
-      "bytes": 2433
+      "sha256": "395c3d04daa6b21f56b1d687c2b0f2d27f64459b88facf85e066b49fbc2f4a06",
+      "bytes": 4085
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_11.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_11.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_11.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8fb6fadea462cf605320bdb4f8a9179a3c0dbc534f0f4b949ddc89cdadd4868a",
-      "bytes": 3297
+      "sha256": "f4c216bfc2e10f9c714e8d5e13d4aeefd2692dd3058c035630351181bfa32388",
+      "bytes": 8033
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_12.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_12.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_12.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "055ea195bd2c9f98e48b0c95c044d825fb050a44f198ba2c4a29a7c5c7321d79",
-      "bytes": 3509
+      "sha256": "0decd27022fec23f209166552f58736f3bb5a3724a0e94edfcab2b1ac1aa178f",
+      "bytes": 7964
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_13.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_13.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_13.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2609a7d41a20011ebd51cd6a382c949c07f3d4a76b731bc92a9f3cda97d94310",
-      "bytes": 2896
+      "sha256": "9ca5439c8b15eaea49d8ea348e66af9a3c14eb523bec9e1c2bb2cf0ee3615cf6",
+      "bytes": 7738
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_14.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_14.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_14.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "5f8f1d24202bd10f0d5b40fdae71662ea8db5461990c08d06860af4f80c07683",
-      "bytes": 3289
+      "sha256": "ca9a907a71df60aa366c5571c8f357fdb7c888dbeb9ac4372f5538ae861c124b",
+      "bytes": 8029
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_m_15.svg",
+      "source_png": "skin-source/official/ui/main_difas_m_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_m_15.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_m_15.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "9c1711b327b64c029cb92763e140450f25f540181d925c31dc5b43975ad94157",
-      "bytes": 3673
+      "sha256": "3b89f83a580fcba44d3b41e412c7dd98033dc9e89482838bcd2dc7b71c768367",
+      "bytes": 8502
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_00.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "bea3d41a343c2364563978d058551e467ead631915a9651b849b5eef319197d5",
-      "bytes": 1624
+      "sha256": "8140201a89b8d68f18830268a8360e21ddd9584ccdb023d89f662f172851cdd7",
+      "bytes": 4939
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_01.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8462ef83adbe52830df26abfbb5db0d671f1b75d17026d4ad13f22e1ff429d41",
-      "bytes": 2486
+      "sha256": "11b9a6aa3157571ba7dfe0fdffb6d0a9ee46f23905ae8272e0ea0535bb6e8851",
+      "bytes": 7953
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_02.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "6832112db2553de498c9ed09049dc25602e9a7eb60e5e33146eff9836a49b12f",
-      "bytes": 2744
+      "sha256": "48846e3a5a7082c5a4b7cefd36e8348a7546408afbe357452ea6b3564a205a72",
+      "bytes": 7058
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_03.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "78309e924d2550a4f3657218a5287caa3cff652633e288e25fed4282b5d26ab0",
-      "bytes": 2143
+      "sha256": "3778054a5191a540a3b0b4292cadc3a9e39112ab07d9ea21b96d21461fb4c5b2",
+      "bytes": 7199
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_04.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8839934c84911b8431c84023e65d4e63a7d573f552098a911bb0ac85f8c49e74",
-      "bytes": 2458
+      "sha256": "195de57643881a093312ab9e87ebc674cf379f1e2f350d5a657c671097b9035e",
+      "bytes": 7198
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_05.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "453c182b8ee464841f2e0d079db9704b1743d8eb514536f09e43ffb8649e998a",
-      "bytes": 2943
+      "sha256": "a27fee049048348f35a07318cd66216ca93511ca59125628dde6c55153414bee",
+      "bytes": 7986
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_06.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "c393d9baac28a89a178a21c628905b0549d6eccb762740c8b0b1b253aa7cb46c",
-      "bytes": 1948
+      "sha256": "e708c7d377445e905d24b5c9ca16e7165820b18dd972f05e1d57ad17888a51b2",
+      "bytes": 7296
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_07.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "1300c2569cbd1ceeb1bedeed9b129ee146e7ba2fd490efdd4731a16da57c9ed3",
-      "bytes": 2968
+      "sha256": "5971b24d9eb27f788d403ba194a8dda2027537d2a7488f3f3967a847198e5690",
+      "bytes": 8238
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_08.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "97c9cbe073c804d8c735336bb22bd06abd1e79d7aa2fb9ed67f249305055590c",
-      "bytes": 2924
+      "sha256": "f44d25266f341b678b29a14e6dd81b6a12c3affe4f35edc5c840f33480ffbdfa",
+      "bytes": 8125
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_09.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "f2669c5d8c7541ec8e61c2a170f7f06dab606b915c218960eefe6a7f4489d754",
-      "bytes": 3493
+      "sha256": "daa738e2e5ec84833e84e957951228967c6ab15ae8638a8b7bc29129e7cca42d",
+      "bytes": 10164
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_10.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_10.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_10.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "fc863ad3963c5cf971bf6ac08d7293ea6d13b25619eb09641b221096a78159c9",
-      "bytes": 2408
+      "sha256": "45e6b51e6d5f245e2bc11e8b8a1e07d4be0f24b6940b073f78885d5d86d43135",
+      "bytes": 6802
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_11.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_11.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_11.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "3aaee86aa00e3d012592846d8e2d316bf8d70f713566bebfbbf061f02811b656",
-      "bytes": 3306
+      "sha256": "2f087086777adca4de7c267738a1a648bc233e576d7e2256bb86a975752507f2",
+      "bytes": 10706
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_12.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_12.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_12.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "3eba12a383b2e9498274e950a35950ef30743a915b007256779ae09fce206104",
-      "bytes": 3545
+      "sha256": "2d0bca42c14c76cf1e0397d46180553d8d9dac8822c4e904c44a2a9c30b34430",
+      "bytes": 10551
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_13.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_13.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_13.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "51c6d2cdc312a47eb9d3deaf84fd6d2d663348c5d2d2a2887dfbe721799944aa",
-      "bytes": 2930
+      "sha256": "c1755fb4c57c02bbfb4fcb4754e2d98c2db66d796b4dfb14a985a9894c163e1c",
+      "bytes": 10353
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_14.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_14.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_14.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "37fdd715822c1ee3cb1c388ba0cc379b776b0b790dbcea94998bc1d94a75c0a7",
-      "bytes": 3294
+      "sha256": "ceb0b4506651cfbd0ede11badc99f5f351359d77bcebb52f49312165fb238e6e",
+      "bytes": 10352
     },
     {
-      "source_svg": "viewer/www/ui/main_difas_wh_15.svg",
+      "source_png": "skin-source/official/ui/main_difas_wh_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_wh_15.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_difas_wh_15.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "b46246d3126aae634a52495d49ab74be7cc704ffc8025dcf02afa0b707c9e27b",
-      "bytes": 3682
+      "sha256": "f9003bbeb8d51d325f181ef2d9a4eee970c23467748bd6cc3b4c8fa8b8170714",
+      "bytes": 10731
     },
     {
-      "source_svg": "viewer/www/ui/main_mj_base_b.svg",
+      "source_png": "skin-source/official/ui/main_mj_base_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_b.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_mj_base_b.png",
       "raster_width": 436,
       "raster_height": 436,
-      "sha256": "81629e316f347ef27a9f9b577f83a0eefb2e7faa320ec763b9406acc8e8e8430",
-      "bytes": 30699
+      "sha256": "993cd23af323d94a5687806ded0e1a662aecec931e303e0b7dc8e00d10f083b4",
+      "bytes": 5958
     },
     {
-      "source_svg": "viewer/www/ui/main_mj_base_h.svg",
+      "source_png": "skin-source/official/ui/main_mj_base_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_h.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_mj_base_h.png",
       "raster_width": 436,
       "raster_height": 436,
-      "sha256": "a8dbd57e468d038d5aa9b4279dfe8eff941d0873beb13c512b0cd1b8f0aae761",
-      "bytes": 31535
+      "sha256": "5a8ff2f7ba6b8cc07c298b7ce415b618fd0eea4ff9fe040988bd506cb47b5cff",
+      "bytes": 5090
     },
     {
-      "source_svg": "viewer/www/ui/main_mj_base_m.svg",
+      "source_png": "skin-source/official/ui/main_mj_base_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_m.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_mj_base_m.png",
       "raster_width": 436,
       "raster_height": 436,
-      "sha256": "0524f22f0dbd9ba5d2f469aa309f30b6d49f9c023068e2de2c015c7cbe4d1639",
-      "bytes": 28881
+      "sha256": "26cd6b1a34a8d11f51228b95f89d48366417ab280e5be446df6bd53dd7b9a980",
+      "bytes": 5449
     },
     {
-      "source_svg": "viewer/www/ui/main_mj_base_wh.svg",
+      "source_png": "skin-source/official/ui/main_mj_base_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_wh.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_mj_base_wh.png",
       "raster_width": 436,
       "raster_height": 436,
-      "sha256": "5a1f2d7c70630f5b071c157e0cbe997d99349df24a759f25c562c1dda2b6058f",
-      "bytes": 28007
+      "sha256": "91fa74ad9560617767ed577172b64a05a69fc02ce7222c6569ee19167182a98f",
+      "bytes": 4368
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "179f0cdd6d24489592678c6cca028dc570d76e950dd0e9870b9af8fb38e082ac",
-      "bytes": 2633
+      "sha256": "adb8de004ee2b36225f4783b02d9a71b6a901b596237ffecabec2b4111b30a77",
+      "bytes": 5628
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8695df6ed27203c740746db4674a9565db074466dabb968e955ee431170dc8b0",
-      "bytes": 1503
+      "sha256": "e1a6ba7c36326e8a6cdb73b1175688b57439dc5a3dc2c628af6ff1ea1d9f7465",
+      "bytes": 3027
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "6d898f3205469cfa161b2f93aaa4f9d4574bb157af03478178dc26c727ea84fb",
-      "bytes": 2366
+      "sha256": "a267412ff8b6086ea15f92549958fe9476ca8a10faa2f4bf1c3e3144c27645df",
+      "bytes": 5484
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_03.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4e96f2eaadac18b3e95d82329e5eda17f839c39d3af1a474f4ef7a08cf084945",
-      "bytes": 2645
+      "sha256": "a3f37da7143443be61305e4ae80ddf4fe19f9e03d26c54168eb655c6496be437",
+      "bytes": 4952
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "5f5533eb6ec2f84f935e22ff3d630a44a87f369f829f49b33f27c8cd91fe149e",
-      "bytes": 1916
+      "sha256": "21d11fe06f192a9231fbdf3c916d49cde49ebd06d20f760c49a8c987db09daa6",
+      "bytes": 4905
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_05.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "83e5820c9e9beb42eab9d86c9dfec2380cf9fd71dc99b16dfe05a61ea95f85e8",
-      "bytes": 2360
+      "sha256": "c669d8004775027fd7fa495c8938af3fb14bb4b09188b6f3639d7baf75e579cf",
+      "bytes": 5057
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_06.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "469f9b0800d51b9eb34cc1867c4e623b6c89106374ca7a77b86deda2bfe1c621",
-      "bytes": 2812
+      "sha256": "3f5ee4a9272b1bee91cea06a3b3cd51475fe2221cb0e9c9d0fac95b602281c0a",
+      "bytes": 5861
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_07.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "311c5029dced19fa5d071eba2ea53e6dc4bd95a8641cce8a0a47cefc043a82db",
-      "bytes": 1892
+      "sha256": "de4607fc888af59da020ccc3bf747a012ea1fbfa9fada69193759297ccc2b872",
+      "bytes": 4908
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_08.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "27bdb91d49e18acdd363f9e696d236281f55659a20120b496522671d5ee4dd33",
-      "bytes": 2888
+      "sha256": "f08413adba4467ba726e997e67156a811da8baef9b6047ba6deeb5b1ac933acd",
+      "bytes": 6374
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_b_09.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_b_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_b_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "5f67fe9c80ea35cecbea2517e9ac3fba0f6ca0280b8b65f604d2050f9841ac16",
-      "bytes": 2875
+      "sha256": "cb30e439189f851fcef58a16d38cc0231ded498a031736ee011e6a7d0b053e08",
+      "bytes": 5982
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "e0221e34b703e56839291bb33e8f6b5bda8ad2f4c14841e6935bf98454361594",
-      "bytes": 2619
+      "sha256": "f7550550710f316a4ffb9d6f9ab85e07ae1923b9f351e8c41d6c1559bed1a625",
+      "bytes": 5592
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4cb565f9f10ea1e4cce52d30c3268c3e750c481771036ef10efb70824900b378",
-      "bytes": 1565
+      "sha256": "73a27e3a8a7c79e6df57426daff0824dfedca30edcb94275c2105dc59dc2b85d",
+      "bytes": 3071
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "eae5f055ae0d1fa609ba84066c6853909d0d89c363e003009a273a3f2e5918e0",
-      "bytes": 2394
+      "sha256": "b5bf5f7dba8ebd022eb5ea30c44ebff5e9c973ae0fe0b9cf99cf422937da4b17",
+      "bytes": 5446
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_03.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8f4663bc36d5c2651a552654b1574587a5b64eb63578eb010d8d0eb0be6cd328",
-      "bytes": 2639
+      "sha256": "a8b7d2cb7b6e50e177ff098d072a0cd2908154b2f90142043b1df83e999beced",
+      "bytes": 4925
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "a242120b98d33f0eb962d9bf3500a17e8186ec31b771448dfb8ccc7618888f0f",
-      "bytes": 1966
+      "sha256": "9b1316d33cc687b8aa1590b88335b5fcecce7ec2b1a4c029e3ac2cb44827c027",
+      "bytes": 4898
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_05.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "5dc62da4862768ba6d27a9a78a7bce46dc27fbfc2c4278f38e95d19acd6c4b17",
-      "bytes": 2389
+      "sha256": "aeac5cf98625c77aa0e3d00803d7ebb58069a82b563eb35534764a09c7f81581",
+      "bytes": 5019
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_06.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "827d462b95f850417205002b5e1467af2e9180b7746d2d21cf5a2a11c2777a5e",
-      "bytes": 2789
+      "sha256": "94a5c970df9cf817f1af3e1cc9dfa6895a87767cfcd63be4fc82c65a36c1cf55",
+      "bytes": 5820
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_07.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "b3ff12a7e925246ed677fc9f9cacd0c305716a0964844de38c33253638302db4",
-      "bytes": 1901
+      "sha256": "a9a5c5d838b8f020d3ad6b11f5e4d49ef2edbe49308641b43c60fa9aaa75aa99",
+      "bytes": 4896
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_08.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "48b13f836fed10510cdb6453eb80d6df11d4b8be2217286ef25587507bb6f15e",
-      "bytes": 2856
+      "sha256": "45ca0287f6c63cfaad2e54ffe80dfbb5372578b48764484383d50c57af09d840",
+      "bytes": 6307
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_h_09.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_h_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_h_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "8cfccac29862ce0a70f8b3a7df11396d7eedbfaba0e2cb3e55d85e619f881f38",
-      "bytes": 2859
+      "sha256": "378c2f996b5232ebced94a506bbdc4a6dbab465143a6cbf57f2c55f58975dc6f",
+      "bytes": 5941
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "e7b1ef6e1a3fd0fe7d8944eac995ce3706d7809a3867410bc3777b23da766d30",
-      "bytes": 2655
+      "sha256": "b6cb99762babc0ec7bce57075b334e544625cbd7c98a5773072817cd76be4890",
+      "bytes": 5586
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "5a2413d223ca2624f9f12eab66a36e5bcabdf0dac8e20e9595c5aa04b770fb5a",
-      "bytes": 1558
+      "sha256": "9985cc4cf1aa88c40cda7f3c4a26dd23ced6d31f921265ae270721f48ea33ae8",
+      "bytes": 3107
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "6eef7da0ed734d14cf9b253719fc6102d51a11ee54dd15cfcc735e64ef832510",
-      "bytes": 2417
+      "sha256": "9734ca3f4b5e00f16d2c37c0429db750ee6cda114acf01359e893b242dc2b926",
+      "bytes": 5444
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_03.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2dd70a8f5b5c65bf948bc4608ea94a6f30d75fbab2f687ad405648d9c982e5f7",
-      "bytes": 2673
+      "sha256": "6a7c0a20f010622356eda5eeb553bbe410be733e72ec6553da738466ba5c3156",
+      "bytes": 4916
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "42bf9d76f9a5b127d11c0d0323957211b7926690be6dbf91865457af6563c172",
-      "bytes": 1963
+      "sha256": "2ba31e18f59967c1d2c485c1cb8fd2db62ad72387fd39736e4a3e38bf89cc925",
+      "bytes": 4896
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_05.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "04490a9107d9f0119f4a2e6a01572d1d1b1b7bfd93513a4002ecef71e2d90ef6",
-      "bytes": 2383
+      "sha256": "146e171555ddbe5b120948d63ac165109a1f32aedcc29e42f7e429a46372cd30",
+      "bytes": 5026
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_06.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "6f2947aa2ee56e78941c87758af3981bf6dc1ee53f385cb4e097fcf5a137d0b0",
-      "bytes": 2838
+      "sha256": "1e62502ca7c0321eab47aaf711c3fb898c5979e2680b81449fc5782f67718bdf",
+      "bytes": 5795
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_07.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "402bf6eeb5a0148e626412bf61ec3a24ec2f04f32bfae1827008f0c3a3218814",
-      "bytes": 1930
+      "sha256": "df02dea324035d6a1d0a301c3acd23a4e73725760d6bd9e378fff80c6976d695",
+      "bytes": 4866
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_08.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "b8f9d1c535ccf0c073c63600e1af1d15fd4b39a66d6c2b3b2479d8315a0f4646",
-      "bytes": 2877
+      "sha256": "4469a612b7cea4d158ad37c68af7b59c337da4eb4aa64c2c6c1c7d026fdc9505",
+      "bytes": 6271
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_m_09.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_m_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_m_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "9acaa82f00168f86b21172892685ea511d92f963d7c6cacd1a9ce409dd721ec9",
-      "bytes": 2896
+      "sha256": "80169f1becb180a84a424c2e9e698acdcde6ebb3d6b30d4eb0105dd814b45b45",
+      "bytes": 5934
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_00.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2e80f8ced2a2a2953838e5600845c04c380249bacaa05016cf413a39b3f0aff8",
-      "bytes": 2670
+      "sha256": "ea1a71ec356502fbc73fb25e7b0221656cf6f3a355cada391105e7432cd79b46",
+      "bytes": 5488
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_01.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "7d280f636cf3a4617c1eb3106129c408b52f7735c2968b8d4e2224de47c46e41",
-      "bytes": 1590
+      "sha256": "5891ffed2fcfff8e6ff53878110cc2ed47cae1167ef858b136052c51b218fe26",
+      "bytes": 3069
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_02.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "e7aacb54b63ff8c98b5f3a6975c2a25f3793b18660199da5ec536f020999b555",
-      "bytes": 2419
+      "sha256": "ba8ebca8888c7acd9bf31bb7b3237c1ca2a92cdcb7afac61460ee6f7810c7f6a",
+      "bytes": 5382
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_03.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_03.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2af43a44bd21e0d53961b2719b03771bbc572f5652e3bcb1df4fcb77d02be626",
-      "bytes": 2686
+      "sha256": "0e21f581e445371fc11d6e3d6ac90799d30eefc5c36c2101add939f43fedfa1a",
+      "bytes": 4828
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_04.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "23ba0d85a030ead7726db9bdb65fd723427b7517203cde6285592ffc8004db94",
-      "bytes": 1972
+      "sha256": "9b3ebb5b0a712d7d651efd8e85c2bba975a2c89e461fd23140a696189862e153",
+      "bytes": 4814
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_05.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_05.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "dc897cc40ed1fc79587db4ab8a121eb50e000cfae8564056a97b116291a1c3f9",
-      "bytes": 2404
+      "sha256": "1c1c193fa06bdfea6e90b360daf7d4636535d94dbc1c75d6ec8af9dd30045ff3",
+      "bytes": 4947
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_06.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_06.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "79f6517e5476a0e95e95764e1475a49c5245f7c16901e2bf41619e051dbe9af7",
-      "bytes": 2851
+      "sha256": "89127c6a14fd604ade347d326495ab19e98e8dfbd8c090e64f2f33822e0c997e",
+      "bytes": 5677
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_07.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_07.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "c7ee2997f7755b2dbeb4c5b4063d54bc4828ff0b28e1229dc5d1aaeeaebee446",
-      "bytes": 1947
+      "sha256": "cecf623889de546650e9529981542dd1bd5461f6f69244df127a8c30e059b0e3",
+      "bytes": 4807
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_08.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_08.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "4940b65c3ca449dedc147e31e5973619b9ab505e216bf127a1c4c893ce6fcbca",
-      "bytes": 2876
+      "sha256": "fa66747411519bff088224b3a068a4780f2d4688ed957d68eb9b9cf424421463",
+      "bytes": 6159
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_a_wh_09.svg",
+      "source_png": "skin-source/official/ui/main_skillas_a_wh_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_a_wh_09.png",
       "raster_width": 72,
       "raster_height": 64,
-      "sha256": "2cbb3dd06f8af9e3f232948c5f218971a9250d325893c84d650eb674cc33b29b",
-      "bytes": 2913
+      "sha256": "0b112f3717e2ea98ba7e8169addbbec7fc735a079ecd758fb8a13e297b75dcaa",
+      "bytes": 5838
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_00.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "2c5e0fe72018124ae7f5732aa17adbd4ba51fe291c84c568d2fbd78a2c3a9597",
-      "bytes": 1728
+      "sha256": "a29346ebc912a2be7c575eaedae98f2918eb77f7ed3e48b4d953e15baef106d7",
+      "bytes": 5059
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_01.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "9b95baa186fd08cc62a824a4d931277efbd1e4ff3f2c98d9031fcd79b91fc082",
-      "bytes": 1143
+      "sha256": "b58e4c3484d6dd0112fef81371b639da64e809384ff29aa2ea83b0848e834821",
+      "bytes": 2756
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_02.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "9538e720979f3828a807623229fc689fffccf32661d1a5c28c19081f94f358c9",
-      "bytes": 1655
+      "sha256": "ae8562f670ff5058f181d61b61b8f4d46a76cb60323a58bd97dc0eebe8f50f7d",
+      "bytes": 5068
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_03.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_03.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_03.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "408337d7a899d88e0853e15b7aa5be85f67087d832de4eca8ed35567a96c857a",
-      "bytes": 1889
+      "sha256": "fddf0e7964b793c5f036cc8a042fbd516f7370d3da7b4fa5d86eeeae22b3374e",
+      "bytes": 4682
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_04.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "d77e5c6a0243e5bd25b70fa20732f2cf8f3d6427d99f1a410e123c37717eb321",
-      "bytes": 1467
+      "sha256": "40f602e9b429854eb85a5e8060d4eee2d37f6a57f388b159a9f105308517d440",
+      "bytes": 4396
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_05.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_05.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "aaad1c60d0f56db16a8c2fb03d44fa9d360596f21be1b57c2ac19660d8906ff6",
-      "bytes": 1665
+      "sha256": "bb6dd1594acc6d561e9c0b9d51bc4a66ee5011d630886575dde38bb15bdf19d8",
+      "bytes": 4729
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_06.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_06.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "d7f34bb7291dd3531c29aa30c1cf813248b79e6929f6d9ee122de50defa5c6ea",
-      "bytes": 1895
+      "sha256": "7772c0556c00d2b8dd680eaf783408645f5e14a49272d0c90cd4ba158815a13f",
+      "bytes": 5348
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_07.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_07.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_07.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "d0193cf458e01d2772412369a698c6856ea8949d16a0d55ec2f491fadf9c5fc4",
-      "bytes": 1338
+      "sha256": "9f88ca29fafb4865adcfb605a1ea6748817630e4711133c24a337a14c9c54440",
+      "bytes": 4361
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_08.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_08.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_08.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "1239ad91b1658d8820d8d77e1f605a28e02707b409ea570742045bdccd62af2c",
-      "bytes": 1863
+      "sha256": "c58ac27815cffbd05549c507e384fc5d7c45af351f614a43a168488f8f3924da",
+      "bytes": 5769
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_b_09.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_b_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_09.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_b_09.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "a394163d4f19608aee48d720dbc23c2098f763e8b4e7fc17bd6aba9760000f99",
-      "bytes": 1900
+      "sha256": "9b332f4ef5228f4a26c323c56ad272fbb1402c33060cc46895eb07596204c414",
+      "bytes": 5447
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_00.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_h_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_00.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_h_00.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "0d664c8ad699dc10f5eb94be86ba6a41e407f1b9d233d41800bbb3cb347e9ee2",
-      "bytes": 1740
+      "sha256": "da4c25959ef2010d1db2f6055a75111d0f95201d4cb10c1fd397509f750d1cea",
+      "bytes": 5048
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_01.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_h_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_01.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_h_01.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "51e9c7e41743be6fb454e608aa730632284b7c53231f5ba3942661b0cc6cdd02",
-      "bytes": 1146
+      "sha256": "c6476c1ca08a79aef73c58d2f8eb78d1e07d4037eabe393277fc931f3d9e0d5d",
+      "bytes": 2781
     },
     {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_02.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_h_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_02.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/main_skillas_b_h_02.png",
       "raster_width": 40,
       "raster_height": 64,
-      "sha256": "1e33f552a4a35db78d46b62f435ef5c52c0ae756db85068645cfe79577895d41",
-      "bytes": 1622
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_03.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_03.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "aab03e3dc8b2edbb0f40af80af86ca9fcdd84ab043e32ef32f7742d127d38f4b",
-      "bytes": 1875
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_04.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_04.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "5f9cd6abfcd2bbea810761553ec5414c2869d707a3aebd6d5aefd387e86816f1",
-      "bytes": 1463
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_05.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_05.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "718be73b7253987cf9b95458a25327357966bc6f4c8c3492cf2b73c1f990613e",
-      "bytes": 1634
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_06.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_06.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "40decf145913f4b49aeb22c7f75bbd5ed935d6de7c49a1c34d49b68f6f6dd446",
-      "bytes": 1889
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_07.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_07.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "e1020f72cabea00b10831112f79ee9beea584240218404491d2884febeee07b9",
-      "bytes": 1328
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_08.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_08.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "e0ed67995fbd617a7334343fe945ded87868ed63141e3ad1db2a1a6cb20dc8b9",
-      "bytes": 1846
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_h_09.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_h_09.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "b03646013e7ba3173e9017d208a611f822d778e2688d1b8913cd0b9e63c4145c",
-      "bytes": 1888
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_00.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_00.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "0318a0df6f64f56b4d2415e5e9195fcab104519d53e4b9001c3c3143db4c7fd5",
-      "bytes": 1753
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_01.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_01.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "0d09bcb1c2e99a5dbbc09052e17b58099afec3c5bd492ab5f1397a0d4b7de5b1",
-      "bytes": 1121
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_02.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_02.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "04bc128d095e7c21cc1d6390e9f6dd3734fc1563d5eba3e87abde1c9836505cf",
-      "bytes": 1673
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_03.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_03.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "91fb0b8475321dde0ef796ba17531007a19c7f463aeb790572f48a9c567279f4",
-      "bytes": 1871
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_04.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_04.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "f953ce484ec894cba8df9050a1c5191d923a50c1c53da15e60b80ee45890f07e",
-      "bytes": 1462
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_05.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_05.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "3f621eecfc3a2a39deab348a862d7fad77fb86d5733944402e3804147ee1c83f",
-      "bytes": 1667
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_06.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_06.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "583a71b59f981b596ccc5aaa94480d134d3fde989a97c84642286ecf4a6d6564",
-      "bytes": 1916
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_07.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_07.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "c43f5aa156f28ad79c3bfd095cf1a9259275efd2c1ae70efcb745e3a5313e5c7",
-      "bytes": 1331
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_08.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_08.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "04c9542c258bd1a6acf857d5df362ec1689e12de20cc5691f4c25d4534479bb8",
-      "bytes": 1880
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_m_09.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_m_09.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "d71b85a3a4685973f193a271ae67993ff44a85941b6e998a1b0df478d18da4af",
-      "bytes": 1914
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_00.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_00.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "0c0c1f2a7d2d568c49e1b5599b0b1e7721dee60b1f4a66103ec72e98c8354517",
-      "bytes": 1767
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_01.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_01.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "4c38c0ad49209e9cc6b965dda35470c69c69d9538b203545cf9429e1956b24dd",
-      "bytes": 1153
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_02.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_02.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "39e5bad3f284f777c88b1b64a503925cb47eaa6b62e17748d954b14c1b2993b4",
-      "bytes": 1677
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_03.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_03.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "f203d019f8aacb9fe75e49397a704cdec6d85c711af6a17d111c88743a9b5982",
-      "bytes": 1887
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_04.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_04.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "b59a2996cd54ad3e70061d99f6a5cf8e6e01d0ffdd5e50d0da3dbf0695d99add",
-      "bytes": 1467
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_05.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_05.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "a7748a6b760c1a147e43a8c4fb455497f386d5d31d1dd07635e2da3912d24dbf",
-      "bytes": 1663
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_06.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_06.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "bdee48131d28d6970a7cd817b771c39a8faa300296d71333e86709f841b382a2",
-      "bytes": 1935
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_07.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_07.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "116c0ff53d2d3bf6c15af8b890b77b3375ec9209789f5335286815ac6247b2f6",
-      "bytes": 1350
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_08.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_08.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "ffa369d603284b19acd5ee92e480da0654e4bf0aac8ae15eac7133baab7ff1d6",
-      "bytes": 1908
-    },
-    {
-      "source_svg": "viewer/www/ui/main_skillas_b_wh_09.svg",
-      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_09.png",
-      "raster_width": 40,
-      "raster_height": 64,
-      "sha256": "e6bac950d15cd13882f81a8a85a6dbf3977007ac601d31c423c5f2f0ad9a48bd",
-      "bytes": 1905
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_00.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_00.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "b466f275244d2ac89a877844ae4b98ce00e36bb5358842dbd580078a5f50fb3e",
-      "bytes": 749
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_01.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_01.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "ca0661e0f5aa420f233faa0e7a23883fb8cb575fd6f62139f6269fa4535d3f42",
-      "bytes": 795
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_02.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_02.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "1ce7246c4ea1549c9471218aa316664c4627d415919fc5aa08b2cc8003fee49a",
-      "bytes": 669
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_03.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_03.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "05933002d519431436139e16e5be6f3755377f7ce1b2bfb62da6942028962501",
-      "bytes": 1102
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_04.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_04.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "774e2163fb77c19d6f1922f9a090bb2e0cfbdf3dac36a829a415d05357d5fe42",
-      "bytes": 1239
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_05.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_05.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "5c25dabe772773cbfa4e9b416e72ee9ae2ca498699d5b985cf499c59ea9f4c20",
-      "bytes": 1193
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_06.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_06.png",
-      "raster_width": 38,
-      "raster_height": 20,
-      "sha256": "c44322579c98219d31455e0615f4a092cae92dc2751657379e7c30f0edd3c1e3",
-      "bytes": 773
-    },
-    {
-      "source_svg": "viewer/www/ui/match_card_rank_base.svg",
-      "output": "player/app/src/main/assets/ui/match_card_rank_base.png",
-      "raster_width": 92,
-      "raster_height": 24,
-      "sha256": "5717a94ce084ca9d93ec235f0c17f8772efc32394d7c4c7991e26722700ff6fe",
-      "bytes": 1395
-    },
-    {
-      "source_svg": "viewer/www/ui/mj_none.svg",
-      "output": "player/app/src/main/assets/ui/mj_none.png",
-      "raster_width": 424,
-      "raster_height": 424,
-      "sha256": "1be58321f3b07374d242275a4957ff85cac577d80905a731bc8eea6c3d858085",
-      "bytes": 29693
-    },
-    {
-      "source_svg": "viewer/www/ui/mjs_none.svg",
-      "output": "player/app/src/main/assets/ui/mjs_none.png",
-      "raster_width": 240,
-      "raster_height": 240,
-      "sha256": "6058aa2cd4127de44318ce54edd585f6eb96235bc683d2d2b71b9d5cb91d5ca0",
-      "bytes": 15229
-    },
-    {
-      "source_svg": "viewer/www/ui/record_word.svg",
-      "output": "player/app/src/main/assets/ui/record_word.png",
-      "raster_width": 264,
-      "raster_height": 48,
-      "sha256": "d70aaf9f605faba3d6104629859ae2985ce8717f379215043ca42c623c9319c7",
-      "bytes": 10302
-    },
-    {
-      "source_svg": "viewer/www/ui/result_base.svg",
-      "output": "player/app/src/main/assets/ui/result_base.png",
-      "raster_width": 752,
-      "raster_height": 1272,
-      "sha256": "03448792f3f979b4b6e5c2193d4bc44629a6e787a140ffe6327d62427e6ce822",
-      "bytes": 60125
-    },
-    {
-      "source_svg": "viewer/www/ui/result_base_01.svg",
-      "output": "player/app/src/main/assets/ui/result_base_01.png",
-      "raster_width": 752,
-      "raster_height": 496,
-      "sha256": "27b52fd6b5690817c5725a487b56e4b3a8042275386f29c1a55a54b15f6916ca",
-      "bytes": 64594
-    },
-    {
-      "source_svg": "viewer/www/ui/result_rank_l_00.svg",
-      "output": "player/app/src/main/assets/ui/result_rank_l_00.png",
-      "raster_width": 280,
-      "raster_height": 140,
-      "sha256": "aab3b2bc7e785868192ac2642ab4dd8b1a8f68c9da61b5fcfa7f31d7a9197aef",
-      "bytes": 5950
-    },
-    {
-      "source_svg": "viewer/www/ui/result_rank_l_01.svg",
-      "output": "player/app/src/main/assets/ui/result_rank_l_01.png",
-      "raster_width": 280,
-      "raster_height": 140,
-      "sha256": "5eb7720fff7b3a205b8bdc38765d435441b5419d8b3a3583378b3b1272cfd41d",
-      "bytes": 6057
-    },
-    {
-      "source_svg": "viewer/www/ui/result_rank_l_02.svg",
-      "output": "player/app/src/main/assets/ui/result_rank_l_02.png",
-      "raster_width": 280,
-      "raster_height": 140,
-      "sha256": "6f72c92e833d7fe964b73b95cdd151b076665de6b0ee189e47a76b1a9bb260d1",
+      "sha256": "a9f64f65de2c8092fb89ea43656e73ed2d9fa401e1349619189f59b4233ee066",
       "bytes": 5032
     },
     {
-      "source_svg": "viewer/www/ui/result_rank_l_03.svg",
-      "output": "player/app/src/main/assets/ui/result_rank_l_03.png",
-      "raster_width": 280,
-      "raster_height": 140,
-      "sha256": "72d15bdedf28e2b91379ac205d7180aac23cfe6138d0902c68127ec1d20f3649",
+      "source_png": "skin-source/official/ui/main_skillas_b_h_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_03.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_03.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "ad9edaf7577811ef9228f765b5e05bdb13d620b3ff8386ed7e32967090e91a78",
+      "bytes": 4646
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_h_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_04.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_04.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "babe0594406f801dd9f1ab96ccad12220628e2828b131b7ce601e75348aad967",
+      "bytes": 4379
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_h_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_05.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_05.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "9f8687cbb720d8695c72cb5673375eb7f181a91603c34296b1ca8dffe77d2662",
+      "bytes": 4697
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_h_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_06.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_06.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "ac337063f6f36117aa02156f826091165cb43a84b58a81a449b1081a236229f0",
       "bytes": 5324
     },
     {
-      "source_svg": "viewer/www/ui/result_rank_l_04.svg",
+      "source_png": "skin-source/official/ui/main_skillas_b_h_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_07.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_07.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "91223e3b0e66412e00aaa7934dbe74c0b9ff54f8a9e10ad5591f4d6f26c59c70",
+      "bytes": 4347
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_h_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_08.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_08.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "69cbcef492169b6de267b2975e4bbdc3aea43ba35a58ccf8712148adfb874ce9",
+      "bytes": 5753
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_h_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_09.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_h_09.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "888c24675cc835a430007dbf762077f486c380fc13a7d85eb6b1ab729954d907",
+      "bytes": 5420
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_00.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_00.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "47f66406eea8aad39e3848912afa03c67712a3999212eb72c73e8ab50fb05cdb",
+      "bytes": 5030
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_01.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_01.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "40e9af6e15717e321f4049fd01ea423e701aa46ecbf3cdc72fe223a86ea403bb",
+      "bytes": 2808
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_02.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_02.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "230e42364b119f4b90f66dc591830e8978a8250e4a44e5ea48ba59abbe8b36a3",
+      "bytes": 5013
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_03.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_03.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "40580d523c9a880023da95d4b619af5be8526aff0f56670a4abf38c3706360ba",
+      "bytes": 4629
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_04.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_04.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "728d19a01c340ba690f094df47d3c716beae4b67d3d860a7cf0fb2191977f79f",
+      "bytes": 4379
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_05.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_05.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "8b770fec37e677cc6ee1a73544e6f27d26a0ee23d562dd56ae9028ae5d74e8fa",
+      "bytes": 4671
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_06.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_06.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "2dd1f9e35c3885d5e2d0655acf78abe88d8c56385bf7a7160d1aad113d1680cd",
+      "bytes": 5287
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_07.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_07.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "3f3eabb338e09c1d6bf9d9b9345d4da9e6f88ecf0bbc0d73b6fb4fc03e3ec544",
+      "bytes": 4320
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_08.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_08.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "51db6c11b07f5129cc057c29bd04277d5b576d25544e6c0a8d55c1a838de917f",
+      "bytes": 5706
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_m_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_09.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_m_09.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "916924776befe6c9480416cc3591c203578e8f7030b0bb1680b6a3d127d10821",
+      "bytes": 5410
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_00.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_00.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "ee26c73fd91d221acf4cdb2fcd8b9ad2b516e617e8bc52c889a7ca76eb3a3dec",
+      "bytes": 4914
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_01.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_01.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "c1a158fa16b16ac2d9dfe863688525aadff6c9e9a367ab5faa737657b19baebb",
+      "bytes": 2797
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_02.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_02.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "bcfe156cfd0362d9b3c2a319a9b77719b3b7f7a1df198192da43d0cc2d96b12d",
+      "bytes": 4919
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_03.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_03.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "0e14928da0ffbbcd403a010c1eebbf7cec376872220eead3b34e2a7a16d76866",
+      "bytes": 4544
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_04.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_04.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "f783a709aa3a700f0295c88b0ba6408a9ab7d3c92dfaa92824882231abac33db",
+      "bytes": 4304
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_05.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_05.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "6a411e31d66ddf0b54d0ec20d669c1b66b7c609aa4c47175f1eec8fe27744d76",
+      "bytes": 4589
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_06.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_06.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "88a0fcf043515e6db84238a31316d21d328329687a299a2bfae575337058aff9",
+      "bytes": 5207
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_07.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_07.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "90c3b6666c9e167b512715b39baddc606521f5b0e6e7cfaeada14d73ead8e25d",
+      "bytes": 4265
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_08.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_08.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "7fa4aabb1980c22597e9248bbcbfdba21f4ad2d83914990ba1cebf9bdf779633",
+      "bytes": 5622
+    },
+    {
+      "source_png": "skin-source/official/ui/main_skillas_b_wh_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_09.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/main_skillas_b_wh_09.png",
+      "raster_width": 40,
+      "raster_height": 64,
+      "sha256": "2fe1fe9bc969c3c97926dd9a632f759a143a2e5556ccc72e39d1f97093370611",
+      "bytes": 5315
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_00.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_00.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_00.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "d7e927f24dfd155e031904788a22eaed06b49fe91406186093f1ad4b6bf789ee",
+      "bytes": 856
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_01.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_01.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_01.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "fed4bb09ca3e5d65facbec476ed8ba95cb7df376f1ecf1f0e893aa96c890d29a",
+      "bytes": 852
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_02.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_02.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_02.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "1cca481fb9275003b028ef1e750ac4fd3106fbb6bd3850e6a3166bc94d16ab43",
+      "bytes": 761
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_03.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_03.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_03.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "ce4a9821abc3b3be6a6f1f600a8673b71bbdf18aea18cd16dc37e61a0a73d799",
+      "bytes": 1229
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_04.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_04.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_04.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "05f2554a9ad7cc050acd187a96ccc21eb1bf498a4993c92ffcede355a1a45ecc",
+      "bytes": 1676
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_05.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_05.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_05.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "1bf9e566cf4dce0bf28fc422e1813527edd2e2cdc1a2eed33cd162d9fd49c282",
+      "bytes": 1820
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_06.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_06.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_06.png",
+      "raster_width": 38,
+      "raster_height": 20,
+      "sha256": "9df6d205fc9a0e3b109759a51abec6fcce393975b21ec5ad740ec93f007e5a58",
+      "bytes": 848
+    },
+    {
+      "source_png": "skin-source/official/ui/match_card_rank_base.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_base.png",
+      "conversion": "trim-scale-1x",
+      "output": "player/app/src/main/assets/ui/match_card_rank_base.png",
+      "raster_width": 92,
+      "raster_height": 24,
+      "sha256": "f6a1f94db722237f117b58bae894f8c1d987b0ddec60630a3464b172b991614e",
+      "bytes": 1765
+    },
+    {
+      "source_png": "skin-source/official/ui/mj_none.png",
+      "source_origin": "RB_悠久/assets/cmn/mj_none.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/mj_none.png",
+      "raster_width": 424,
+      "raster_height": 424,
+      "sha256": "56cf84d57aed02c48ef2a38ebfc28c98eb33adac7f092c69f132f184ec082746",
+      "bytes": 198988
+    },
+    {
+      "source_png": "skin-source/official/ui/mjs_none.png",
+      "source_origin": "RB_悠久/assets/cmn/mjs_none.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/mjs_none.png",
+      "raster_width": 240,
+      "raster_height": 240,
+      "sha256": "b352d611ee5264205141c2aeb57cfa65e49caf8ccbad69f90d08427e913ea7b1",
+      "bytes": 72980
+    },
+    {
+      "source_png": "skin-source/official/extras/record_word.png",
+      "source_origin": "RB_悠久/assets/result/sc_newrecord_00.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/record_word.png",
+      "raster_width": 264,
+      "raster_height": 48,
+      "sha256": "561efd8ce4d402ffd136e59b9026dec228b57a4c35a4dee44fa559c8f34db66a",
+      "bytes": 31572
+    },
+    {
+      "source_png": "skin-source/official/ui/result_base.png",
+      "source_origin": "RB_悠久/assets/result/result_base.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_base.png",
+      "raster_width": 752,
+      "raster_height": 1272,
+      "sha256": "0c6459d7a6871b2e887dca15c7af15f884949d9c28e10e5836867233e4c2b891",
+      "bytes": 502610
+    },
+    {
+      "source_png": "skin-source/official/ui/result_base_01.png",
+      "source_origin": "RB_悠久/assets/result/result_base_01.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_base_01.png",
+      "raster_width": 752,
+      "raster_height": 496,
+      "sha256": "ed75c59a6923ae3c5fec3efa13dc0ec63713d650836e0b2a9ca74f9436c282dc",
+      "bytes": 333836
+    },
+    {
+      "source_png": "skin-source/official/ui/result_rank_l_00.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_00.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_rank_l_00.png",
+      "raster_width": 280,
+      "raster_height": 140,
+      "sha256": "84a8cec6b96035f56c243c91557373d95ea694856d2e09bfe37a45153d1c9495",
+      "bytes": 21132
+    },
+    {
+      "source_png": "skin-source/official/ui/result_rank_l_01.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_01.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_rank_l_01.png",
+      "raster_width": 280,
+      "raster_height": 140,
+      "sha256": "79a370f0a971bebbf920f92194ead0d0341a5539996c7e5a508f0c6b1a7b7669",
+      "bytes": 20536
+    },
+    {
+      "source_png": "skin-source/official/ui/result_rank_l_02.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_02.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_rank_l_02.png",
+      "raster_width": 280,
+      "raster_height": 140,
+      "sha256": "dddd539cbe109b5fd227732b43a1d61ad554413f363b09457949e2470dfea954",
+      "bytes": 20124
+    },
+    {
+      "source_png": "skin-source/official/ui/result_rank_l_03.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_03.png",
+      "conversion": "trim-scale",
+      "output": "player/app/src/main/assets/ui/result_rank_l_03.png",
+      "raster_width": 280,
+      "raster_height": 140,
+      "sha256": "fbd6ef742ab4e63b94e1387dc00279a17605a7b472313c8e7184fc8bc692b5a0",
+      "bytes": 33643
+    },
+    {
+      "source_png": "skin-source/official/ui/result_rank_l_04.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_04.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_rank_l_04.png",
       "raster_width": 280,
       "raster_height": 140,
-      "sha256": "12ee21fcf63882133fa893cee7249a8011962aa19ab60fc7ae37a32be50865e9",
-      "bytes": 9646
+      "sha256": "5dbe7888bfeb6d3169e19cd3339885281d2862cc566bbc40edc71966fc4263a7",
+      "bytes": 46955
     },
     {
-      "source_svg": "viewer/www/ui/result_rank_l_05.svg",
+      "source_png": "skin-source/official/ui/result_rank_l_05.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_05.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_rank_l_05.png",
       "raster_width": 280,
       "raster_height": 140,
-      "sha256": "2d8e36e462b2bfd1c6e8319c64da7ee1efcb24b8f8ec17230ab872300a6d431a",
-      "bytes": 8767
+      "sha256": "04ec1858d7a57b79287d6620993f1ab944d1435a4929bddb0cf696037b93a84a",
+      "bytes": 50983
     },
     {
-      "source_svg": "viewer/www/ui/result_rank_l_06.svg",
+      "source_png": "skin-source/official/ui/result_rank_l_06.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_06.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_rank_l_06.png",
       "raster_width": 280,
       "raster_height": 140,
-      "sha256": "8f186baec947ce1062759ec4f320a6620cbc6ad960075dca1d2485a1a418431e",
-      "bytes": 6504
+      "sha256": "2a29bfc3806b14793991729328b09417c428ec62391f65de0b2027fb1f8a1620",
+      "bytes": 21819
     },
     {
-      "source_svg": "viewer/www/ui/result_rival_blue.svg",
+      "source_png": "skin-source/official/ui/result_rival_blue.png",
+      "source_origin": "RB_悠久/assets/result/result_rival_blue.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_rival_blue.png",
       "raster_width": 700,
       "raster_height": 78,
-      "sha256": "c7a4965711cef5a6250a1ee90901e6381fafcf00a69afe993e8a43429ad0cfe8",
-      "bytes": 7265
+      "sha256": "9afa4a32908ae45d20a4f1a20388e2c26768dcb8d60404f4038b87f456f2749c",
+      "bytes": 57296
     },
     {
-      "source_svg": "viewer/www/ui/result_rival_red.svg",
+      "source_png": "skin-source/official/ui/result_rival_red.png",
+      "source_origin": "RB_悠久/assets/result/result_rival_red.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_rival_red.png",
       "raster_width": 700,
       "raster_height": 78,
-      "sha256": "7f7734ab40b625de3e51301ac9571029af00b992f23db0a04eed4ce5df9eef4f",
-      "bytes": 7252
+      "sha256": "6c15bf35b463eb8b99195e8f2397f144c346d5687d79dc4d524ccb9717c36e2c",
+      "bytes": 53727
     },
     {
-      "source_svg": "viewer/www/ui/result_title_clear.svg",
+      "source_png": "skin-source/official/extras/result_title_clear.png",
+      "source_origin": "RB_悠久/assets/result/clear_font_all.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_title_clear.png",
       "raster_width": 460,
       "raster_height": 188,
-      "sha256": "57c6e7fe1fbfef54b510c818158dacf85abac5e27bd849a1a5b3fa45996c7c0a",
-      "bytes": 18221
+      "sha256": "0d1e60f73e5d86ad0cdbd2e091dd9756903d25005ace47093670c2ded3b1ba51",
+      "bytes": 80814
     },
     {
-      "source_svg": "viewer/www/ui/result_title_failed.svg",
+      "source_png": "skin-source/official/extras/result_title_failed.png",
+      "source_origin": "RB_悠久/assets/result/failed_font_all.png",
+      "conversion": "pad-232x96-trim-scale",
       "output": "player/app/src/main/assets/ui/result_title_failed.png",
       "raster_width": 460,
       "raster_height": 188,
-      "sha256": "365afcd14f1c044edad08a9d423b1344af8e8ae5a4dcd8d65f58ab244aa0e34f",
-      "bytes": 14810
+      "sha256": "b53b4f337021c65043c40cc9075e69576959ed315061f8fc59a84ba4ac2024b4",
+      "bytes": 52051
     },
     {
-      "source_svg": "viewer/www/ui/result_you_blue.svg",
+      "source_png": "skin-source/official/ui/result_you_blue.png",
+      "source_origin": "RB_悠久/assets/result/result_you_blue.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_you_blue.png",
       "raster_width": 700,
       "raster_height": 78,
-      "sha256": "f24a6b0251966a48d4793a8d7502bb790d6eebfd329d38a1f6a321bb0ac0e859",
-      "bytes": 6521
+      "sha256": "d785bf6db8fb8a4ef64fc4be3a18af837be1a71d1faed8c4379aaec4ba6a9a66",
+      "bytes": 55028
     },
     {
-      "source_svg": "viewer/www/ui/result_you_red.svg",
+      "source_png": "skin-source/official/ui/result_you_red.png",
+      "source_origin": "RB_悠久/assets/result/result_you_red.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/result_you_red.png",
       "raster_width": 700,
       "raster_height": 78,
-      "sha256": "e04bbc2e6ca8082557db51495267b0c268868b6f1e5685b7fb99f8462893ccc0",
-      "bytes": 6566
+      "sha256": "4948405b61c2eaca125cef35627d807e6ebe247f4a0c4da086e9082e3bf91ee6",
+      "bytes": 51236
     },
     {
-      "source_svg": "viewer/www/ui/select_close_bt.svg",
+      "source_png": "skin-source/official/ui/select_close_bt.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_preplay/characard_select/characard_select_ifs/tex/select_close_bt.png",
+      "conversion": "trim-scale",
       "output": "player/app/src/main/assets/ui/select_close_bt.png",
       "raster_width": 448,
       "raster_height": 148,
-      "sha256": "a6350f43265fee087acefdedd6465ca3fdf0d6f6f51dd7dfcfb0857fe8c02876",
-      "bytes": 25921
+      "sha256": "08fa0dc59d85e5c1ede8b4ebe1ee7c92d3abba77b1433eaf48e9db259aab63b7",
+      "bytes": 69811
     }
   ]
 }

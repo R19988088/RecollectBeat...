@@ -191,10 +191,10 @@
 
     <!-- Library errors -->
     <string name="library_error_open_folder">无法打开目录</string>
-    <string name="library_error_song_json_in_folder">所选目录中未找到 song.json</string>
+    <string name="library_error_no_charts_in_folder">所选目录中未找到谱面文件（notes_*.json / .rb）</string>
     <string name="library_error_open_zip">无法打开压缩包</string>
     <string name="library_error_read_zip">无法读取压缩包：%1$s</string>
-    <string name="library_error_song_json_in_zip">压缩包中未找到 song.json</string>
+    <string name="library_error_no_charts_in_zip">压缩包中未找到谱面文件（notes_*.json / .rb）</string>
     <string name="library_error_read_failed">读取失败：%1$s</string>
     <string name="library_error_write_failed">写入失败</string>
     <string name="library_error_not_written">未写入</string>

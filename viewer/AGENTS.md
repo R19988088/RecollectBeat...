@@ -6,7 +6,8 @@ RecollectBeat 的网页端谱面预览与播放验证器。正式游戏的计划
 同一份 `rbchart` / `rbsim` 核心和同一套 wgpu 渲染管线，在浏览器里验证谱面解析、装载、对象运动、
 60 Hz 步进与帧率无关性。网页端默认 AutoPlay，带密度时间轴与 A–B/调速播放条；设置收在右下角
 悬浮面板里。曲包按 `fumens/<歌曲>/{song.json, notes_<难度>.json, cover, audio}` 排布（导入格式，
-见根 `docs/assets.md` §2.1），网页端通过页面内导入（文件夹/ZIP → IndexedDB）或本地服务数据根加载。
+见根 `docs/assets.md` §2.1；`song.json` 可省略，缺失时导入/扫描按目录现状合成），网页端通过页面内
+导入（文件夹/ZIP → IndexedDB）或本地服务数据根加载。
 
 ## 依赖边界
 
@@ -60,9 +61,11 @@ node tests/anim-preview.mjs
  界面皮肤用仓库内自制 SVG（`viewer/www/ui/`），不要把它改回纯色降级。几何色块只是
  atlas 都缺失时的兜底。
 - 曲库的谱面路径相对 `fumens/`，封面/音频按 `library.json` 的 `dir` 白名单提供；没有索引时由
- `song.json` 生成同样的白名单；不要允许任意 `/library/` 路径读取。音频用 WebAudio `AudioBuffer` +
+ 各包目录（有 `song.json` 读清单，缺失时按目录现状合成）生成同样的白名单；不要允许任意 `/library/` 路径读取。音频用 WebAudio `AudioBuffer` +
  `AudioContext.currentTime` 做权威时钟，不要退回 `<audio>.currentTime`（headless/无声设备会停住）。
 - `song.json` 的结构与校验以 `crates/rbchart/src/package.rs` 为准；曲包里的谱面文件名固定为 `notes_<难度>.json`。
+  `song.json` 可省略：`importer.mjs` 的 `inferManifest` 与 `serve.py` 的 `infer_package_manifest` 按目录现状合成，
+  规则与 Android `SongLibrary.kt` 的 `inferManifest` 保持一致（改一处要同步另外两处）。
 - `scripts/serve.py` 只做本地静态服务与数据根白名单映射；静态部署不嵌入数据根，
  内容由页面内导入提供（见 `viewer/README.md` 部署一节）。改前端请求路径时要同步 `serve.py`。
 - 浏览器测试用 Node 自带 WebSocket/fetch，不引入 npm 依赖；默认 ANGLE/SwiftShader 跑 WebGL2；

@@ -113,11 +113,14 @@ A **song pack** is a folder (or a folder inside a `.zip`) matching `crates/rbcha
 
 ```text
 <song-pack>/
-├── song.json            # Required: id, title, artist, bpm, levels, charts, tags, preview
-├── notes_<diff>.json    # Chart file(s) referenced by song.json's charts map
-├── audio.<ext>          # Optional audio track (Vorbis / WAV / etc.)
-└── cover.<ext>          # Optional jacket artwork
+├── notes_<diff>.json    # Chart file(s): notes_basic/medium/hard/special/white_hard.json (at least one)
+├── song.json            # Optional metadata (id, title, artist, bpm, levels, charts, tags, preview);
+│                        #   synthesized from the folder on scan/import when missing
+├── audio.<ext>          # Optional audio track (.ogg / .wav / .m4a)
+└── cover.<ext>          # Optional jacket artwork (.png / .jpg / .jpeg / .webp)
 ```
+
+**`.rb` packs (REFLEC BEAT plus)**: `.rb` files (or folders / `.zip` archives containing them) can be imported directly. Entries are decrypted in place (Blowfish-CBC envelope, K1/K2 keys; plain entries are read as-is), `info` (XML plist) and `note_bas/med/har` (RBFF binary, v6/7 and v14 with slides) are parsed, and the result is converted into a standard pack folder: `song.json` generated from `info`, `notes_basic/medium/hard.json`, `audio.m4a` (the `bgm` M4A/AAC track) and `cover.png` (`artwork2x` or `artwork`). `.rb` files whose entries use an unknown third-party wrapper (e.g. `=RBHOT=`) fail that file only and are reported in the import result.
 
 A **skin pack (`.zip`)** can override any subset of the built-in visuals (with automatic 3-tier fallback: *Imported → Built-in Art → Procedural Geometry*):
 

@@ -9,15 +9,15 @@ export function uiUrl(name) {
   return '/skin/ui/' + encodeURIComponent(name) + '.png';
 }
 
-// In-repo original SVG chrome lives next to the page under /ui/. It is the fallback for
-// every exported arcade PNG: CSS layers the SVG underneath the PNG, and <img> elements get
-// an error handler here that swaps the URL suffix. Anything that never loads the arcade
-// export still renders the same parchment/orb look.
+// In-repo official-chrome PNGs live next to the page under /ui/ (atlas.svg stays SVG).
+// They are the built-in fallback for every exported arcade PNG: CSS layers the /ui PNG
+// underneath /skin/ui PNG, and <img> elements get an error handler here that swaps the
+// URL folder. Anything that never loads an exported skin still renders the official look.
 export function installUiFallback(img) {
   img.addEventListener?.('error', () => {
     const src = img.src;
     if (src.endsWith('.png')) {
-      img.src = src.replace(/\/skin\/ui\/([^/]+)\.png$/, '/ui/$1.svg');
+      img.src = src.replace(/\/skin\/ui\/([^/]+)\.png$/, '/ui/$1.png');
     }
   }, { once: true });
 }

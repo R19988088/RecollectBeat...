@@ -108,11 +108,23 @@
 
 ```text
 <曲包目录>/
-├── song.json            # 必需：id、title、artist、bpm、levels、charts 等元数据
-├── notes_<难度>.json    # 谱面 JSON（由 song.json 的 charts 字段引用）
-├── audio.<ext>          # 可选音频文件（Vorbis / WAV 等）
-└── cover.<ext>          # 可选曲绘封面
+├── notes_<难度>.json    # 谱面 JSON（规范名 notes_basic/medium/hard/special/white_hard.json，至少一个）
+├── song.json            # 可选元数据：id、title、artist、bpm、levels、charts 等；缺失时扫描/导入按目录自动生成
+├── audio.<ext>          # 可选音频文件（.ogg / .wav / .m4a）
+└── cover.<ext>          # 可选曲绘封面（.png / .jpg / .jpeg / .webp）
 ```
+
+**`.rb` 曲包（REFLEC BEAT plus）**：也可以直接把 `.rb` 文件（或装有 `.rb` 的目录 / `.zip`）导入。应用会就地解密条目（Blowfish-CBC 信封，K1/K2 两套密钥，明文条目照原样读取）、解析 `info`（XML plist）与 `note_bas/med/har`（RBFF 二进制，含 v6/7 与带 slide 的 v14），并转成上面的标准曲包目录：
+
+```text
+<曲名>/
+├── song.json            # 由 info 生成：id=ID、title=MusicName、artist=ArtistName、levels=Basic/Medium/Hard
+├── notes_basic/medium/hard.json   # RBFF → 社区谱面 JSON（format type 14；RB plus slide 对象 → type 3）
+├── audio.m4a            # bgm（ftyp M4A/AAC）
+└── cover.png            # artwork2x 优先，回退 artwork
+```
+
+无法解开的 `.rb`（例如条目被 `=RBHOT=` 第三方封装包裹的包）会在导入结果里报错并跳过，不影响同批其它曲目。
 
 **皮肤包（`.zip`）** 支持按需覆盖任意贴图或外部动画（运行时三级降级：*玩家导入 → 内置自绘 → 程序化几何*）：
 

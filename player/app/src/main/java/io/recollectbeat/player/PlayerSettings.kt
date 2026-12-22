@@ -178,7 +178,7 @@ data class PlayerSettings(
             simBeam = prefs.getBoolean("sim_beam", true),
             simBeamColor = prefs.getInt("sim_beam_color", 0xFFC833),
             skipReadyPanel = prefs.getBoolean("skip_ready_panel", false),
-            hitSound = prefs.getString("hit_sound", "") ?: "",
+            hitSound = prefs.getString("hit_sound", BUNDLED_DEFAULT_HIT_SOUND) ?: "",
             judgeTextSize = prefs.getInt("judge_text_size", 100)
                 .coerceIn(JUDGE_TEXT_SIZE_MIN, JUDGE_TEXT_SIZE_MAX),
             judgeTextPos = prefs.getInt("judge_text_pos", 50)
@@ -245,11 +245,39 @@ private val AUDIO_EXTS = setOf("ogg", "wav", "mp3", "flac", "m4a", "aac")
 /** Directory contract root for user sounds (docs/assets.md). */
 fun sfxDir(context: Context): File = File(context.filesDir, "sfx")
 
+/** Fresh installs start on the first bundled ReflecBeat Next shot set (see [seedBundledHitSounds]). */
+internal const val BUNDLED_DEFAULT_HIT_SOUND = "RBplus DEFAULT1"
+private const val BUNDLED_HIT_ROOT = "sfx/rbnext"
+
+/**
+ * Unpacks the ReflecBeat Next official shot sets bundled in `assets/sfx/rbnext/<SET>/`
+ * (`just/great/good/rival.m4a`, 33 sets) into `files/sfx/hit/RBplus <SET>/` once, where
+ * [scanHitSounds] and [installHitSfx] treat them like any imported hit family.
+ */
+internal fun seedBundledHitSounds(context: Context) {
+    val root = File(sfxDir(context), "hit").apply { mkdirs() }
+    val sets = runCatching { context.assets.list(BUNDLED_HIT_ROOT)?.toList() ?: emptyList() }
+        .getOrDefault(emptyList())
+    for (set in sets) {
+        val dir = File(root, "RBplus $set").apply { mkdirs() }
+        for (grade in listOf("just", "great", "good", "rival")) {
+            val out = File(dir, "$grade.m4a")
+            if (out.isFile && out.length() > 0) continue
+            runCatching {
+                context.assets.open("$BUNDLED_HIT_ROOT/$set/$grade.m4a").use { input ->
+                    out.outputStream().use { input.copyTo(it) }
+                }
+            }.onFailure { Log.w(TAG, "bundled hit sfx missing: $set/$grade", it) }
+        }
+    }
+}
+
 /**
  * Hit sound choices in `files/sfx/hit/`: every entry — family directory or single audio
  * file — shows by name without extension (docs/assets.md). Sorted, case-insensitive.
  */
 fun scanHitSounds(context: Context): List<String> {
+    runCatching { seedBundledHitSounds(context) }
     val root = File(sfxDir(context), "hit")
     if (!root.isDirectory) return emptyList()
     return root.listFiles()
@@ -312,6 +340,7 @@ private fun hitVariant(root: File, name: String, grade: String): File? {
  * thread, so call this from an IO dispatcher.
  */
 internal fun installHitSfx(context: Context, hitSound: String = ""): HitSfxInstallResult {
+    seedBundledHitSounds(context)
     val keys = ArrayList<String>()
     val paths = ArrayList<String>()
     val fallbackPaths = HashMap<String, String>()

@@ -119,12 +119,14 @@ Gradle 把仓库根 `assets/` 整体打进 APK assets（aapt ignore 掉皮肤构
 ## 屏幕结构（A2）
 
 `MainActivity` 用密封类 Screen 状态机（Select ↔ Play），不用 Navigation 库。`SelectScreen`：
-扫描应用私有目录 `files/songs/`（`context.filesDir/songs`）的曲包（`song.json` 目录，格式见
-docs/chart-format.md §2.6）。曲库、皮肤、打击音都用私有目录：HyperOS 3 对应用自己的
+扫描应用私有目录 `files/songs/`（`context.filesDir/songs`）的曲包（含规范名为 `notes_basic/medium/hard/special/white_hard.json`
+谱面文件的目录，格式见 docs/chart-format.md §2.6；`song.json` 可省略——扫描发现缺失时按目录现状合成
+并写回包目录：id/title=目录名，charts=实际存在的规范谱面，audio/cover 按扩展名自动挑，levels/type4/bpm/tags
+不猜；已有 `song.json` 永不覆盖）。曲库、皮肤、打击音都用私有目录：HyperOS 3 对应用自己的
 `Android/data/<pkg>` 外部目录返回 EACCES，`getExternalFilesDir` 不可用（见 `SongLibrary.kt` 的
 `songsDir`）。
 曲库布局是固定一层文件夹：`files/songs/<分类>/<曲包>`；根目录下的曲包是「未分类」视图（没有
-物理文件夹），含 `song.json` 的目录优先算曲包而不是文件夹。扫描在根目录只看两层，损坏曲包
+物理文件夹），含规范谱面文件（或 `song.json`）的目录优先算曲包而不是文件夹。扫描在根目录只看两层，损坏曲包
 跳过；`SongEntry` 带 `tags/bpm`（BPM 缺失时扫描从谱面头 4KB 惰性读出）。浏览元数据只有
 统一的 `tags`（世代名、种类名与自由标签同列），不再解析旧的 `version_name`/`genre`/`genre_id`。
 选歌默认显示全库曲目（卡片带文件夹角标），卡片网格底部的横向拖动条可快速拖到任意列；关闭
@@ -135,8 +137,10 @@ docs/chart-format.md §2.6）。曲库、皮肤、打击音都用私有目录：
 在「筛选」面板：等级区间、BPM 区间（填一个数即该值）、成绩（未游玩/已游玩/评价≥档位）、
 标签（曲库实际出现的 tags）、曲师包含；排序为标题/曲师/等级/成绩评价/BPM。搜索框旁的「全库」
 开关同时切换全库/当前文件夹视图与搜索、筛选的作用范围（全库结果带文件夹角标）。
-Import 走 SAF：目录导入在所选树下 3 层内找曲包，zip 按 `song.json` 定位曲包根；两者都按
-导入页的目标归类——自动分类依据可选标签（首个 tag）/曲师/不分类，或指定已有文件夹、
+Import 走 SAF：目录导入在所选树下 3 层内按规范谱面文件（或 `song.json`）找曲包，zip 按
+`song.json` / 规范 `notes_*.json` 定位曲包根（包根内嵌套的目录归入该曲包，不算独立曲包）；导入只拷
+文件、不写 `song.json`，由导入完成后自动触发的扫描合成。两者都按
+导入页的目标归类——自动分类依据可选标签（首个 tag）/曲师/不分类（无 `song.json` 的包没有标签，落未分类），或指定已有文件夹、
 新建文件夹、未分类（根）。「整理曲库」把根目录曲包按同一依据移进分类文件夹（已分类的不动，
 不覆盖同名目标）；详情面板下可把当前曲包移动到任一文件夹或新建。卡片网格 322:152、详情面板
 752:270，槽位百分比布局不变；等级数字字形 `main_difas_*_NN` 以 0 起算，Lv.1 取 `_00`，Lv.13 取 `_12`。曲卡和详情面板共用 `levelGlyph`。

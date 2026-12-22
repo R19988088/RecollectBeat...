@@ -14,6 +14,9 @@ symphonia = { version = "=0.5.4", default-features = false, features = [
     "vorbis",
     "wav",
     "pcm",
+    # Reflec Beat plus `.rb` songs carry M4A (AAC-LC) audio.
+    "aac",
+    "isomp4",
 ] }
 
 # Android: cpal's AAudio backend only requests the low-latency performance mode

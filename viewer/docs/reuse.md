@@ -16,7 +16,7 @@ viewer 不是正式游戏，唯一的目的是把正式游戏的**核心技术�
 | 音频 | WebAudio `AudioBuffer` 播放、`AudioContext.currentTime` | 解码、混音、AAudio 输出 | `rbaudio`：`decode_file`/`Mixer`/`Output`（DAC 锚点）；打击音按 `rbsim` 判定日志触发 |
 | 输入 | 鼠标/多点触摸（Game 模式） | 触摸硬件时间戳 → `PointerEvent` → 应生效的逻辑步 → 每步触点集 | `rbviewer-core::PointerTracker` 已实现，`Playback::advance_to_with_input` 原样复用；壳只负责取时间戳与像素→逻辑坐标（`layout::playfield_to_logical`） |
 | UI | DOM（曲库、播放条、设置面板） | 原生/自绘 UI | 不复用 |
-| 曲包导入 | `viewer/www/importer.mjs` + IndexedDB | `SongLibrary.kt`（SAF/ZIP） | 同一 `song.json` 包契约（见 `docs/assets.md` §2.1）；两端均为本机导入不上传 |
+| 曲包导入 | `viewer/www/importer.mjs` + IndexedDB | `SongLibrary.kt`（SAF/ZIP） | 同一曲包契约（见 `docs/assets.md` §2.1）；`song.json` 缺失时两端各自按目录现状合成；两端均为本机导入不上传 |
 | 开发服务器 | `scripts/serve.py` | 无 | 不复用；只服务用户自备的本地数据根（可选） |
 
 `rbviewer-core` 的约束是“不读墙钟、不碰设备、不依赖平台库”；这正是正式工程要求的模拟核心形态。
@@ -51,7 +51,7 @@ Web 端为了兼容性使用 wgpu 的 **WebGL2** 后端；Android 端使用 wgpu
 - 时间由外部时钟驱动时，60/90/120/144/165 Hz 采样得到同一状态；
 - AutoPlay 模式在核心内把双侧全部对象判为 JUST、长条/开关长条全 KEEP，浏览器与原生共用同一份
  判定实现；网页端默认 AutoPlay，正式游戏的练习/演示模式可以直接复用 `Sim::new_autoplay`；
-- 曲包契约（`song.json` + 谱面 JSON + 可选音频/封面）由两端导入器共同消费，
+- 曲包契约（谱面 JSON + 可选 `song.json`/音频/封面；`song.json` 缺失时自动合成）由两端导入器共同消费，
  `rbchart::SongManifest` 提供解析与路径校验；
 - 曲目音频经 WebAudio `AudioBuffer` 播放，谱面时间由 `AudioContext.currentTime` 推导；打击音按
  `rbsim` 判定日志增量触发，headless 下可用 `tick` 验证；

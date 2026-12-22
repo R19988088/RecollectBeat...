@@ -1,0 +1,261 @@
+{
+  "defaultShotSet": "DEFAULT1",
+  "formatVersion": 1,
+  "shotSets": {
+    "96": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_96_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_96_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_96_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_96_RIVAL.m4a"
+    },
+    "BASEBALL": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_BASEBALL_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_BASEBALL_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_BASEBALL_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_BASEBALL_RIVAL.m4a"
+    },
+    "BOMB": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_BOMB_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_BOMB_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_BOMB_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_BOMB_RIVAL.m4a"
+    },
+    "CLAP": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_CLAP_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_CLAP_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_CLAP_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_CLAP_RIVAL.m4a"
+    },
+    "DEFAULT1": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT1_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT1_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT1_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT1_RIVAL.m4a"
+    },
+    "DEFAULT2": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT2_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT2_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT2_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT2_RIVAL.m4a"
+    },
+    "DEFAULT3": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT3_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT3_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT3_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_DEFAULT3_RIVAL.m4a"
+    },
+    "ELECTRO1": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO1_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO1_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO1_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO1_RIVAL.m4a"
+    },
+    "ELECTRO2": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO2_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO2_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO2_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO2_RIVAL.m4a"
+    },
+    "ELECTRO3": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO3_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO3_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO3_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO3_RIVAL.m4a"
+    },
+    "ELECTRO4": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO4_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO4_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO4_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO4_RIVAL.m4a"
+    },
+    "ELECTRO5": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO5_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO5_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO5_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO5_RIVAL.m4a"
+    },
+    "ELECTRO6": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO6_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO6_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO6_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_ELECTRO6_RIVAL.m4a"
+    },
+    "FIGHT": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_FIGHT_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_FIGHT_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_FIGHT_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_FIGHT_RIVAL.m4a"
+    },
+    "FIREWORKS": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_FIREWORKS_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_FIREWORKS_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_FIREWORKS_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_FIREWORKS_RIVAL.m4a"
+    },
+    "HIT": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_HIT_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_HIT_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_HIT_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_HIT_RIVAL.m4a"
+    },
+    "HOCKEY": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_HOCKEY_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_HOCKEY_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_HOCKEY_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_HOCKEY_RIVAL.m4a"
+    },
+    "JAPAN": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN_RIVAL.m4a"
+    },
+    "JAPAN2": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN2_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN2_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN2_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_JAPAN2_RIVAL.m4a"
+    },
+    "JINGLEBELL": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_JINGLEBELL_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_JINGLEBELL_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_JINGLEBELL_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_JINGLEBELL_RIVAL.m4a"
+    },
+    "LATIN": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_LATIN_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_LATIN_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_LATIN_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_LATIN_RIVAL.m4a"
+    },
+    "LIGHT": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_LIGHT_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_LIGHT_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_LIGHT_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_LIGHT_RIVAL.m4a"
+    },
+    "PAWAPURO": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_PAWAPURO_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_PAWAPURO_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_PAWAPURO_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_PAWAPURO_RIVAL.m4a"
+    },
+    "PERCUSSION": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION_RIVAL.m4a"
+    },
+    "PERCUSSION2": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION2_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION2_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION2_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_PERCUSSION2_RIVAL.m4a"
+    },
+    "QRISPY": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_QRISPY_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_QRISPY_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_QRISPY_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_QRISPY_RIVAL.m4a"
+    },
+    "SOTA": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_SOTA_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_SOTA_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_SOTA_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_SOTA_RIVAL.m4a"
+    },
+    "STEEL": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_STEEL_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_STEEL_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_STEEL_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_STEEL_RIVAL.m4a"
+    },
+    "SWORD": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_SWORD_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_SWORD_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_SWORD_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_SWORD_RIVAL.m4a"
+    },
+    "TABLETENNIS": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_TABLETENNIS_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_TABLETENNIS_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_TABLETENNIS_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_TABLETENNIS_RIVAL.m4a"
+    },
+    "TAMBOURINE": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_TAMBOURINE_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_TAMBOURINE_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_TAMBOURINE_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_TAMBOURINE_RIVAL.m4a"
+    },
+    "TENNIS": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_TENNIS_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_TENNIS_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_TENNIS_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_TENNIS_RIVAL.m4a"
+    },
+    "VOLLEYBALL": {
+      "GOOD": "Sounds/00_Share/SHOT/SD_SHOT_VOLLEYBALL_GOOD.m4a",
+      "GREAT": "Sounds/00_Share/SHOT/SD_SHOT_VOLLEYBALL_GREAT.m4a",
+      "JUST": "Sounds/00_Share/SHOT/SD_SHOT_VOLLEYBALL_JUST.m4a",
+      "RIVAL": "Sounds/00_Share/SHOT/SD_SHOT_VOLLEYBALL_RIVAL.m4a"
+    }
+  },
+  "skinId": "rbplus-default-shots",
+  "theme": "03_Colette",
+  "themeSounds": {
+    "01_Classic": {
+      "SE": {
+        "SD_SE_CROWN": "Sounds/01_Classic/SE/SD_SE_CROWN.m4a",
+        "SD_SE_SELECT01": "Sounds/01_Classic/SE/SD_SE_SELECT01.m4a"
+      },
+      "VOICE": {
+        "SD_CV_BATTLESTART": "Sounds/01_Classic/VOICE/SD_CV_BATTLESTART.m4a",
+        "SD_CV_BLUEWIN": "Sounds/01_Classic/VOICE/SD_CV_BLUEWIN.m4a",
+        "SD_CV_DECIDE": "Sounds/01_Classic/VOICE/SD_CV_DECIDE.m4a",
+        "SD_CV_DRAW": "Sounds/01_Classic/VOICE/SD_CV_DRAW.m4a",
+        "SD_CV_EXCELLENT": "Sounds/01_Classic/VOICE/SD_CV_EXCELLENT.m4a",
+        "SD_CV_FULLCOMBO": "Sounds/01_Classic/VOICE/SD_CV_FULLCOMBO.m4a",
+        "SD_CV_MUSICSELECT": "Sounds/01_Classic/VOICE/SD_CV_MUSICSELECT.m4a",
+        "SD_CV_NEWRECORD": "Sounds/01_Classic/VOICE/SD_CV_NEWRECORD.m4a",
+        "SD_CV_REDWIN": "Sounds/01_Classic/VOICE/SD_CV_REDWIN.m4a",
+        "SD_CV_RESULT": "Sounds/01_Classic/VOICE/SD_CV_RESULT.m4a",
+        "SD_CV_YOULOSE": "Sounds/01_Classic/VOICE/SD_CV_YOULOSE.m4a",
+        "SD_CV_YOUWIN": "Sounds/01_Classic/VOICE/SD_CV_YOUWIN.m4a"
+      }
+    },
+    "02_Limelight": {
+      "SE": {
+        "SD_SE_CLEAR": "Sounds/02_Limelight/SE/SD_SE_CLEAR.m4a",
+        "SD_SE_CROWN": "Sounds/02_Limelight/SE/SD_SE_CROWN.m4a",
+        "SD_SE_SELECT01": "Sounds/02_Limelight/SE/SD_SE_SELECT01.m4a"
+      },
+      "VOICE": {
+        "SD_CV_AREYOUREADY": "Sounds/02_Limelight/VOICE/SD_CV_AREYOUREADY.m4a",
+        "SD_CV_CLEAR": "Sounds/02_Limelight/VOICE/SD_CV_CLEAR.m4a",
+        "SD_CV_FAILED": "Sounds/02_Limelight/VOICE/SD_CV_FAILED.m4a",
+        "SD_CV_FULLCOMBO": "Sounds/02_Limelight/VOICE/SD_CV_FULLCOMBO.m4a",
+        "SD_CV_MUSICSELECT": "Sounds/02_Limelight/VOICE/SD_CV_MUSICSELECT.m4a",
+        "SD_CV_NEWRECORD": "Sounds/02_Limelight/VOICE/SD_CV_NEWRECORD.m4a",
+        "SD_CV_RESULT": "Sounds/02_Limelight/VOICE/SD_CV_RESULT.m4a"
+      }
+    },
+    "03_Colette": {
+      "SE": {
+        "SD_SE_CLEAR": "Sounds/03_Colette/SE/SD_SE_CLEAR.m4a",
+        "SD_SE_CROWN": "Sounds/03_Colette/SE/SD_SE_CROWN.m4a",
+        "SD_SE_SELECT01": "Sounds/03_Colette/SE/SD_SE_SELECT01.m4a"
+      },
+      "VOICE": {
+        "SD_CV_AREYOUREADY": "Sounds/03_Colette/VOICE/SD_CV_AREYOUREADY.m4a",
+        "SD_CV_CLEAR": "Sounds/03_Colette/VOICE/SD_CV_CLEAR.m4a",
+        "SD_CV_FAILED": "Sounds/03_Colette/VOICE/SD_CV_FAILED.m4a",
+        "SD_CV_FULLCOMBO": "Sounds/03_Colette/VOICE/SD_CV_FULLCOMBO.m4a",
+        "SD_CV_MUSICSELECT": "Sounds/03_Colette/VOICE/SD_CV_MUSICSELECT.m4a",
+        "SD_CV_NEWRECORD": "Sounds/03_Colette/VOICE/SD_CV_NEWRECORD.m4a",
+        "SD_CV_RESULT": "Sounds/03_Colette/VOICE/SD_CV_RESULT.m4a"
+      }
+    }
+  },
+  "title": "原版音效与语音 (33套打击音)"
+}

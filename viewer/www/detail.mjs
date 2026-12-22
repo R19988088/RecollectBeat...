@@ -9,7 +9,7 @@ import { t } from './i18n.mjs';
 // covered whenever the arcade export exists.
 function layeredOrbBackground(uiUrl, name) {
   const png = uiUrl(`main_dif_base_${name}`);
-  const svg = png.replace(/\/skin\/ui\/([^/]+)\.png$/, '/ui/$1.svg');
+  const svg = png.replace(/\/skin\/ui\/([^/]+)\.png$/, '/ui/$1.png');
   return `url("${png}"), url("${svg}")`;
 }
 

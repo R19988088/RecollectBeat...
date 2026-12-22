@@ -1,5 +1,6 @@
 package io.recollectbeat.player
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -221,6 +222,100 @@ class SongLibraryTest {
 
         val again = scanLibrary(root)
         assertEquals(2, again.songCount)
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun scan_synthesizes_song_json_for_a_package_without_manifest() {
+        val root = tempRoot()
+        val dir = File(root, "No Manifest").apply { mkdirs() }
+        File(dir, "notes_hard.json").writeText("""{"header":1,"type":20,"startbpm":128.0}""")
+        File(dir, "notes_white_hard.json").writeText("{}")
+        File(dir, "aaa.ogg").writeText("audio")
+        File(dir, "audio.ogg").writeText("audio")
+        File(dir, "jacket.png").writeText("png")
+        File(dir, "cover.png").writeText("png")
+        File(dir, "readme.txt").writeText("not a package file")
+
+        val song = scanLibrary(root).rootSongs.single()
+
+        assertEquals("No Manifest", song.title)
+        assertEquals("No Manifest", song.id)
+        assertEquals(mapOf("h" to "notes_hard.json", "w" to "notes_white_hard.json"), song.charts)
+        assertEquals("audio.ogg", song.audioFile?.name)
+        assertEquals("cover.png", song.coverFile?.name)
+        assertEquals(128.0, song.bpm!!, 1e-9)
+
+        val manifest = File(dir, "song.json")
+        assertTrue(manifest.isFile)
+        val json = JSONObject(manifest.readText())
+        assertEquals(1, json.getInt("format"))
+        assertEquals("", json.getString("artist"))
+        assertEquals("audio.ogg", json.getString("audio"))
+        assertEquals("cover.png", json.getString("cover"))
+        assertEquals("notes_hard.json", json.getJSONObject("charts").getString("h"))
+        assertTrue(!json.has("bpm"))
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun an_existing_manifest_is_never_replaced_and_chartless_directories_are_not_packages() {
+        val root = tempRoot()
+        val dir = writePackage(File(root, "Keep"), manifest("k1", "Original"))
+        val before = File(dir, "song.json").readText()
+        File(root, "Broken").apply {
+            mkdirs()
+            File(this, "song.json").writeText("not json")
+            File(this, "notes_hard.json").writeText("{}")
+        }
+        File(root, "Audio Only").apply {
+            mkdirs()
+            File(this, "song.ogg").writeText("ogg")
+        }
+
+        val library = scanLibrary(root)
+
+        assertEquals(listOf("Original"), library.rootSongs.map { it.title })
+        assertEquals(before, File(dir, "song.json").readText())
+        assertEquals("not json", File(root, "Broken/song.json").readText())
+        assertTrue(!File(root, "Audio Only/song.json").exists())
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun zip_import_accepts_packages_without_song_json() {
+        val root = tempRoot()
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            fun put(name: String, body: String) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(body.toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+            put("pack/No Manifest/notes_hard.json", "{}")
+            put("pack/No Manifest/audio.ogg", "ogg")
+            put("pack/No Manifest/extras/notes_special.json", "{}")
+            put("pack/With Manifest/song.json", manifest("wm1", "With Manifest"))
+            put("pack/With Manifest/notes_hard.json", "{}")
+        }
+
+        val result = importZipStream(
+            open = { ByteArrayInputStream(bytes.toByteArray()) },
+            dest = root,
+            target = ImportTarget.Root,
+        )
+
+        assertEquals(2, result.songs)
+        assertTrue(File(root, "No Manifest/notes_hard.json").isFile)
+        assertTrue(File(root, "No Manifest/audio.ogg").isFile)
+        assertTrue(!File(root, "No Manifest/extras").exists())
+
+        val library = scanLibrary(root)
+        assertEquals(setOf("No Manifest", "With Manifest"), library.rootSongs.map { it.title }.toSet())
+        val inferred = library.rootSongs.first { it.title == "No Manifest" }
+        assertEquals(mapOf("h" to "notes_hard.json"), inferred.charts)
+        assertEquals("audio.ogg", inferred.audioFile?.name)
+        assertTrue(File(root, "No Manifest/song.json").isFile)
         root.deleteRecursively()
     }
 

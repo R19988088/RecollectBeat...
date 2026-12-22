@@ -5,7 +5,7 @@ The repository never contains charts, audio or art. ``--library`` points at a us
 package directory (local development data root, see ``docs/assets.md`` §4):
 
     library.json                 generated index
-    fumens/<song>/song.json      package metadata
+    fumens/<song>/song.json      package metadata (optional; synthesized when absent)
     fumens/<song>/cover.png      jacket
     fumens/<song>/audio.ogg      song audio
     fumens/<song>/notes_*.json   charts
@@ -322,6 +322,55 @@ PACKAGE_CHART_FILES = {
     "s": "notes_special.json",
     "w": "notes_white_hard.json",
 }
+PACKAGE_AUDIO_EXTS = {"ogg", "wav", "m4a"}
+PACKAGE_IMAGE_EXTS = {"png", "jpg", "jpeg", "webp"}
+
+
+def infer_package_manifest(folder: Path) -> dict[str, object] | None:
+    """Synthesize the manifest of a package directory that has no song.json.
+
+    Mirrors the Android scan (SongLibrary.kt inferManifest): id/title are the folder name,
+    charts maps every canonical notes_*.json present, audio/cover pick the first file with a
+    decodable extension (a file named audio.* / cover.* wins over the rest, sorted by name).
+    None when the folder holds no chart file — it is not a package.
+    """
+    charts = {
+        diff: filename
+        for diff, filename in PACKAGE_CHART_FILES.items()
+        if (folder / filename).is_file()
+    }
+    if not charts:
+        return None
+    try:
+        names = sorted((entry.name for entry in folder.iterdir() if entry.is_file()), key=str.lower)
+    except OSError:
+        names = []
+
+    def pick(stem: str, exts: set[str]) -> str | None:
+        candidates = [
+            name for name in names
+            if "." in name and name.rsplit(".", 1)[-1].lower() in exts
+        ]
+        for name in candidates:
+            if name.rsplit(".", 1)[0].lower() == stem:
+                return name
+        return candidates[0] if candidates else None
+
+    manifest: dict[str, object] = {
+        "format": 1,
+        "id": folder.name,
+        "title": folder.name,
+        "artist": "",
+        "version": 0,
+        "charts": charts,
+    }
+    audio = pick("audio", PACKAGE_AUDIO_EXTS)
+    if audio:
+        manifest["audio"] = audio
+    cover = pick("cover", PACKAGE_IMAGE_EXTS)
+    if cover:
+        manifest["cover"] = cover
+    return manifest
 
 
 def safe_package_file(value: object) -> bool:
@@ -336,23 +385,28 @@ def safe_package_file(value: object) -> bool:
 
 
 def scan_packages(root: Path, sfx_dir: Path | None) -> dict[str, object]:
-    """Build the viewer index from `fumens/*/song.json` when library.json is absent.
+    """Build the viewer index from the package tree when library.json is absent.
 
     This is the fallback for hand-made or copied song packages: the package tree is authoritative,
-    and a generated library.json is only a fast index plus the SFX manifest.
+    and a generated library.json is only a fast index plus the SFX manifest. A package directory
+    without song.json is indexed from a synthesized manifest (infer_package_manifest); the server
+    never writes into the library.
     """
     songs: list[dict[str, object]] = []
     for folder in sorted(root.iterdir()):
         if not folder.is_dir():
             continue
         manifest_path = folder / "song.json"
-        if not manifest_path.is_file():
-            continue
-        try:
-            data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as exc:
-            print(f"skip {manifest_path}: {exc}", file=sys.stderr)
-            continue
+        if manifest_path.is_file():
+            try:
+                data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                print(f"skip {manifest_path}: {exc}", file=sys.stderr)
+                continue
+        else:
+            data = infer_package_manifest(folder)
+            if data is None:
+                continue
         if not isinstance(data, dict):
             continue
         levels = data.get("levels") if isinstance(data.get("levels"), dict) else {}

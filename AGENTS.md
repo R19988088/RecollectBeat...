@@ -99,7 +99,8 @@ cargo test -p rbviewer-core
 viewer/scripts/dev.sh # 本地服务 http://127.0.0.1:8787/
 ```
 
-- 曲包契约：`song.json` + `notes_<难度>.json`（+ 可选 audio/cover），曲包校验模型在
+- 曲包契约：`notes_<难度>.json`（+ 可选 `song.json` / audio / cover）；`song.json` 缺失时由扫描
+ 按目录现状合成并写回，曲包校验模型在
  `crates/rbchart::SongManifest`；带曲库夹具的校验用 `RB_LIBRARY_DIR=<data-root> cargo test -p rbchart`。
 - 本地数据根（可选、被忽略）：`tmp/recollectbeat/`（或 `RB_DATA_DIR`），布局见 `docs/assets.md` §4。
 - 网页静态部署：构建 `viewer/www` 后部署到任意静态托管，内容由页面内导入提供，不嵌入曲库。

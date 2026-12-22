@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { t } from '../www/i18n.mjs';
-import { classifyEntries, importFromFiles, isUnsafePath, parseZip, skinRelativePath, sfxRelativePath } from '../www/importer.mjs';
+import { classifyEntries, importFromFiles, inferManifest, isUnsafePath, parseZip, skinRelativePath, sfxRelativePath } from '../www/importer.mjs';
 
 const text = (value) => new Blob([value]);
 
@@ -54,6 +54,35 @@ assert.equal(broken.packages.length, 0);
 assert.equal(broken.errors.length > 0, true);
 assert.equal(broken.errors[0].i18nKey, 'import_error.chart_missing');
 assert.equal(broken.errors[0].i18nParams.label, 'Broken');
+
+// --- no song.json: a directory holding canonical chart files is a package; its manifest is
+// --- synthesized from the files present and a generated song.json joins the package files ---
+const inferred = await classifyEntries([
+  { path: 'No Manifest/notes_hard.json', blob: text('{"notes":[]}') },
+  { path: 'No Manifest/notes_white_hard.json', blob: text('{"notes":[]}') },
+  { path: 'No Manifest/aaa.ogg', blob: text('audio-bytes') },
+  { path: 'No Manifest/audio.ogg', blob: text('audio-bytes') },
+  { path: 'No Manifest/jacket.png', blob: text('cover-bytes') },
+  { path: 'No Manifest/cover.png', blob: text('cover-bytes') },
+  { path: 'No Manifest/readme.txt', blob: text('notes') },
+  { path: 'Audio Only/song.ogg', blob: text('audio-bytes') },
+]);
+assert.equal(inferred.packages.length, 1);
+const generated = inferred.packages[0];
+assert.deepEqual(generated.manifest, {
+  format: 1,
+  id: 'No Manifest',
+  title: 'No Manifest',
+  artist: '',
+  version: 0,
+  charts: { h: 'notes_hard.json', w: 'notes_white_hard.json' },
+  audio: 'audio.ogg',
+  cover: 'cover.png',
+});
+assert.equal(generated.files.has('song.json'), true);
+assert.deepEqual(JSON.parse(await generated.files.get('song.json').text()), generated.manifest);
+assert.equal(inferred.errors.length, 0);
+assert.equal(inferManifest('Audio Only', new Map([['song.ogg', text('a')]])), null);
 
 // --- ZIP reading: stored entries always; deflate when the runtime supports it ---
 function makeZip(entries) {
@@ -130,6 +159,17 @@ if (typeof CompressionStream === 'undefined') {
   assert.equal(fromZip.packages.length, 1);
   assert.equal(fromZip.packages[0].manifest.id, 'test-song');
 }
+
+// A ZIP package without song.json is accepted the same way: the manifest is synthesized.
+const chartOnlyBytes = encoder.encode('{"notes":[]}');
+const chartOnlyZip = makeZip([
+  { name: 'Chart Only/notes_hard.json', raw: chartOnlyBytes, data: chartOnlyBytes, method: 0 },
+]);
+const fromChartZip = await importFromFiles([new File([await chartOnlyZip.arrayBuffer()], 'chart-only.zip', { type: 'application/zip' })]);
+assert.equal(fromChartZip.packages.length, 1);
+assert.equal(fromChartZip.packages[0].manifest.title, 'Chart Only');
+assert.deepEqual(fromChartZip.packages[0].manifest.charts, { h: 'notes_hard.json' });
+assert.equal(fromChartZip.packages[0].files.has('song.json'), true);
 
 await assert.rejects(() => parseZip(new Blob(['not a zip'])), (error) => {
   assert.equal(error.i18nKey, 'import_error.not_zip');

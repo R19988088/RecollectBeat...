@@ -206,4 +206,19 @@ mod tests {
         assert!(pcm.channels > 0);
         assert!(!pcm.samples.is_empty());
     }
+
+    #[test]
+    fn decodes_m4a_from_env() {
+        let Some(path) = std::env::var_os("RB_TEST_M4A") else {
+            println!("skip: RB_TEST_M4A is not set");
+            return;
+        };
+        let path = PathBuf::from(path);
+        let pcm = decode_file(&path).unwrap_or_else(|error| {
+            panic!("decode RB_TEST_M4A {}: {error}", path.display());
+        });
+        assert!(pcm.rate > 0);
+        assert!(pcm.channels > 0);
+        assert!(!pcm.samples.is_empty());
+    }
 }

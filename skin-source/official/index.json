@@ -1,0 +1,2475 @@
+{
+  "schema": 1,
+  "description": "RecollectBeat 官方 6 代（悠久のリフレシア）界面皮肤源。1x 原图，由 player/scripts/import-official-skin.py 转换为 2x 契约。",
+  "source": "ReflecBeat 6 (Reflesia) offline contents (graphics_rb6/*.ifs) via RB_悠久/assets",
+  "entries": [
+    {
+      "target": "atlas.png",
+      "mode": "keep-open-source"
+    },
+    {
+      "target": "bg_select.png",
+      "mode": "trim-scale",
+      "source": "extras/bg_select.png",
+      "source_origin": "RB_悠久/assets/bg/bg_00.png",
+      "source_sha256": "c140407d3d9c3f1512d8dc52291adddff49125e9403d61a2e2348fcf7e950c90",
+      "source_size": [
+        770,
+        1362
+      ]
+    },
+    {
+      "target": "card_base_b.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_b.png",
+      "source_origin": "RB_悠久/assets/music/card_base_b.png",
+      "source_sha256": "aee919df1277d26e51a666354ed172b4b5f9dad744fca4356489902b24987fb4",
+      "source_size": [
+        324,
+        154
+      ]
+    },
+    {
+      "target": "card_base_h.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_h.png",
+      "source_origin": "RB_悠久/assets/music/card_base_h.png",
+      "source_sha256": "694f1cbd36d9c7a9673cbbea31117f5be9a1310c1a3e396fb64323e17a5b8050",
+      "source_size": [
+        324,
+        154
+      ]
+    },
+    {
+      "target": "card_base_light.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_light.png",
+      "source_origin": "RB_悠久/assets/music/card_base_light.png",
+      "source_sha256": "2d6ccf73730e904464da0209b8ae73612473c534aabfde31c785ca0b8624e81f",
+      "source_size": [
+        328,
+        158
+      ]
+    },
+    {
+      "target": "card_base_m.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_m.png",
+      "source_origin": "RB_悠久/assets/music/card_base_m.png",
+      "source_sha256": "e9576848c6d365b261d2af7e889cd9c7c21139d79410be5f7a187a096aa3945d",
+      "source_size": [
+        324,
+        154
+      ]
+    },
+    {
+      "target": "card_base_sdw.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_sdw.png",
+      "source_origin": "RB_悠久/assets/music/card_base_sdw.png",
+      "source_sha256": "a2063945c767f7bf55aa8e75a3a8825d72cd9697075322ecf1c2ac14cc20798c",
+      "source_size": [
+        332,
+        162
+      ]
+    },
+    {
+      "target": "card_base_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/card_base_wh.png",
+      "source_origin": "RB_悠久/assets/music/card_base_wh.png",
+      "source_sha256": "9540a042feb07a071447ebe7bfd46ae55aa5f1dba9da19e6525757c7f5ca282d",
+      "source_size": [
+        324,
+        154
+      ]
+    },
+    {
+      "target": "card_dif_base_b.png",
+      "mode": "trim-scale",
+      "source": "ui/card_dif_base_b.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_b.png",
+      "source_sha256": "662f99c9bd374a4c40c7d5780409984909a0ce8a34f7a8a2145c552fdd1ea935",
+      "source_size": [
+        54,
+        54
+      ]
+    },
+    {
+      "target": "card_dif_base_h.png",
+      "mode": "trim-scale",
+      "source": "ui/card_dif_base_h.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_h.png",
+      "source_sha256": "f6e6e09acb3f5bd4cdfd6b4868208ea4f295518b92fadd64719e56f2f0a54ef9",
+      "source_size": [
+        54,
+        54
+      ]
+    },
+    {
+      "target": "card_dif_base_m.png",
+      "mode": "trim-scale",
+      "source": "ui/card_dif_base_m.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_m.png",
+      "source_sha256": "74fa0ee35d8185ffda397dfc18512e34dfdda5781a77baeefb6f1076f3ef0a3c",
+      "source_size": [
+        54,
+        54
+      ]
+    },
+    {
+      "target": "card_dif_base_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/card_dif_base_wh.png",
+      "source_origin": "RB_悠久/assets/music/card_dif_base_wh.png",
+      "source_sha256": "9d7925682bc3a7daede3a2413bf76a1f67fbf4221ccd965b9af09abe4ff2797f",
+      "source_size": [
+        54,
+        54
+      ]
+    },
+    {
+      "target": "card_select.png",
+      "mode": "trim-scale",
+      "source": "ui/card_select.png",
+      "source_origin": "RB_悠久/assets/music/card_select.png",
+      "source_sha256": "84b9700224dae316720c8dcda39d5bc87ca0008d34c71d712fce516ce6e82850",
+      "source_size": [
+        320,
+        162
+      ]
+    },
+    {
+      "target": "card_select_eff_00.png",
+      "mode": "trim-scale",
+      "source": "ui/card_select_eff_00.png",
+      "source_origin": "RB_悠久/assets/music/card_select_eff_00.png",
+      "source_sha256": "d4fa65586585cc2e26a8986c0dee01c39e94255b5bfb603ade31d3f28e5a37ea",
+      "source_size": [
+        52,
+        6
+      ]
+    },
+    {
+      "target": "card_select_eff_01.png",
+      "mode": "trim-scale",
+      "source": "ui/card_select_eff_01.png",
+      "source_origin": "RB_悠久/assets/music/card_select_eff_01.png",
+      "source_sha256": "6321c607a1b2336336934125286a1ba047e2b70a6f59afdf9cd82574ed72a346",
+      "source_size": [
+        318,
+        6
+      ]
+    },
+    {
+      "target": "characard_s_000.png",
+      "mode": "trim-scale",
+      "source": "ui/characard_s_000.png",
+      "source_origin": "RB_悠久/assets/game/characard/characard_s_000.png",
+      "source_sha256": "6463d72b322136188c973ed5a51e7447a8f9148e36bfbe73f54a3f681cc27c17",
+      "source_size": [
+        162,
+        232
+      ]
+    },
+    {
+      "target": "characard_s_008.png",
+      "mode": "trim-scale",
+      "source": "ui/characard_s_008.png",
+      "source_origin": "RB_悠久/assets/game/characard/characard_s_008.png",
+      "source_sha256": "1b6afab4dd18d755b4ad99a054136c6b0eeab07c175fb990bb748a2b00b9287c",
+      "source_size": [
+        162,
+        232
+      ]
+    },
+    {
+      "target": "clear_star.png",
+      "mode": "trim-scale",
+      "source": "ui/clear_star.png",
+      "source_origin": "RB_悠久/assets/result/clear_star.png",
+      "source_sha256": "69cea9663b49f3f993c409b73cbc523f1c98116b7776ac1146d1723c8b167c8e",
+      "source_size": [
+        24,
+        24
+      ]
+    },
+    {
+      "target": "difficulty_light.png",
+      "mode": "keep-open-source"
+    },
+    {
+      "target": "friend_card_waku_00.png",
+      "mode": "trim-scale",
+      "source": "ui/friend_card_waku_00.png",
+      "source_origin": "RB_悠久/assets/result/friend_card_waku_00.png",
+      "source_sha256": "b2b98ad2b302e0b86531d4d82bd5174bad7d028f3f730f613d62f1cbce87b163",
+      "source_size": [
+        180,
+        260
+      ],
+      "duplicates_identical": false,
+      "alternates": [
+        "music/friend_card_waku_00.png"
+      ]
+    },
+    {
+      "target": "main_base.png",
+      "mode": "trim-scale",
+      "source": "ui/main_base.png",
+      "source_origin": "RB_悠久/assets/music/main_base.png",
+      "source_sha256": "da6399e3c47a4a09ca4dc2ec13a08b2e0b71f33bc315031e32aee878ec6d2aed",
+      "source_size": [
+        754,
+        272
+      ],
+      "duplicates_identical": false,
+      "alternates": [
+        "result/main_base.png"
+      ]
+    },
+    {
+      "target": "main_change_bt_00.png",
+      "mode": "clean+text",
+      "source": "extras/main_change_bt_00_clean.png",
+      "lang": "zh-CN",
+      "plate": "main_change_bt_00",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "source_sha256": "e8ee51e06ce0c5fe8977e6a8c895889a9b2ea704fa401f1733fbe34dcdb62e08",
+      "source_size": [
+        104,
+        22
+      ],
+      "text": "切至技巧系数"
+    },
+    {
+      "target": "main_change_bt_00_en.png",
+      "mode": "clean+text",
+      "source": "extras/main_change_bt_00_clean.png",
+      "lang": "en",
+      "plate": "main_change_bt_00",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "source_sha256": "e8ee51e06ce0c5fe8977e6a8c895889a9b2ea704fa401f1733fbe34dcdb62e08",
+      "source_size": [
+        104,
+        22
+      ],
+      "text": "Switch to Skill Rate"
+    },
+    {
+      "target": "main_change_bt_00_ja.png",
+      "mode": "trim-scale",
+      "source": "extras/main_change_bt_00_jp.png",
+      "lang": "ja",
+      "plate": "main_change_bt_00",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_00.png",
+      "source_sha256": "7e18a0b934af993322385d70a707bc4459a0b3018415b7089a58e21abe0e38d3",
+      "source_size": [
+        104,
+        22
+      ]
+    },
+    {
+      "target": "main_change_bt_01.png",
+      "mode": "clean+text",
+      "source": "extras/main_change_bt_01_clean.png",
+      "lang": "zh-CN",
+      "plate": "main_change_bt_01",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "source_sha256": "4b4ac100badd5ece6df98594052f617a569a3c14dbbdfd4ad0827ebe67b07b6f",
+      "source_size": [
+        104,
+        22
+      ],
+      "text": "切至等级"
+    },
+    {
+      "target": "main_change_bt_01_en.png",
+      "mode": "clean+text",
+      "source": "extras/main_change_bt_01_clean.png",
+      "lang": "en",
+      "plate": "main_change_bt_01",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "source_sha256": "4b4ac100badd5ece6df98594052f617a569a3c14dbbdfd4ad0827ebe67b07b6f",
+      "source_size": [
+        104,
+        22
+      ],
+      "text": "Switch to Level"
+    },
+    {
+      "target": "main_change_bt_01_ja.png",
+      "mode": "trim-scale",
+      "source": "extras/main_change_bt_01_jp.png",
+      "lang": "ja",
+      "plate": "main_change_bt_01",
+      "source_origin": "RB_悠久/assets/music/main_change_bt_01.png",
+      "source_sha256": "a5e6b06712cf8d20769a923b1d579c1efa29464c1346060e0caf81742a7bcb1e",
+      "source_size": [
+        104,
+        22
+      ]
+    },
+    {
+      "target": "main_decide_bt_base.png",
+      "mode": "trim-scale",
+      "source": "ui/main_decide_bt_base.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_decide_bt_base.png",
+      "source_sha256": "cd34541cea745d51f5599357e3e75bc9c373526ac9b7fbcfbc959d599790c361",
+      "source_size": [
+        232,
+        82
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_b.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_b.png",
+      "source_sha256": "0e4e3997a30840093f7f5ad0bb1bc9d4db92ab212f7143f3b788ca0ef6952048",
+      "source_size": [
+        94,
+        18
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_base_b.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_base_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_b.png",
+      "source_sha256": "f20c24bfeeaae2a739c804af2dca84f9b672dab8cb705df3ae625465cd08d645",
+      "source_size": [
+        60,
+        60
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_base_h.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_base_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_h.png",
+      "source_sha256": "040307f913830f45658a59022e936349e285a685d46bc9c84efc35e10883c4fc",
+      "source_size": [
+        60,
+        60
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_base_m.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_base_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_m.png",
+      "source_sha256": "23432453aaa8f04fd49239f85d3aafb700a6079f4761bef13ab5c1aa60e3918a",
+      "source_size": [
+        60,
+        60
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_base_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_base_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_base_wh.png",
+      "source_sha256": "78d3b1158a8ab5083a28ed40377a9a457321472c3d82a1b524941ec35a7f7669",
+      "source_size": [
+        60,
+        60
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_h.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_h.png",
+      "source_sha256": "adfeaf72ad9ecd579e8439a859a3167459111df711aadbf430b721570a81d042",
+      "source_size": [
+        94,
+        18
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_m.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_m.png",
+      "source_sha256": "70b89f02ffe3421f5285b3ce4a952842fe70d06a3ab26653d82996f396ed0b9b",
+      "source_size": [
+        94,
+        18
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_select.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_select.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_select.png",
+      "source_sha256": "91f708313f556fe843b4e1582e9e7aec43a48e5d2159ee8c2f805168340eb367",
+      "source_size": [
+        80,
+        64
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_title_b.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_title_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_b.png",
+      "source_sha256": "3a41eaad599fa1f486b18c209a4418fc09a1e21e9d263f17d562797746de897b",
+      "source_size": [
+        52,
+        26
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_title_h.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_title_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_h.png",
+      "source_sha256": "6b18bc7ce817e59cd20e181031c6d1065e9608a1cffa12c8ea1b5c641464ff5f",
+      "source_size": [
+        52,
+        26
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_title_m.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_title_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_m.png",
+      "source_sha256": "cfa8a20cbc8de01c1d3ee07a33e7c3b8eb600f11b6612367748ad631c67388bb",
+      "source_size": [
+        52,
+        26
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_title_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_title_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_title_wh.png",
+      "source_sha256": "1a9c1d49f7c5bf379eefdf68c562f7fa1fac4255a4d543bd2faf9fd9e142e429",
+      "source_size": [
+        52,
+        26
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_dif_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/main_dif_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_dif_wh.png",
+      "source_sha256": "2325aff660baf97c9ae17bf75813097ad1ae034f6242bd516e1ce75688db4ac3",
+      "source_size": [
+        94,
+        18
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_00.png",
+      "source_sha256": "4c541dce42e04b9c18ae4561d012df6f34043810894b3333cd75bd63031e7bd5",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_01.png",
+      "source_sha256": "cf3773dd419cfd595032fcaa882fc541255340dc45bd9cd8eab7557455fff81e",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_02.png",
+      "source_sha256": "8634741f1cc7095fb53ed284c3c3107bc83f2987592af4f99939381eb06a420f",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_03.png",
+      "source_sha256": "4a6112edc99154dd1c019509567d54efb5da1f572216bf3677ba2aae85db2bde",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_04.png",
+      "source_sha256": "d810d3f465114fd3b3e72bea15d9a28eae7d76cb3017bcfc6bf2983e894e800a",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_05.png",
+      "source_sha256": "2d2bdbba130a78b2e6c4470a742527cb4964250d1118e6c218069b57c9a84a3f",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_06.png",
+      "source_sha256": "1be1b8c7c471f7bee02923a7f80dc411b453d2d57c5fe455ed2a202a59f86872",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_07.png",
+      "source_sha256": "b06020389096e8215c1f1b4be250319ac5eacb0113165a27e207dc0230cc1267",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_08.png",
+      "source_sha256": "711d6f40fd4023d4e9a267889c55b75514642b79a69b134732a4305b3c8ce4c2",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_09.png",
+      "source_sha256": "641b95cc1841e60b2f1c16141957a5d556d4ed3a084e0084e4c767d140366104",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_10.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_10.png",
+      "source_sha256": "486cdfd144519eb58b3447ee7b2b140c84c73ef30d125d1db533f6e602463be4",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_11.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_11.png",
+      "source_sha256": "fb83387aeb8b345be99add8a3f00d0586ceac6885b5f2b48134e4908e391c218",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_12.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_12.png",
+      "source_sha256": "0aa2585fe3ccb000d54d44935b709c879f48cb8433594c53d7b12ebfda226ae9",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_13.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_13.png",
+      "source_sha256": "032f11c446c7246c6c7b4bfc0fc9d7f99692a6422c6b797650207925f81ef221",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_14.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_b_14.png",
+      "source_sha256": "e538d41dfd76943680ebcf615c774e46ba75ab7622be5aa570fc1e9332dcdcf7",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_b_15.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_b_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_b_15.png",
+      "source_sha256": "385110011b84815f41af5aa8b03e07c694c6b8908c2847b33562ff2402cbcd5b",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_00.png",
+      "source_sha256": "1359815f57f2a10063389625f6f882fce0c3e8595e5bf47a296f3bc1d1442677",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_01.png",
+      "source_sha256": "3aa9a813eff9f141f7434c185f5bb9762ee41cb53d3071a255f6c14311eb2fd5",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_02.png",
+      "source_sha256": "c5b349c2783afd6cbc803bfae34d0aa0a749a8c51c5cd30d0123ecbf8dcdedb0",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_03.png",
+      "source_sha256": "a0f85e7218cbc78fc0bfcbb5830d1663a60b9bdb323ea689bd3ff1aaf3047f8e",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_04.png",
+      "source_sha256": "a9c0f05a6b421cb4ac8e722795c69a7a9ccb23a212589d33a0ce910469bc96ae",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_05.png",
+      "source_sha256": "1255691c1afd16dc41bb9d9f33fc510aeed5b53d73ee0e682014e7b69ef82b1c",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_06.png",
+      "source_sha256": "f24015dd1925c063048ecdbdf02462541d5f4596a5f22a6ac2aae7fc338c872d",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_07.png",
+      "source_sha256": "fe06031e6155ceab6309538de32718173221f1d7a54f75236c98d0cdad5e4c25",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_08.png",
+      "source_sha256": "06adf0e0e61724e9788d4d8b28a1e00e72f832a8c9e45c9a95327e89766a9ce4",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_09.png",
+      "source_sha256": "cfe4b75a6bd47364366408ced6c17fbbb6001018cb452a80167c8f9955af7700",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_10.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_10.png",
+      "source_sha256": "3dcd96daa8766bae7be72c12a5a9d0b2c69a28d3f09c1b7091444bf38c63b1ec",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_11.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_11.png",
+      "source_sha256": "dd4376a3a0bedf8686a95167ae15ceb96fdf0cb468359caa915a51040122f5c3",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_12.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_12.png",
+      "source_sha256": "b3e59d2a4c6bbeceb61a4d26ce8596ebbb74025035fd75b6acce03e3c4b26f29",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_13.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_13.png",
+      "source_sha256": "c75f1a55f152c593c329461d0b7aef35b4ef09b13c79f90dbc6b370c86f6005b",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_14.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_h_14.png",
+      "source_sha256": "7989982d52a54d74be8f921fabfb239584e0bd1465ab884f54f77ef9f1fa3096",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_h_15.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_h_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_h_15.png",
+      "source_sha256": "ab850090afad5cb4fcb0a154e7158348facdb04e47630ffeeaf64fb2c720b421",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_00.png",
+      "source_sha256": "4e1954fd2eab9f9c754a9cdc7b536ddf1b4f5441dc97047c92870840b736d095",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_01.png",
+      "source_sha256": "123291ec3d5b23833b1af3507cd5991cd4e19dcd97c12339cdfc1f81783ecebe",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_02.png",
+      "source_sha256": "4f35a5bb4e49b289417084679cd9c80e95e3de7017baaae5169afbda5eec8814",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_03.png",
+      "source_sha256": "8689722d26e0e4b902406c0aed48ae121509151871c13d8f5ea61edfd182184f",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_04.png",
+      "source_sha256": "8c2f8b90b91cfa8759b7e89027c9f080e639d470924f51b65f3172108fb03382",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_05.png",
+      "source_sha256": "f9c987985286856f11e9cad2b1e203f3b8d07e3295d061029bd73a7e0dbbd90b",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_06.png",
+      "source_sha256": "60fd14d5e6142de2af87e19f70a973025e1cbb753a4ad472c4396846b7f47065",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_07.png",
+      "source_sha256": "4f2ead5bd8f9e6fbbe124989ff478d9f34930083341f472c638c3ebd8ce2fa29",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_08.png",
+      "source_sha256": "87247095b2be7a71630b784c898d4027a63961e8b9794e8262cc84d90e1a894c",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_09.png",
+      "source_sha256": "17974dba32c2c018e58ee34dfc7996acca6572437719606bdac648e132eb5753",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_10.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_10.png",
+      "source_sha256": "6dc3347b6743518a94f364d57156e7f858d7e783487bfe95e51f355c02ca77ac",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_11.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_11.png",
+      "source_sha256": "ac69713c3f53199ad8f93141ac6e7c2fc8f85471e0e2853a126d8bd3160adf3a",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_12.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_12.png",
+      "source_sha256": "2fc7edb834309438eed956e5f0c963b41beeced7c286d4dbc26f306e94412997",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_13.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_13.png",
+      "source_sha256": "5b1f64df0b9e1a8a211daa72a7b99dc701291aef9e7f616548c144ab98d2d735",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_14.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_m_14.png",
+      "source_sha256": "df18b80667810d36970af64dbebe5a66f5cb99b7ba67a1240d53369586614667",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_m_15.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_m_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_m_15.png",
+      "source_sha256": "4b12de9b4336920a6fcf103c4b42392fe113e138a61db6f07ac0fee2ff7920e8",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_00.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_00.png",
+      "source_sha256": "21f55073e3985054ddcf2b8d61c7239e8afa34b209258b1717552d105bce9317",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_01.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_01.png",
+      "source_sha256": "2504608944b03d91c8331e3f38470c9cb2b8289795e5de582543b87637a2951f",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_02.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_02.png",
+      "source_sha256": "c7b6aca43c4e87dc67d7974eed6a36ebd30fc96303c9206794b6a1020cf4eaff",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_03.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_03.png",
+      "source_sha256": "4af7d9c61149e0540122357e6e24846faae5e241681ec08ca633c7b6a16a1c88",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_04.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_04.png",
+      "source_sha256": "6c988d941f180b5e198799d7ca74006b84edd8806878a8b1de1d9505ed49a562",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_05.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_05.png",
+      "source_sha256": "28c5166f079daebc889049cb16c260243cab21ec303475e544421c7d6f24829c",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_06.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_06.png",
+      "source_sha256": "568f1c7203d3854ac270aa76bfa44ab374b0992fb83f993db60ae1576502ef83",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_07.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_07.png",
+      "source_sha256": "3f07e2f72c06517940377d1294a5095a8e4d78450e7bc590363bcb9ef5e357af",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_08.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_08.png",
+      "source_sha256": "83d172b4cc6102e371870f5b9f6f4b4761bfaef44689254523a48008fe5f44f1",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_09.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_09.png",
+      "source_sha256": "55e3da320c638fbad79f79e1a55ffbbca2f48cc594a9f56c56af772e45c27510",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_10.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_10.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_10.png",
+      "source_sha256": "34a2b501829664bc9bb9a831c4eff9ef5196442f98b863499f3d4fe5c9faa8a1",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_11.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_11.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_11.png",
+      "source_sha256": "f5e8ef00eca79a3b9f4b81bf89ecfef9e93e2cbfabd467c15daa05fe71330da6",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_12.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_12.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_12.png",
+      "source_sha256": "b119e744e54d621096d277afa78c89112539512bd3e0812b70b4ba509ecc72f9",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_13.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_13.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_13.png",
+      "source_sha256": "93e637a256951b54810b64a2a4bdcd3817bc34f925e0831c115f33460206bab4",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_14.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_14.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_difas_wh_14.png",
+      "source_sha256": "ba91d602d334d5aa69735291b71b532a71e8bc4b6c97d20d3f37bc879bc96578",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_difas_wh_15.png",
+      "mode": "trim-scale",
+      "source": "ui/main_difas_wh_15.png",
+      "source_origin": "RB_悠久/assets/music/main_difas_wh_15.png",
+      "source_sha256": "d0a53edb7e26c75456cf48f40d8fb3746a4a48827605d9dd4bd5d4cca6a9b6df",
+      "source_size": [
+        38,
+        34
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_mj_base_b.png",
+      "mode": "trim-scale",
+      "source": "ui/main_mj_base_b.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_b.png",
+      "source_sha256": "cefce14a68f6c496d354013a61611ac61a4aea5a5500520aad7a3fe867dfc3e6",
+      "source_size": [
+        220,
+        220
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_mj_base_h.png",
+      "mode": "trim-scale",
+      "source": "ui/main_mj_base_h.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_h.png",
+      "source_sha256": "7b423ede4e14d33d6f69a2667b9863161eb5cc33a772e75ab19f0013481077cf",
+      "source_size": [
+        220,
+        220
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_mj_base_m.png",
+      "mode": "trim-scale",
+      "source": "ui/main_mj_base_m.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_m.png",
+      "source_sha256": "5528d8ac7e8c4dfd93d4d4d6fb93323be3e2944e38ac864384dab6c708306434",
+      "source_size": [
+        220,
+        220
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_mj_base_wh.png",
+      "mode": "trim-scale",
+      "source": "ui/main_mj_base_wh.png",
+      "source_origin": "RB_悠久/assets/game/gmvs/main_mj_base_wh.png",
+      "source_sha256": "d1137962371d6e2a15d1582e1d54582743ce4c901da1442b0fabfc6cbcced4ee",
+      "source_size": [
+        220,
+        220
+      ],
+      "duplicates_identical": true
+    },
+    {
+      "target": "main_skillas_a_b_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_00.png",
+      "source_sha256": "ac83c33651f75483fd8891f6ddf67196e7b33f8751684cf01b6230d734965343",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_01.png",
+      "source_sha256": "45cb8b0ba8832e24f87f8771533acabfd6bb68cfa59f5408eb8cabd255015317",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_02.png",
+      "source_sha256": "9942022c876890975c3c2a9ac740debb8baede10237a99f1e6cecbcf028305ac",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_03.png",
+      "source_sha256": "4e2a0d9993cba281d5f87f5239b9dabe86e2a37345ebf54af9db1fb41f59ed88",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_04.png",
+      "source_sha256": "2c62125c04efbda5fa95ee336ca7b94a9d63d3b49f8811a7d9cbe4d827eb9ab8",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_05.png",
+      "source_sha256": "7f86e2340b821b5f6863e810f411b2ecb16ab715bc10e33e1111460c7dfacd00",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_06.png",
+      "source_sha256": "8ddf127883722a5fbdb883a5440c118d38d131621ea5fb0c3cbc1962a6c2ffc4",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_07.png",
+      "source_sha256": "2ea87c95314e08d65367ae66ac5921ae271321c196a9b2d31f4396e0aca458ea",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_08.png",
+      "source_sha256": "40342219efbef87817d68a4d4634603b49f8e636a43cc7ba2745a841efc11ddc",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_b_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_b_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_b_09.png",
+      "source_sha256": "8375120d5dc48ad6f89c4c5fd7584a6fec1d7f4f95e68e1868012d49b3f65b49",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_00.png",
+      "source_sha256": "0f8122b028b22836fa5ad324f294524e78d12cc06130ca6810bce22cae92261a",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_01.png",
+      "source_sha256": "6586e8cc69b19c8a52372748c282fc6d7d90fcd504a12dbc48d8a06aa5649477",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_02.png",
+      "source_sha256": "b6edfbb5249d9c26963f7b96cd68fe50ef23a97d9c5d6672278f7192d397de43",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_03.png",
+      "source_sha256": "3045872abf890ad784a8652b6338ae5f52a41130926ee4e8f8863995f5a0c4f5",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_04.png",
+      "source_sha256": "a2c66e766865d3493f2813a4b6283fa85ab3bafb504704881998329a320b3286",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_05.png",
+      "source_sha256": "72daa25ebac41e243b8443c1c17b7f9c3cb0eb56adec8171bb4b261d1e19e021",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_06.png",
+      "source_sha256": "a731f0ca5ef1ceb52607539a03d1b6de66149e508a6b60cf9f8ca9ac6a83ff41",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_07.png",
+      "source_sha256": "6382bad81b59cae388be1555e34d87effc483e64f8ca07312f2ece5f07dda394",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_08.png",
+      "source_sha256": "3c07da45e58e5b4d11ce06aa50418e30491a59d7c124a841cab5dc13a3f4bc99",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_h_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_h_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_h_09.png",
+      "source_sha256": "4d66cee8ee528e8dffc3453d079c628e7393466dafe2cf3b1cd7ee2b0859d5d0",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_00.png",
+      "source_sha256": "8de4df4426e7d28c13dd269134a20542666cc18f8538b37f1f0612df9ee273a6",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_01.png",
+      "source_sha256": "96dc6537576ec4577be13c4f506ddc101f1574751ca9a1ee6d3945cb5a4bbe0d",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_02.png",
+      "source_sha256": "8b3228e1e94a3886d2edac4eebd708e288ab098bc25510bc5465437d32471731",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_03.png",
+      "source_sha256": "7865451268ad5bf17c41ff2f092427facb38fcca13832d74a98448207d600eba",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_04.png",
+      "source_sha256": "135ac7fca8846e0d738ccedc561da85bda7916ef179f8417e39b1275c8694988",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_05.png",
+      "source_sha256": "1a7da47dfa8771d9e7299aee8219028f6b0a1720ffdf555f6011ef8cf1d9328c",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_06.png",
+      "source_sha256": "cb435f8a5fc7fdc4892ea5d481a7c7709881bf5874b606ac1b887e3ad5035cff",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_07.png",
+      "source_sha256": "18c3182734c680824051564d572dbc4aad02817f06d7e3148775469eb7277d25",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_08.png",
+      "source_sha256": "fcef7aae32b2d0b2e8565e76bf82f04ebb9ac64360c9fc841fd68786492c09af",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_m_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_m_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_m_09.png",
+      "source_sha256": "cc568c820e4a7cec59af8192f534a5c813d2d1fae35d5cdbd8e0e78113755f5d",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_00.png",
+      "source_sha256": "ae1e0e8d7d9953dc0d6011cf4a6a01a22903172af61d7c562b732fe4fd9773a7",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_01.png",
+      "source_sha256": "1aa8d6685202f6a503498600f6d13b1d3dd268ee48d738f08883137d36c1ef55",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_02.png",
+      "source_sha256": "848ea15bca45c564e3f1b6adf136de69ea9c9695bf04454761b114558f69bd5b",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_03.png",
+      "source_sha256": "3d89230aeec887f04f3f20ad34d265aaddfcc799a701aa8afba66982514a6614",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_04.png",
+      "source_sha256": "eb5205065e22f85b331c6bf62d6f1aa30194320d6061a19e59a9c78fb985bfc7",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_05.png",
+      "source_sha256": "0e9578e379a7e08094af23c021694154a3478b473cabd227e839b4e6737ce6e9",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_06.png",
+      "source_sha256": "2154c091cdf8ff613f75f91ed721e283c52dfe911d3dd13c174dceb6a99861ba",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_07.png",
+      "source_sha256": "251837b8407df169907da89432a31ae169f1e054b7c322b30a2a0affcc2ffe7a",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_08.png",
+      "source_sha256": "41245c5d1f3889dc50cddeb0d5fd2daf521dd055be613362960d8655072f4709",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_a_wh_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_a_wh_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_a_wh_09.png",
+      "source_sha256": "896032b58b7fc106b5b93fe3f2a125a22ab4e4e6365f0589527fb1e88e99a077",
+      "source_size": [
+        38,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_00.png",
+      "source_sha256": "23485126477da86ed4f1e6100ab8e91a2474dd86c06c7cd32c53bb92e72acaf0",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_01.png",
+      "source_sha256": "f66cc4dbd2a5a24d311a52e37efe6ce5617a95ab99ee2461efb5c39e604db7dc",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_02.png",
+      "source_sha256": "77fa8972016705e15e87fa0256fe346438b95e3071ab02738e08a7642f518bc2",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_03.png",
+      "source_sha256": "8e889d0e3ae0678f46c80da7078ba29dc1ac19cdd672a9e3ea579e9ee07d0098",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_04.png",
+      "source_sha256": "77ef75d01256166ec03749580d9aa1ebf2b53a7e0536c6420feb9c2e1bafe7fb",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_05.png",
+      "source_sha256": "7e9623e2312630dd3151024e87984fb02bc91b24b5f97fad7bf9d093ef871935",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_06.png",
+      "source_sha256": "88322959bbf6a105bb8139dda9cdac341e251b34e5748ca29b51cce03c86f3eb",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_07.png",
+      "source_sha256": "ba624b5e2fc3dc97c1f5685f1c494f0cc4543331f72c2ae5892fe50b7dc097d4",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_08.png",
+      "source_sha256": "0a1da3904627bbe4f8be3caf4187889225ac0d2fc1a660f7ac2d425496a013b9",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_b_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_b_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_b_09.png",
+      "source_sha256": "ce37d238d00c6986cca537ddf5141d93832aadd36a5aa9e3449668ec31d2de7f",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_00.png",
+      "source_sha256": "0521619a38dfa4dfc32517797f2163397f80ac71bc5690179a181c439b34c4d1",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_01.png",
+      "source_sha256": "cfd97be46fc2e1dba5d4d07de74a49823b58a2fdf7ddff508b6e544b46bc23a4",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_02.png",
+      "source_sha256": "8777b3c60f63680f8a489d87a32c3c4a2d043d71954fb89e231d3505618bf2c4",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_03.png",
+      "source_sha256": "ed01b0bc0927f2c91d55517e4aced7f1e6d47edfdc8b78ff42c4b611a5bd3cb8",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_04.png",
+      "source_sha256": "50c55efdc172dfb46fb054cd6ba03032620f05e5873573e669a40856cc0ed230",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_05.png",
+      "source_sha256": "f08c32f2459bcfbb422a8fd7669c6b0c575a7e0c91c7b839cd683930a2375e96",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_06.png",
+      "source_sha256": "62f26c2a5e5b706742c0e044b6aedd699833dec9cb026ad6707da8524d9efacb",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_07.png",
+      "source_sha256": "128cd054d20dbb9299cd0a3021decf1f40da79cbf48516d478248326b3d1622f",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_08.png",
+      "source_sha256": "4d6cb01ae8347701988dae16653b76ae9ebf74bb69f4d2935ddc86403a53b8b4",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_h_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_h_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_h_09.png",
+      "source_sha256": "c8599ad5cd0ae8e0da1acadd400bbd99350d25ba6a3625b2aa2688cb8c6e8131",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_00.png",
+      "source_sha256": "75dbdf49f23ba7db4aea0b08efa91cbf2bd95e46289993d02fa49a8ebf3ab45b",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_01.png",
+      "source_sha256": "6baf4bdd2b87862eb35aa08c2058ca7aa5405482271107c79e4a0660ab95f07e",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_02.png",
+      "source_sha256": "8d7544b7ba029b40017c990fd3a9be8388bb43114c6fb25c11f45f1141e6bbfb",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_03.png",
+      "source_sha256": "825f44089fbe76a6c06b7aedd20173d69894738e51bcd33dd2d554b150aa3d38",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_04.png",
+      "source_sha256": "9c398af254f5e40c05048770de97661d555c8a900ca30e097f954dff2444960c",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_05.png",
+      "source_sha256": "ba5cc42bb8af941f76f9d407731ccd42a8066e3018f38e52450d77b59e5c7f6c",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_06.png",
+      "source_sha256": "9dfd37d87fab2c161566efd507d049889440e07f8b18989c157e4d673f0b1da3",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_07.png",
+      "source_sha256": "ded84c254f9a6266f49d4817819cdecc5f497dc0f484a1a45d49ce32ca10eadf",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_08.png",
+      "source_sha256": "09b47c64719a506e7f053b3b16e01091c5092425b06f47f9465235b99cbe8af3",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_m_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_m_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_m_09.png",
+      "source_sha256": "72633b45bd9fe8da6a63abeb4b2e2a195004fbc42a9f60b829b0e25a25e753c6",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_00.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_00.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_00.png",
+      "source_sha256": "2790faf388aaaec6de0aea4207ec6e4cda1adf46f72b57112092a32d2710010d",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_01.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_01.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_01.png",
+      "source_sha256": "4289cdeb21207fd4704e5f12240fb6730e504ee646b2b3d769607261cf863855",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_02.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_02.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_02.png",
+      "source_sha256": "e4ce92cb537dfc0ac3d98faeff1a2129750c3f7a037a4ba7d9482e4cfd91d765",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_03.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_03.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_03.png",
+      "source_sha256": "5261f63eb21d18764b4acada920308e5d13d96589402b99e03669f47b478d1b0",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_04.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_04.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_04.png",
+      "source_sha256": "af900145756b7aad468f62aeda9425964974d03cef6a5af24e0640a7c5ae5dfe",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_05.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_05.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_05.png",
+      "source_sha256": "3f0c220691cc6596f30c9c04c303bca541715a0f4866ea4e5e221918e7ccd57c",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_06.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_06.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_06.png",
+      "source_sha256": "fe67e0e68d7af65ea7e58e40e6e1d730974ed428ee5c5d909df4f7102152f285",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_07.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_07.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_07.png",
+      "source_sha256": "73dd7555698ece8ed086cb1978cd6f9e71e00c043a6ec32473bc2b63800d6d4c",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_08.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_08.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_08.png",
+      "source_sha256": "73362c20498ce6f9d312bf70944565dc1c14eacb9b9b9af812ad5d4ee7abc33c",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "main_skillas_b_wh_09.png",
+      "mode": "trim-scale",
+      "source": "ui/main_skillas_b_wh_09.png",
+      "source_origin": "RB_悠久/assets/music/main_skillas_b_wh_09.png",
+      "source_sha256": "d4996229b6cee2e747e10519ba7d83ea8fd262ccd2774fbe72d108a9f5de2cec",
+      "source_size": [
+        22,
+        34
+      ]
+    },
+    {
+      "target": "match_card_rank_00.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_00.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_00.png",
+      "source_sha256": "995453cca5f350a6170f6ef27fddff27f067a3a123781edc3327e8c1cbce9681",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_01.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_01.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_01.png",
+      "source_sha256": "7dc43c03bc1770a6be8e2fa8af18ebc3842b2fa9c8c56498d06e95810d59b5f6",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_02.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_02.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_02.png",
+      "source_sha256": "3022e983c3d691bfdbd756ce42782d5c05f34c5bc68fe7eab64fcdca676d16be",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_03.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_03.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_03.png",
+      "source_sha256": "459f5424be8869c6e6f77d3c3cddce5221444ad490b5b0c1b57be6df4d765564",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_04.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_04.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_04.png",
+      "source_sha256": "590533be3df813a506830bf9f661ea6b890ba91a33f378ab80e47f5fa2b96155",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_05.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_05.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_05.png",
+      "source_sha256": "ec8aebcd319d0c5d4d0c6ce08e65ac9b7b412ec55b5328e79f091a55777ce746",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_06.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_06.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_06.png",
+      "source_sha256": "b62c99d4f2d0547917ff8206d13d5fc8dcd5d96097d8295693294275cd40be8b",
+      "source_size": [
+        40,
+        22
+      ]
+    },
+    {
+      "target": "match_card_rank_base.png",
+      "mode": "trim-scale-1x",
+      "source": "ui/match_card_rank_base.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_more/matching/matching_ifs/tex/match_card_rank_base.png",
+      "source_sha256": "435e5c9401df68af26477d4bfe1562c9edaf456d3919a20e2f8c9b946127376d",
+      "source_size": [
+        94,
+        26
+      ]
+    },
+    {
+      "target": "mj_none.png",
+      "mode": "trim-scale",
+      "source": "ui/mj_none.png",
+      "source_origin": "RB_悠久/assets/cmn/mj_none.png",
+      "source_sha256": "a2c84aa32292035e24412826da3571cc3a96c3b9dbcdd93864272297571fab34",
+      "source_size": [
+        214,
+        214
+      ]
+    },
+    {
+      "target": "mjs_none.png",
+      "mode": "trim-scale",
+      "source": "ui/mjs_none.png",
+      "source_origin": "RB_悠久/assets/cmn/mjs_none.png",
+      "source_sha256": "ef922d80455f4e4a95676d9d8086217760bed85e4b9956d08ee75ae6635f45dd",
+      "source_size": [
+        122,
+        122
+      ]
+    },
+    {
+      "target": "record_word.png",
+      "mode": "trim-scale",
+      "source": "extras/record_word.png",
+      "source_origin": "RB_悠久/assets/result/sc_newrecord_00.png",
+      "source_sha256": "1d0bb3dfd9766eb12901934c775401a906665567d9e2ff11cd0021ef6e1fef65",
+      "source_size": [
+        134,
+        26
+      ]
+    },
+    {
+      "target": "result_base.png",
+      "mode": "trim-scale",
+      "source": "ui/result_base.png",
+      "source_origin": "RB_悠久/assets/result/result_base.png",
+      "source_sha256": "764eb34382c35bb3540111de1cb5bd1746fb899b8ddb768827149051c2f54a79",
+      "source_size": [
+        378,
+        638
+      ]
+    },
+    {
+      "target": "result_base_01.png",
+      "mode": "trim-scale",
+      "source": "ui/result_base_01.png",
+      "source_origin": "RB_悠久/assets/result/result_base_01.png",
+      "source_sha256": "3fce11eaa6dad0035426c3b1710026368ddea6a844d99b4cb36358afb821bb35",
+      "source_size": [
+        378,
+        250
+      ]
+    },
+    {
+      "target": "result_rank_l_00.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_00.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_00.png",
+      "source_sha256": "2cbfdf25189af43d7abc361bb4afe04db1045f51dafb1542f3c2d9d2381ebdf1",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_01.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_01.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_01.png",
+      "source_sha256": "5f74e66e24bd1ceed9cf963c7e10fea9fe8cc6c361a84c5ac4e5fda9455c9ef2",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_02.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_02.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_02.png",
+      "source_sha256": "8c4fb33545a4e9c5c4ed83028a1ac21617b0f7e9c5a64267ca977efb54db0dbb",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_03.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_03.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_03.png",
+      "source_sha256": "6464e50eb1b1964860fe91ebd3d000e8fd2876bd340050d73c25480ced087542",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_04.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_04.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_04.png",
+      "source_sha256": "628961d97f926d7c58d8f98bb7ab7fd2588c2664bcb1edcd3f32f6746478dba3",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_05.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_05.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_05.png",
+      "source_sha256": "1b3284ca0b0e794425ced684135dab2d2be96060b4ed9012f7ef546d91fe1728",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rank_l_06.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rank_l_06.png",
+      "source_origin": "RB_悠久/assets/result/result_rank_l_06.png",
+      "source_sha256": "eab66b7f5bb546294143dabf1b7551d31e3c736c6b20e44c9c4a44537b8382fa",
+      "source_size": [
+        142,
+        72
+      ]
+    },
+    {
+      "target": "result_rival_blue.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rival_blue.png",
+      "source_origin": "RB_悠久/assets/result/result_rival_blue.png",
+      "source_sha256": "55b0e9cac4142af4a2a1daaa8437bc48ebe34efb4e87152ece53176a808f46a5",
+      "source_size": [
+        352,
+        41
+      ]
+    },
+    {
+      "target": "result_rival_red.png",
+      "mode": "trim-scale",
+      "source": "ui/result_rival_red.png",
+      "source_origin": "RB_悠久/assets/result/result_rival_red.png",
+      "source_sha256": "f9461d4e40a3b8b785ade4f15f9fb494c05d5c2db2aa889d1207f85c7e206300",
+      "source_size": [
+        352,
+        41
+      ]
+    },
+    {
+      "target": "result_title_clear.png",
+      "mode": "trim-scale",
+      "source": "extras/result_title_clear.png",
+      "source_origin": "RB_悠久/assets/result/clear_font_all.png",
+      "source_sha256": "22bb869005da774cbe5dea2f09a845b33a66bb96f86f65f0806d809251c509f6",
+      "source_size": [
+        232,
+        96
+      ]
+    },
+    {
+      "target": "result_title_failed.png",
+      "mode": "pad-232x96-trim-scale",
+      "source": "extras/result_title_failed.png",
+      "source_origin": "RB_悠久/assets/result/failed_font_all.png",
+      "source_sha256": "0779588e92ddd3c6b6d604e45734f3ca2b060c8213479a295c242926629ec74b",
+      "source_size": [
+        218,
+        74
+      ]
+    },
+    {
+      "target": "result_you_blue.png",
+      "mode": "trim-scale",
+      "source": "ui/result_you_blue.png",
+      "source_origin": "RB_悠久/assets/result/result_you_blue.png",
+      "source_sha256": "c0d57a2a221374382492ecae6e402a33cdb5778cd227629a22ad2a411d253198",
+      "source_size": [
+        352,
+        41
+      ]
+    },
+    {
+      "target": "result_you_red.png",
+      "mode": "trim-scale",
+      "source": "ui/result_you_red.png",
+      "source_origin": "RB_悠久/assets/result/result_you_red.png",
+      "source_sha256": "e06fb1b71d4fb5df0636ec324350d14fd7a2e7256e746b84c5e8ddc3822b8d31",
+      "source_size": [
+        352,
+        41
+      ]
+    },
+    {
+      "target": "select_close_bt.png",
+      "mode": "trim-scale",
+      "source": "ui/select_close_bt.png",
+      "source_origin": "E:/000 app/RB_悠久/_extract_test/_preplay/characard_select/characard_select_ifs/tex/select_close_bt.png",
+      "source_sha256": "5ed4611a7b5e68d1b3f0fa2beacaf5106f23288801d185700337dfb440bc97d4",
+      "source_size": [
+        226,
+        76
+      ]
+    }
+  ]
+}

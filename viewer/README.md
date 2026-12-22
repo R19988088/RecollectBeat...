@@ -12,9 +12,9 @@
 - 界面皮肤：`viewer/www/ui/` 有一套手绘自制 SVG（羊皮纸卡片、金饰卷草、难度宝珠、水晶按钮、
  占位曲绘徽章、选曲背景），开箱即是完整外观；导入 UI PNG 时会覆盖 SVG，规格与加载顺序见
  `../docs/assets.md`。
-- 曲库：通过页面内导入加载——选择歌曲文件夹或 ZIP（`song.json` + `notes_<难度>.json` +
- 可选封面/音频），浏览器本地解析并存入 IndexedDB，刷新不丢；本地开发也可用数据根的
- `library.json` + `fumens/` 目录（见下）。支持搜索、版本/难度筛选与排序。
+- 曲库：通过页面内导入加载——选择歌曲文件夹或 ZIP（`notes_<难度>.json` + 可选 `song.json` /
+  封面 / 音频；没有 `song.json` 时按目录现状自动合成），浏览器本地解析并存入 IndexedDB，刷新不丢；
+  本地开发也可用数据根的 `library.json` + `fumens/` 目录（见下）。支持搜索、版本/难度筛选与排序。
 - 音频：曲包内音频由 WebAudio 解码并作为权威时钟；本地触摸打击音按判定事件即时播放，
   AutoPlay 与对手自动音按同一 AudioContext 时钟提前排程（不等待渲染循环轮询），音源来自导入
   音效包或内置合成音效。音频与打击音可单独开关。
@@ -127,8 +127,9 @@ scripts/dev.sh # 构建并启动 http://127.0.0.1:8787/
 顶栏「导入」可选择多个 ZIP 或一整个文件夹，内容自动分类（逻辑见 `www/importer.mjs`，
 与移动端 `player/.../SongLibrary.kt` 的包契约一致）：
 
-- 曲包：以 `song.json` 为根的目录，仅取包根下的扁平文件（谱面 JSON、音频、封面），
- 拒绝不安全路径；损坏的包跳过并报告。
+- 曲包：直接含规范名 `notes_*.json` 的目录（`song.json` 可省略——缺失时由 `importer.mjs` 的
+ `inferManifest` 按目录现状合成并把生成的 `song.json` 放进包文件集合），仅取包根下的扁平文件
+ （谱面 JSON、音频、封面），拒绝不安全路径；损坏的包跳过并报告。
 - 皮肤：`atlas.png`/`atlas.json`、`ui/<name>.png`、`anim/**` 等条目进入皮肤覆盖层。
 - 音效：`hit/**` 与 `ui/**` 音效树。
 
@@ -138,13 +139,14 @@ scripts/dev.sh # 构建并启动 http://127.0.0.1:8787/
 ### 本地数据根（可选）
 
 本地开发服务器（`serve.py`）优先使用数据根的 `library.json`，缺失时直接扫描
-`fumens/*/song.json`，并按白名单提供曲包内的封面、音频与谱面；`charts` 路径就是曲包内的
+`fumens/*/`（有 `song.json` 读清单；没有的按目录现状合成，只在内存索引、不写盘），
+并按白名单提供曲包内的封面、音频与谱面；`charts` 路径就是曲包内的
 `notes_*.json`。布局示例：
 
 ```
 recollectbeat/（默认仓库根 tmp/recollectbeat/，已被忽略）
  library.json
- fumens/<歌曲>/ song.json cover.png audio.ogg notes_<难度>.json
+ fumens/<歌曲>/ song.json（可省略） cover.png audio.ogg notes_<难度>.json
  sfx/ *.ogg
  skin/atlas.{png,json}、skin/ui/<name>.png
  anim/、charts/<版本>/community/（可选）
