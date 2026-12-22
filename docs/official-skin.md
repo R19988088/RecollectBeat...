@@ -158,6 +158,23 @@ python player/scripts/restore-sfx-from-apk.py <recollectbeat-release.apk>
   `SD_CV_BATTLESTART` / `SD_CV_DECIDE` / `SD_CV_RESULT`）；开始语音在音乐起播前 2.04 s 播，
   时机由 native `song_start_ms`（lead − `client_lead_ms`）决定。
 
+### v1.5.7 已追加接入
+
+- **命中爆炸帧表**：`gm_red_classic.png`（本地）/ `gm_blue_classic.png`（对方）作为
+  `hit_burst_local` / `hit_burst_opponent` 整张 1024×512 进 atlas（不透明黑底，additive
+  混合）。12×6 网格里是三段 24 帧动画：柔光环扩散（0–23）、星芒爆闪（24–47）、大闪点
+  （48–71）。`rbrender hit.rs`：普通 Hit 播第 0 段，KEEP 播第 1 段，每帧 85×85（cell 85 px），
+  按 `impact.upper` 选红/蓝表；命中爆炸存在时由它独占该判定特效（不再叠加旧的 `hit_sparks`
+  或程序化射线），阶段仍限 `age < 30`。
+- **CLEAR 场地背景**：`gm_bg_classic_clear.png`（角色 `bg_playfield_clear`）与
+  `gm_bg_clear_eff.png`（角色 `bg_clear_eff`，additive 金色光晕）接入 `background.rs`：场景
+  跨过 70% gauge 阈值（`Scene.background_change_tick` 为 Some）后背景切为 clear 版并叠光晕；
+  阈值以下仍是 `bg_playfield`。
+- **未接入（核对后确认缺素材）**：`gm_parts2.png` 顶部粉/青两排是纯色圆角条，不是分数数字
+  字形；表内只有小号白/金数字（18×25，`0-9`、`MAX`、`.`、`%`）与 `JUST/GREAT/GOOD/MISS`
+  文字标签、RESUME/RESTART/QUIT 按钮、CLEAR GAUGE 等界面件。HUD 分数/连击仍用内置
+  `hud_digits`/`hud_labels`（官方无对应大字模）。
+
 未接入（需要重写代码，非换图）：
 
 - **界面**：`colette_ui.rbskin`（天空弧线/胶囊九宫格/卡片/缎带等 90 张 + `skin.json`）是

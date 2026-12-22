@@ -30,6 +30,24 @@ pub(super) fn draw(
             true,
         );
     };
+    // Official ReflecBeatNext hit bursts (gm_red/blue_classic, 1024x512 additive sheets,
+    // 12x6 grid of 24-frame clips): clip 0 is the soft ring of an ordinary hit, clip 1 the
+    // spiky star of a KEEP. The lower half is the local red player, the upper half the
+    // blue rival. When the sheet is present it owns the effect for both styles.
+    let burst = if impact.upper {
+        HotRole::HitBurstOpponent
+    } else {
+        HotRole::HitBurstLocal
+    };
+    if let Some(sheet) = skin.hot(burst) {
+        let clip = if impact.kind == ImpactKind::Keep { 24 } else { 0 };
+        if age < 24 {
+            if let Some(frame) = sheet.cell(clip + age, 12, 6) {
+                draw(&frame, y, 85.0, 85.0);
+            }
+        }
+        return true;
+    }
     let sparks = skin
         .hot(HotRole::HitSparks)
         .and_then(|s| s.cell(age, 10, 3));
@@ -147,5 +165,74 @@ mod tests {
             assert_eq!(second[1].half, [64.0, 265.0]);
             assert_eq!(second[2].half, [64.0, 424.0]);
         }
+    }
+
+    #[test]
+    fn official_burst_sheets_own_hit_and_keep() {
+        let local = Sprite {
+            x: 0,
+            y: 0,
+            w: 1024,
+            h: 512,
+        };
+        let opponent = Sprite {
+            x: 0,
+            y: 512,
+            w: 1024,
+            h: 512,
+        };
+        let skin = Skin {
+            roles: [
+                ("hit_burst_local".into(), local),
+                ("hit_burst_opponent".into(), opponent),
+            ]
+            .into_iter()
+            .collect(),
+            sprites: Default::default(),
+            atlas_w: 1024,
+            atlas_h: 1024,
+            score_panel: Default::default(),
+            has_counter_row: false,
+            hot: Default::default(),
+        };
+        let at = |upper, age, kind| {
+            let mut out = vec![];
+            let e = SceneImpact {
+                x: 420,
+                y: if upper { 204 } else { 1098 },
+                upper,
+                age,
+                kind,
+            };
+            let owned = draw(
+                &mut out,
+                &e,
+                &skin,
+                crate::HitStyle::Standard,
+                ColorSpace::Linear,
+            );
+            (out, owned)
+        };
+        let (red_hit, owned) = at(false, 0, ImpactKind::Hit);
+        assert!(owned);
+        assert_eq!(red_hit.len(), 1);
+        assert_eq!(red_hit[0].flags, 9);
+        assert_eq!(red_hit[0].half, [42.5, 42.5]);
+        assert_eq!(red_hit[0].center[1], 1098.0);
+        // KEEP starts at frame 24 of the sheet: two rows down.
+        let (red_keep, _) = at(false, 0, ImpactKind::Keep);
+        assert_ne!(red_keep[0].uv_min, red_hit[0].uv_min);
+        // Upper-half hits use the blue sheet.
+        let (blue_hit, _) = at(true, 0, ImpactKind::Hit);
+        assert_ne!(blue_hit[0].uv_min[1], red_hit[0].uv_min[1]);
+        // Every frame of the 24-frame clip draws; later ages draw nothing but still own
+        // the effect so the procedural rays never take over.
+        assert_eq!(at(false, 23, ImpactKind::Hit).0.len(), 1);
+        let (late, owned) = at(false, 24, ImpactKind::Hit);
+        assert!(owned);
+        assert!(late.is_empty());
+        let (late, owned) = at(true, 29, ImpactKind::Keep);
+        assert!(owned);
+        assert!(late.is_empty());
     }
 }

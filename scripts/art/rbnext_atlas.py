@@ -89,6 +89,14 @@ EXTRA_SPRITES = {
     "n_long_head_opponent": (PARTS1, BLUE_RO, NOTE_SIZE),
     "n_long_head_top_local": (PARTS1, GREEN_PINK_RO, NOTE_SIZE),
     "n_long_head_top_opponent": (PARTS1, GREEN_BLUE_RO, NOTE_SIZE),
+    # Official hit bursts: 1024x512 additive sheets (opaque black background, 12x6 grid of
+    # 85.33 px cells). Each sheet holds three 24-frame clips: ring grow (0-23), star flash
+    # (24-47) and wide flash (48-71). rbrender plays clip 0 for Hit and clip 1 for KEEP.
+    "hit_burst_local": ("gm_red_classic.png", (0, 0, 1024, 512), None),
+    "hit_burst_opponent": ("gm_blue_classic.png", (0, 0, 1024, 512), None),
+    # Clear-state stage backdrop (720x1024) and its additive golden glow overlay.
+    "bg_classic_clear": ("gm_bg_classic_clear.png", (0, 0, 720, 1024), None),
+    "bg_clear_eff": ("gm_bg_clear_eff.png", (0, 0, 720, 1024), None),
 }
 
 ROLE_OVERRIDES = {
@@ -110,6 +118,10 @@ ROLE_OVERRIDES = {
     "douji_ring_classic": "eff_douji_arrow_yellow",
     "douji_ring_diagonal_red": "eff_douji_arrow_red",
     "douji_ring_diagonal_blue": "eff_douji_arrow_blue",
+    "hit_burst_local": "hit_burst_local",
+    "hit_burst_opponent": "hit_burst_opponent",
+    "bg_playfield_clear": "bg_classic_clear",
+    "bg_clear_eff": "bg_clear_eff",
 }
 
 

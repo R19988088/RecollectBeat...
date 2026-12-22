@@ -107,10 +107,19 @@ pub(super) fn build_background(
     skin_enabled: crate::FeatureState,
     decor: crate::FeatureState,
     skin: Option<&Skin>,
+    clear: bool,
 ) {
     // ReflecBeatNext official stage backdrop (atlas role `bg_playfield`, 720x1024): it is a
     // complete field painting, so the flat panel and the procedural lane decor are skipped.
-    if let Some((sk, part)) = skin.and_then(|sk| Some((sk, sk.role("bg_playfield")?))) {
+    // Past the 70% gauge threshold the stage switches to `gm_bg_classic_clear` and adds the
+    // translucent golden `gm_bg_clear_eff` glow on top.
+    let backdrop = if clear { "bg_playfield_clear" } else { "bg_playfield" };
+    if let Some((sk, part)) = skin.and_then(|sk| {
+        let role = sk
+            .role(backdrop)
+            .or_else(|| sk.role("bg_playfield"))?;
+        Some((sk, role))
+    }) {
         push_sprite(
             out,
             PLAY_W / 2.0,
@@ -123,6 +132,26 @@ pub(super) fn build_background(
             [1.0, 1.0, 1.0, 1.0],
             surface_srgb,
         );
+        if clear {
+            if let Some((_, eff)) = skin.and_then(|sk| Some((sk, sk.role("bg_clear_eff")?))) {
+                let start = out.len();
+                push_sprite(
+                    out,
+                    PLAY_W / 2.0,
+                    PLAY_H / 2.0,
+                    eff.w as f32,
+                    eff.h as f32,
+                    eff,
+                    sk.atlas_w,
+                    sk.atlas_h,
+                    [1.0, 1.0, 1.0, 1.0],
+                    surface_srgb,
+                );
+                if let Some(instance) = out.get_mut(start) {
+                    instance.flags |= 8;
+                }
+            }
+        }
         return;
     }
     // Every gameplay line comes from the scene's HI-SPEED geometry: the in-field lines are the
@@ -280,5 +309,52 @@ mod tests {
             assert_eq!((blue[0].flags, blue[0].color[3]), (1 | 8 | 32, glow));
             assert_eq!((blue[1].flags, blue[1].center[1]), (0, 200.0));
         }
+    }
+
+    #[test]
+    fn clear_threshold_swaps_the_official_backdrop_and_adds_the_glow() {
+        let rect = |y: u32| Sprite {
+            x: 0,
+            y,
+            w: 720,
+            h: 1024,
+        };
+        let skin = Skin {
+            score_panel: Default::default(),
+            has_counter_row: false,
+            atlas_w: 1024,
+            atlas_h: 4096,
+            sprites: Default::default(),
+            roles: [
+                ("bg_playfield".into(), rect(0)),
+                ("bg_playfield_clear".into(), rect(1024)),
+                ("bg_clear_eff".into(), rect(2048)),
+            ]
+            .into_iter()
+            .collect(),
+            hot: Default::default(),
+        };
+        let build = |clear: bool| {
+            let mut out = vec![];
+            build_background(
+                &mut out,
+                crate::OpponentVisibility::Hidden,
+                SceneGeo::default(),
+                ColorSpace::Linear,
+                crate::FeatureState::Enabled,
+                crate::FeatureState::Enabled,
+                Some(&skin),
+                clear,
+            );
+            out
+        };
+        let plain = build(false);
+        assert_eq!(plain.len(), 1);
+        let clear = build(true);
+        assert_eq!(clear.len(), 2);
+        assert_ne!(clear[0].uv_min, plain[0].uv_min);
+        assert_eq!(clear[0].flags & 8, 0);
+        assert_eq!(clear[1].flags & 8, 8);
+        assert_ne!(clear[1].uv_min, clear[0].uv_min);
     }
 }

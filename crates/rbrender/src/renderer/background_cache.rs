@@ -63,6 +63,7 @@ struct BackgroundKey {
     surface_srgb: ColorSpace,
     has_movie: bool,
     decor: crate::FeatureState,
+    clear: bool,
 }
 
 impl BackgroundKey {
@@ -73,6 +74,7 @@ impl BackgroundKey {
         surface_srgb: ColorSpace,
         movie: Option<&BackgroundMovie>,
         decor: crate::FeatureState,
+        clear: bool,
     ) -> Self {
         Self {
             show_opponent,
@@ -86,6 +88,7 @@ impl BackgroundKey {
             surface_srgb,
             has_movie: movie.is_some(),
             decor,
+            clear,
         }
     }
 }
@@ -118,6 +121,7 @@ impl BackgroundCache {
         decor: crate::FeatureState,
         skin: Option<&Skin>,
         movie: Option<BackgroundMovie>,
+        clear: bool,
     ) {
         let key = BackgroundKey::new(
             show_opponent,
@@ -126,6 +130,7 @@ impl BackgroundCache {
             surface_srgb,
             movie.as_ref(),
             decor,
+            clear,
         );
         if self.key != Some(key) {
             self.instances.clear();
@@ -137,6 +142,7 @@ impl BackgroundCache {
                 skin_enabled,
                 decor,
                 skin,
+                clear,
             );
             if movie.is_some() {
                 // draws a black field behind the translucent movie.

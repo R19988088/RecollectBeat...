@@ -30,6 +30,7 @@ impl Renderer {
                 self.playfield_decor,
                 skin,
                 background,
+                scene.is_some_and(|s| s.background_change_tick.is_some()),
             );
             instances.extend_from_slice(self.background_cache.instances());
             let line_alpha = scene.map_or([1.0; 2], |s| {

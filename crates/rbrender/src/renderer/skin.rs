@@ -291,6 +291,8 @@ define_hot_roles! {
         SubRing => "sub_ring",
         HitSparks => "hit_sparks",
         HitColumn => "hit_column",
+        HitBurstLocal => "hit_burst_local",
+        HitBurstOpponent => "hit_burst_opponent",
         SlideBurstFlash => "slide_burst_flash",
         SlideBurstColumn => "slide_burst_column",
         SlideBurstOrbit => "slide_burst_orbit",
