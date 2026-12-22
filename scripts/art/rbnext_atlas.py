@@ -54,6 +54,32 @@ BACKDROP_FILE = "gm_bg_classic_default.png"
 BACKDROP_ROLE = "bg_playfield"
 BACKDROP_Y = 4096
 
+# Extra official sprites that keep their native size, appended below the backdrop.
+# name -> (source file, (x, y, w, h), (dst_w, dst_h) or None for native)
+PARTS2 = "gm_parts2.png"
+EXTRA_SPRITES = {
+    # Judge rings (gm_parts1): yellow / red / blue / white JUST, yellow GREAT, red GOOD.
+    "judge_just_00": (PARTS1, (12, 844, 294, 321), None),
+    "judge_just_01": (PARTS1, (324, 844, 294, 321), None),
+    "judge_just_02": (PARTS1, (636, 844, 294, 321), None),
+    "judge_just_03": (PARTS1, (12, 1177, 294, 321), None),
+    "judge_great": (PARTS1, (323, 1177, 294, 319), None),
+    "judge_good": (PARTS1, (635, 1178, 294, 316), None),
+    "judge_miss": (PARTS2, (805, 156, 109, 37), (150, 51)),
+    # Simultaneous-hit (douji) arrow rings, yellow / red / blue / white -> 180x180.
+    "eff_douji_arrow_yellow": (PARTS1, (1346, 1050, 308, 308), (180, 180)),
+    "eff_douji_arrow_red": (PARTS1, (1686, 1050, 308, 308), (180, 180)),
+    "eff_douji_arrow_blue": (PARTS1, (1346, 1390, 308, 308), (180, 180)),
+    "eff_douji_arrow_white": (PARTS1, (1686, 1390, 308, 308), (180, 180)),
+}
+
+ROLE_OVERRIDES = {
+    "douji_ring": "eff_douji_arrow_yellow",
+    "douji_ring_classic": "eff_douji_arrow_yellow",
+    "douji_ring_diagonal_red": "eff_douji_arrow_red",
+    "douji_ring_diagonal_blue": "eff_douji_arrow_blue",
+}
+
 
 def main():
     manifest = json.loads(ATLAS_JSON.read_text(encoding="utf-8"))
@@ -98,6 +124,37 @@ def main():
     atlas.paste(backdrop, (entry["x"], entry["y"]))
     manifest.setdefault("roles", {})[BACKDROP_ROLE] = BACKDROP_SPRITE
     print(f"{BACKDROP_ROLE:22} <- {BACKDROP_FILE} ({entry['w']}x{entry['h']}) @ {entry['x']},{entry['y']}")
+
+    missing = [name for name in EXTRA_SPRITES if name not in manifest["sprites"]]
+    if missing:
+        width = manifest["atlas"]["width"]
+        cursor_x, cursor_y, shelf_h = 0, manifest["atlas"]["height"], 0
+        for name in missing:
+            _, _, dst = EXTRA_SPRITES[name]
+            src_w, src_h = dst or EXTRA_SPRITES[name][1][2:4]
+            if cursor_x + src_w > width:
+                cursor_x, cursor_y, shelf_h = 0, cursor_y + shelf_h, 0
+            manifest["sprites"][name] = {"x": cursor_x, "y": cursor_y, "w": src_w, "h": src_h}
+            cursor_x += src_w + 4
+            shelf_h = max(shelf_h, src_h)
+        canvas = Image.new("RGBA", (width, cursor_y + shelf_h), (0, 0, 0, 0))
+        canvas.paste(atlas, (0, 0))
+        atlas = canvas
+        manifest["atlas"]["height"] = atlas.height
+
+    sources = {}
+    for name, (filename, (sx, sy, sw, sh), dst) in EXTRA_SPRITES.items():
+        sprite = manifest["sprites"][name]
+        if filename not in sources:
+            sources[filename] = Image.open(OFFICIAL / filename).convert("RGBA")
+        cell = sources[filename].crop((sx, sy, sx + sw, sy + sh))
+        if (cell.width, cell.height) != (sprite["w"], sprite["h"]):
+            cell = cell.resize((sprite["w"], sprite["h"]), Image.LANCZOS)
+        atlas.alpha_composite(cell, (sprite["x"], sprite["y"]))
+        print(f"{name:24} <- {filename}[{sx},{sy} {sw}x{sh}] -> {cell.width}x{cell.height} @ {sprite['x']},{sprite['y']}")
+
+    for role, name in ROLE_OVERRIDES.items():
+        manifest.setdefault("roles", {})[role] = name
 
     atlas.save(ATLAS_PNG, optimize=True)
     ATLAS_JSON.write_text(
