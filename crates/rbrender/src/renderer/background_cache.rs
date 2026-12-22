@@ -8,7 +8,7 @@ use rbviewer_core::{Scene, SceneGeo};
 use super::animation::AnimationLayer;
 use super::background::build_background;
 use super::instance_buffer::{pack_instances, GpuInstance, BUFFER_SLOTS};
-use super::{ColorSpace, Instance};
+use super::{ColorSpace, Instance, Skin};
 
 pub(super) struct BackgroundMovie {
     role: Role,
@@ -116,6 +116,7 @@ impl BackgroundCache {
         surface_srgb: ColorSpace,
         skin_enabled: crate::FeatureState,
         decor: crate::FeatureState,
+        skin: Option<&Skin>,
         movie: Option<BackgroundMovie>,
     ) {
         let key = BackgroundKey::new(
@@ -135,6 +136,7 @@ impl BackgroundCache {
                 surface_srgb,
                 skin_enabled,
                 decor,
+                skin,
             );
             if movie.is_some() {
                 // draws a black field behind the translucent movie.

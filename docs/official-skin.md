@@ -151,4 +151,4 @@ python player/scripts/restore-sfx-from-apk.py <recollectbeat-release.apk>
 - **界面**：`colette_ui.rbskin`（天空弧线/胶囊九宫格/卡片/缎带等 90 张 + `skin.json`）是
   ReflecBeatNext 自己 Compose 界面的素材，几何与现有 216 张 ui 槽位对不上；接入=按它的设计
   重写选曲/设置/结算各屏。
-- **游玩区其余角色**与 `gm_bg_*` 背景、`gm_red/blue_*` 对象帧表：同样需要按其引擎布局重写渲染。
+- **游玩区其余角色**（`gm_parts1/2` 的 Ro 圆钮、判定字环、HUD）与 `gm_red/blue_*` 对象帧表：同样需要按其引擎布局重写。`gm_bg_classic_default.png` 已于 v1.5.2 作为 `bg_playfield` 接入背景通道（`rbrender` `background.rs`，整屏 720×1024，替代纯色底板与程序化车道线）。

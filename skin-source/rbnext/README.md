@@ -2,7 +2,7 @@
 
 来源：`ReflecBeatNext-v1.2.3-20261221.apk`（包名 `com.reflectbeat`）。接入状态（v1.5.1 起）：
 
-- `official_skin/`：`scripts/art/rbnext_atlas.py` 把 8 个同名精灵覆盖进 `assets/skin/atlas.png`（bigbang 4 张、swich 头 2 张、swich 长条 2 张）；其余角色与 `gm_bg_*` 背景未接。
+- `official_skin/`：`scripts/art/rbnext_atlas.py` 把 8 个同名精灵覆盖进 `assets/skin/atlas.png`（bigbang 4 张、swich 头 2 张、swich 长条 2 张），并把 `gm_bg_classic_default.png` 作为 `bg_classic` 附到图集底部（角色 `bg_playfield`，游玩区整屏背景）；其余对象/判定字环/HUD 角色与对象帧表未接。
 - `shots/`：33 套打击音已打包进 `assets/sfx/rbnext/<SET>/{just,great,good,rival}.m4a`，运行时展开为 `RBplus <SET>` 可选家族，默认 `RBplus DEFAULT1`；主题 SE/VOICE 未接。
 - `colette_ui/` 与 `res/`：未接（界面代码重写）。
 

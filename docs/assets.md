@@ -90,7 +90,9 @@ zh-CN 基础名与 `_en` 由官方空白底板 `main_change_bt_*_clean.png` 叠�
 3. 程序化几何兜底（纯色块/圆环等），不整片失败。
 
 游玩区图集统一用 `atlas.json` 的角色名寻址（`tap_local`、`long_body_local`、`hud_digits`
-等），导入图集与自绘图集共享同一契约。
+等），导入图集与自绘图集共享同一契约。角色 `bg_playfield`（内置指向 `bg_classic`，
+= ReflecBeatNext `gm_bg_classic_default.png` 720×1024）存在时，`rbrender` 的背景通道会画
+整张场地背景并跳过纯色底板与程序化车道线；缺省时保持原有程序化背景。
 
 ## 4. 本地开发数据根（可选，只写本机）
 

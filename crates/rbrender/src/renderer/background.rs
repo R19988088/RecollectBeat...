@@ -106,7 +106,25 @@ pub(super) fn build_background(
     surface_srgb: ColorSpace,
     skin_enabled: crate::FeatureState,
     decor: crate::FeatureState,
+    skin: Option<&Skin>,
 ) {
+    // ReflecBeatNext official stage backdrop (atlas role `bg_playfield`, 720x1024): it is a
+    // complete field painting, so the flat panel and the procedural lane decor are skipped.
+    if let Some((sk, part)) = skin.and_then(|sk| Some((sk, sk.role("bg_playfield")?))) {
+        push_sprite(
+            out,
+            PLAY_W / 2.0,
+            PLAY_H / 2.0,
+            part.w as f32,
+            part.h as f32,
+            part,
+            sk.atlas_w,
+            sk.atlas_h,
+            [1.0, 1.0, 1.0, 1.0],
+            surface_srgb,
+        );
+        return;
+    }
     // Every gameplay line comes from the scene's HI-SPEED geometry: the in-field lines are the
     // fixed arcade constants at every factor, only the entry bands recede with the speed.
     let line_local = geo.line_local as f32;

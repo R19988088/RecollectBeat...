@@ -2,12 +2,13 @@
 """Overlay ReflecBeatNext official gameplay textures onto the built-in skin atlas.
 
 Run after `pack.py` (it reads the packed `assets/skin/atlas.png` + `atlas.json` and writes
-both back in place). Only sprites that have a pixel-exact official counterpart in the
-ReflecBeatNext APK (`skin-source/rbnext/official_skin/`) are replaced; the rest of the
-hand-drawn atlas is left untouched.
+both back in place). Replaces the sprites that have a pixel-exact official counterpart in the
+ReflecBeatNext APK (`skin-source/rbnext/official_skin/`) and appends the official stage
+backdrop as sprite `bg_classic` (role `bg_playfield`, drawn by `rbrender`'s background pass).
 
     python scripts/art/rbnext_atlas.py
 """
+import json
 from pathlib import Path
 
 from PIL import Image
@@ -29,12 +30,17 @@ OVERRIDES = {
     "swich_long_body_off": "swich_long_body_off.png",
 }
 
+# Stage backdrop (720x1024) appended below the packed sprites; rendered full-screen.
+BACKDROP_SPRITE = "bg_classic"
+BACKDROP_FILE = "gm_bg_classic_default.png"
+BACKDROP_ROLE = "bg_playfield"
+BACKDROP_Y = 4096
+
 
 def main():
-    import json
-
     manifest = json.loads(ATLAS_JSON.read_text(encoding="utf-8"))
     atlas = Image.open(ATLAS_PNG).convert("RGBA")
+
     for name, filename in OVERRIDES.items():
         sprite = manifest["sprites"][name]
         x, y, w, h = sprite["x"], sprite["y"], sprite["w"], sprite["h"]
@@ -49,8 +55,29 @@ def main():
             cell = src
         atlas.paste(cell, (x, y))
         print(f"{name:22} <- {filename} ({cell.width}x{cell.height}) @ {x},{y}")
+
+    backdrop = Image.open(OFFICIAL / BACKDROP_FILE).convert("RGBA")
+    if BACKDROP_SPRITE not in manifest["sprites"]:
+        canvas = Image.new("RGBA", (manifest["atlas"]["width"], BACKDROP_Y + backdrop.height))
+        canvas.paste(atlas, (0, 0))
+        atlas = canvas
+        manifest["atlas"]["height"] = atlas.height
+        manifest["sprites"][BACKDROP_SPRITE] = {
+            "x": 0,
+            "y": BACKDROP_Y,
+            "w": backdrop.width,
+            "h": backdrop.height,
+        }
+    entry = manifest["sprites"][BACKDROP_SPRITE]
+    atlas.paste(backdrop, (entry["x"], entry["y"]))
+    manifest.setdefault("roles", {})[BACKDROP_ROLE] = BACKDROP_SPRITE
+    print(f"{BACKDROP_ROLE:22} <- {BACKDROP_FILE} ({entry['w']}x{entry['h']}) @ {entry['x']},{entry['y']}")
+
     atlas.save(ATLAS_PNG, optimize=True)
-    print("wrote", ATLAS_PNG)
+    ATLAS_JSON.write_text(
+        json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    print("wrote", ATLAS_PNG, atlas.size)
 
 
 if __name__ == "__main__":

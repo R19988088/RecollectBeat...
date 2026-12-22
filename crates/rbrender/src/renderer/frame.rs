@@ -28,6 +28,7 @@ impl Renderer {
                     FeatureState::Disabled
                 },
                 self.playfield_decor,
+                skin,
                 background,
             );
             instances.extend_from_slice(self.background_cache.instances());
