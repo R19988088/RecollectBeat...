@@ -30,23 +30,28 @@ OVERRIDES = {
     "swich_long_body_off": "swich_long_body_off.png",
 }
 
-# Object sprites cut from `gm_parts1.png` (official Ro buttons, 191/192 px) and resampled
-# into the existing 72x72 note slots.
-#   pink Ro    = (397,185)   blue Ro  = (593,185)   gold Ro = (4,184)
-#   pink tri   = (5,1505)    blue tri = (593,1505)  (top / long-head variants)
+# gm_parts1.png is a 2x sheet (official 768x1024 field): every Ro button is 192 px and a
+# ReflecBeat object fills one 96 px lane, so notes are cut into 96x96 slots (192/2). The
+# 72x72 slots from the older skin stayed in the atlas untouched; the roles point at the
+# official-size cuts below.
+#
+# Button layout (full-res boxes, row y=184..375):
+#   (4,184)   gold ring + pink core       (200,184) gold ring + blue core
+#   (396,184) black ring + pink core      (592,184) black ring + blue core
+#   (789,185) green ring + pink triangle  (789,381) green ring + blue triangle
+# Green objects are the TOP objects (2TOP/3TOP + top long); the pink/blue triangle buttons
+# at y=1505 are slide objects.
 PARTS1 = "gm_parts1.png"
-PART_CROPS = {
-    "tap_local": (397, 185, 191, 191),
-    "tap_opponent": (593, 185, 191, 191),
-    "top_local": (5, 1505, 191, 191),
-    "top_opponent": (593, 1505, 191, 191),
-    "gold_local": (4, 184, 192, 192),
-    "gold_opponent": (4, 184, 192, 192),
-    "long_head_local": (397, 185, 191, 191),
-    "long_head_opponent": (593, 185, 191, 191),
-    "long_head_top_local": (5, 1505, 191, 191),
-    "long_head_top_opponent": (593, 1505, 191, 191),
-}
+NOTE_SIZE = (96, 96)
+PINK_RO = (396, 184, 192, 192)
+BLUE_RO = (592, 184, 192, 192)
+GOLD_PINK_RO = (4, 184, 192, 192)
+GOLD_BLUE_RO = (200, 184, 192, 192)
+GREEN_PINK_RO = (789, 185, 190, 190)
+GREEN_BLUE_RO = (789, 381, 190, 190)
+PINK_TRI = (5, 1505, 191, 191)
+BLUE_TRI = (593, 1505, 191, 191)
+PART_CROPS = {}
 
 # Stage backdrop (720x1024) appended below the packed sprites; rendered full-screen.
 BACKDROP_SPRITE = "bg_classic"
@@ -66,14 +71,41 @@ EXTRA_SPRITES = {
     "judge_great": (PARTS1, (323, 1177, 294, 319), None),
     "judge_good": (PARTS1, (635, 1178, 294, 316), None),
     "judge_miss": (PARTS2, (805, 156, 109, 37), (150, 51)),
-    # Simultaneous-hit (douji) arrow rings, yellow / red / blue / white -> 180x180.
-    "eff_douji_arrow_yellow": (PARTS1, (1346, 1050, 308, 308), (180, 180)),
-    "eff_douji_arrow_red": (PARTS1, (1686, 1050, 308, 308), (180, 180)),
-    "eff_douji_arrow_blue": (PARTS1, (1346, 1390, 308, 308), (180, 180)),
-    "eff_douji_arrow_white": (PARTS1, (1686, 1390, 308, 308), (180, 180)),
+    # Simultaneous-hit (douji) arrow rings, yellow / red / blue / white -> 154x154 (308/2).
+    "eff_douji_arrow_yellow": (PARTS1, (1346, 1050, 308, 308), (154, 154)),
+    "eff_douji_arrow_red": (PARTS1, (1686, 1050, 308, 308), (154, 154)),
+    "eff_douji_arrow_blue": (PARTS1, (1346, 1390, 308, 308), (154, 154)),
+    "eff_douji_arrow_white": (PARTS1, (1686, 1390, 308, 308), (154, 154)),
+    # Official note buttons at 96x96 (2x sheet halved).
+    "n_tap_local": (PARTS1, PINK_RO, NOTE_SIZE),
+    "n_tap_opponent": (PARTS1, BLUE_RO, NOTE_SIZE),
+    "n_gold_local": (PARTS1, GOLD_PINK_RO, NOTE_SIZE),
+    "n_gold_opponent": (PARTS1, GOLD_BLUE_RO, NOTE_SIZE),
+    "n_top_local": (PARTS1, GREEN_PINK_RO, NOTE_SIZE),
+    "n_top_opponent": (PARTS1, GREEN_BLUE_RO, NOTE_SIZE),
+    "n_slide_local": (PARTS1, PINK_TRI, NOTE_SIZE),
+    "n_slide_opponent": (PARTS1, BLUE_TRI, NOTE_SIZE),
+    "n_long_head_local": (PARTS1, PINK_RO, NOTE_SIZE),
+    "n_long_head_opponent": (PARTS1, BLUE_RO, NOTE_SIZE),
+    "n_long_head_top_local": (PARTS1, GREEN_PINK_RO, NOTE_SIZE),
+    "n_long_head_top_opponent": (PARTS1, GREEN_BLUE_RO, NOTE_SIZE),
 }
 
 ROLE_OVERRIDES = {
+    "tap_local": "n_tap_local",
+    "tap_opponent": "n_tap_opponent",
+    "gold_local": "n_gold_local",
+    "gold_opponent": "n_gold_opponent",
+    # TOP objects (2TOP/3TOP) are the green buttons; the old pink/blue triangle buttons
+    # belong to slide objects.
+    "top_local": "n_top_local",
+    "top_opponent": "n_top_opponent",
+    "slide_local": "n_slide_local",
+    "slide_opponent": "n_slide_opponent",
+    "long_head_local": "n_long_head_local",
+    "long_head_opponent": "n_long_head_opponent",
+    "long_head_top_local": "n_long_head_top_local",
+    "long_head_top_opponent": "n_long_head_top_opponent",
     "douji_ring": "eff_douji_arrow_yellow",
     "douji_ring_classic": "eff_douji_arrow_yellow",
     "douji_ring_diagonal_red": "eff_douji_arrow_red",
@@ -124,6 +156,14 @@ def main():
     atlas.paste(backdrop, (entry["x"], entry["y"]))
     manifest.setdefault("roles", {})[BACKDROP_ROLE] = BACKDROP_SPRITE
     print(f"{BACKDROP_ROLE:22} <- {BACKDROP_FILE} ({entry['w']}x{entry['h']}) @ {entry['x']},{entry['y']}")
+
+    # Re-cut any extra sprite whose recorded slot no longer matches its target size (the
+    # old cells stay in place unused; the new ones are appended below the atlas).
+    for name, (_, _, dst) in EXTRA_SPRITES.items():
+        if dst is not None and name in manifest["sprites"]:
+            cur = manifest["sprites"][name]
+            if (cur["w"], cur["h"]) != dst:
+                del manifest["sprites"][name]
 
     missing = [name for name in EXTRA_SPRITES if name not in manifest["sprites"]]
     if missing:

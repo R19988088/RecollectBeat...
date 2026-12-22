@@ -178,7 +178,8 @@ data class PlayerSettings(
             simBeam = prefs.getBoolean("sim_beam", true),
             simBeamColor = prefs.getInt("sim_beam_color", 0xFFC833),
             skipReadyPanel = prefs.getBoolean("skip_ready_panel", false),
-            hitSound = prefs.getString("hit_sound", BUNDLED_DEFAULT_HIT_SOUND) ?: "",
+            hitSound = (prefs.getString("hit_sound", BUNDLED_DEFAULT_HIT_SOUND) ?: "")
+                .let { if (it.startsWith("RBplus SD_SHOT_")) "RBplus " + it.removePrefix("RBplus SD_SHOT_") else it },
             judgeTextSize = prefs.getInt("judge_text_size", 100)
                 .coerceIn(JUDGE_TEXT_SIZE_MIN, JUDGE_TEXT_SIZE_MAX),
             judgeTextPos = prefs.getInt("judge_text_pos", 50)
@@ -251,20 +252,30 @@ private const val BUNDLED_HIT_ROOT = "sfx/rbnext"
 
 /**
  * Unpacks the ReflecBeat Next official shot sets bundled in `assets/sfx/rbnext/<SET>/`
- * (`just/great/good/rival.m4a`, 33 sets) into `files/sfx/hit/RBplus <SET>/` once, where
- * [scanHitSounds] and [installHitSfx] treat them like any imported hit family.
+ * (`just/great/good/rival.ogg`, 33 sets, transcoded from the official m4a) into
+ * `files/sfx/hit/RBplus <SET>/` once, where [scanHitSounds] and [installHitSfx] treat them
+ * like any imported hit family. Ogg Vorbis is used because SoundPool reliably decodes it;
+ * AAC-in-m4a fell back to the synthesized samples on device.
  */
 internal fun seedBundledHitSounds(context: Context) {
     val root = File(sfxDir(context), "hit").apply { mkdirs() }
     val sets = runCatching { context.assets.list(BUNDLED_HIT_ROOT)?.toList() ?: emptyList() }
         .getOrDefault(emptyList())
     for (set in sets) {
-        val dir = File(root, "RBplus $set").apply { mkdirs() }
+        // Asset folders are `SD_SHOT_<SET>`; the family name drops that prefix
+        // (`RBplus <SET>`, e.g. `RBplus DEFAULT1`). Builds before v1.5.6 kept the prefix in the
+        // directory name, so the default lookup (`RBplus DEFAULT1`) missed the bundled set and
+        // silently played the synth bank; migrate those directories once.
+        val dir = File(root, "RBplus ${set.removePrefix("SD_SHOT_")}").apply { mkdirs() }
+        val legacy = File(root, "RBplus $set")
+        if (legacy.isDirectory && legacy != dir) {
+            if (!dir.exists()) legacy.renameTo(dir) else legacy.deleteRecursively()
+        }
         for (grade in listOf("just", "great", "good", "rival")) {
-            val out = File(dir, "$grade.m4a")
+            val out = File(dir, "$grade.ogg")
             if (out.isFile && out.length() > 0) continue
             runCatching {
-                context.assets.open("$BUNDLED_HIT_ROOT/$set/$grade.m4a").use { input ->
+                context.assets.open("$BUNDLED_HIT_ROOT/$set/$grade.ogg").use { input ->
                     out.outputStream().use { input.copyTo(it) }
                 }
             }.onFailure { Log.w(TAG, "bundled hit sfx missing: $set/$grade", it) }
@@ -362,7 +373,10 @@ internal fun installHitSfx(context: Context, hitSound: String = ""): HitSfxInsta
         unpackDefault(key)
     }
     val hitRoot = File(sfxDir(context), "hit")
-    val family = hitSound.takeIf { it.isNotEmpty() }?.takeIf { hitVariant(hitRoot, it, "just") != null }
+    // Empty means "default", which is the first bundled official shot set (the picker labels it
+    // so); only a missing/broken bundled set drops to the synth bank.
+    val family = hitSound.ifEmpty { BUNDLED_DEFAULT_HIT_SOUND }
+        .takeIf { hitVariant(hitRoot, it, "just") != null }
     if (family != null) {
         for ((key, grade) in listOf("hit_just" to "just", "hit_great" to "great", "hit_good" to "good")) {
             hitVariant(hitRoot, family, grade)?.let {
@@ -728,11 +742,15 @@ object HitSoundPreview {
 
     fun play(context: Context, hitSound: String) {
         val appContext = context.applicationContext
-        val cacheKey = hitSound.ifEmpty { "\$default" }
+        // Empty is the default bundled official family, matching installHitSfx/picker label.
+        val name = hitSound.ifEmpty { BUNDLED_DEFAULT_HIT_SOUND }
+        seedBundledHitSounds(appContext)
+        val cacheKey = name
         var created: CompletableFuture<Int>? = null
         val future = synchronized(cache) {
             cache[cacheKey] ?: run {
-                val file = if (hitSound.isEmpty()) {
+                val family = hitVariant(File(sfxDir(appContext), "hit"), name, "just")
+                val file = family ?: run {
                     val out = File(appContext.filesDir, "hit_sfx/hit_just.wav")
                     if (!out.isFile) {
                         runCatching {
@@ -743,9 +761,8 @@ object HitSoundPreview {
                         }.onFailure { Log.w(TAG, "preview unpack failed", it) }
                     }
                     out
-                } else {
-                    hitVariant(File(sfxDir(appContext), "hit"), hitSound, "just")
-                } ?: return
+                }
+                if (!file.isFile) return
                 SharedSoundPool.load(file.absolutePath).also {
                     cache[cacheKey] = it
                     created = it

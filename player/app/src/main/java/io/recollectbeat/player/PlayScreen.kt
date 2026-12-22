@@ -71,6 +71,9 @@ private const val HUD_POLL_MS = 50L
 // calls across READY changes and screen recreation so the latest request wins.
 private val songLoadDispatcher = Dispatchers.IO.limitedParallelism(1)
 
+/** Length of the official Classic start voice (`sfx/ui/countdown.ogg`, SD_CV_BATTLESTART). */
+private const val START_VOICE_MS = 2040
+
 /** What `nativeLoadSong` reports; the subject line of the play screen. */
 data class SongInfo(
     val title: String,
@@ -125,6 +128,11 @@ internal data class HudState(
     /** AutoPlay run: machine-judged; records and collection are never persisted. */
     val autoplay: Boolean,
     val frame: Int,
+    /** Stream lead-in reported by the native clock (wall-clock ms after play()). */
+    val leadMs: Int = 0,
+    /** Wall-clock ms after play() at which the audible song starts (lead-in minus the `.rb`
+     *  1500 ms client lead). Used to land the start voice on the music. */
+    val songStartMs: Int = 0,
     val t: Double,
     val score: Int,
     val combo: Int,
@@ -172,6 +180,8 @@ internal data class HudState(
                 autoplay = o.optBoolean("autoplay", false),
                 judgeAreaPercent = o.optInt("judge_area_percent", 100),
                 frame = o.optInt("frame", 0),
+                leadMs = o.optInt("lead_ms", 0),
+                songStartMs = o.optInt("song_start_ms", 0),
                 t = o.optDouble("t", 0.0),
                 score = o.optInt("score", 0),
                 combo = o.optInt("combo", 0),
@@ -379,6 +389,19 @@ fun PlayScreen(
     var installedHitSound by remember { mutableStateOf<String?>(null) }
     var hitSfxFailure by remember { mutableStateOf<UiText?>(null) }
     var hitSfxReloadId by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    // The official Classic start voice (SD_CV_BATTLESTART, 2.04 s) is timed so the shout ends
+    // as the music begins instead of firing the moment PLAY is pressed (the stream still has
+    // the READY/stage-entry lead-in ahead of the song). `hud.songStartMs` comes from the
+    // native clock: clock lead minus the `.rb` client lead, in ms after play().
+    fun playStartVoice() {
+        val delayMs = ((hud?.songStartMs ?: 0) - START_VOICE_MS).coerceAtLeast(0)
+        scope.launch {
+            if (delayMs > 0) delay(delayMs.toLong())
+            sfx?.play("countdown")
+        }
+    }
 
     var reloadId by remember { mutableIntStateOf(0) }
     // Read the same settings that Compose displays. A READY button can change
@@ -486,8 +509,8 @@ fun PlayScreen(
             hud?.phase == Phase.READY
         ) {
             requestedPlay = false
-            sfx?.play("countdown")
             RbPlayer.nativePlay()
+            playStartVoice()
         }
     }
     LaunchedEffect(songReady, settings.noteSizeSteps) {
@@ -764,8 +787,8 @@ fun PlayScreen(
                                 onReload = { reloadId++ },
                                 onPlay = {
                                     if (hitSoundsReady) {
-                                        sfx?.play("countdown")
                                         RbPlayer.nativePlay()
+                                        playStartVoice()
                                     } else {
                                         requestedPlay = true
                                     }

@@ -79,7 +79,7 @@ zh-CN 基础名与 `_en` 由官方空白底板 `main_change_bt_*_clean.png` 叠�
 
 接受的条目：`hit/<家族>/<名>.ogg`（或 `.wav/.mp3/.flac/.m4a/.aac`）与 `ui/<名>.ogg` 两棵树（允许整体包一层外目录）。家族内槽位：`just / great / good / rival`（`rival` 缺省回退 `just`），以及可选的 `long_on / long_loop / long_end`（缺省回退 `default1`）。
 
-内置官方打击音：APK 自带 ReflecBeat Next 的 33 套官方 shot（`assets/sfx/rbnext/<SET>/{just,great,good,rival}.m4a`，来源 `skin-source/rbnext/shots/`）。首次运行或进入设置时展开到 `files/sfx/hit/RBplus <SET>/`，与导入家族一起列在「打击音」选项里；全新安装默认使用 `RBplus DEFAULT1`。
+内置官方打击音：APK 自带 ReflecBeat Next 的 33 套官方 shot（`assets/sfx/rbnext/<SET>/{just,great,good,rival}.ogg`，来源 `skin-source/rbnext/shots/` 的官方 m4a，已转码为 ogg 供 SoundPool 解码）。首次运行或进入设置时展开到 `files/sfx/hit/RBplus <SET>/`，与导入家族一起列在「打击音」选项里；全新安装默认使用 `RBplus DEFAULT1`（`hitSound` 为空串时也解析为它）。
 
 ## 3. 运行时加载顺序
 

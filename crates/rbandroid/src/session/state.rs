@@ -208,6 +208,12 @@ impl Session {
         state["audio_driven"] = self.audio_driven.into();
         state["timing_contaminated"] = self.timing_contaminated.into();
         state["run_offset_ms"] = serde_json::json!(self.run_offset_ms);
+        // Stream timing for UI cues: the clock lead-in and the moment the audible song begins
+        // (lead-in minus the `.rb` client lead), in wall-clock ms after play().
+        state["lead_ms"] = serde_json::json!((self.lead_s * 1000.0).round() as i64);
+        state["song_start_ms"] = serde_json::json!(
+            ((self.lead_s - f64::from(self.client_lead_ms) / 1000.0) * 1000.0).round() as i64
+        );
         Ok(state.to_string())
     }
 }

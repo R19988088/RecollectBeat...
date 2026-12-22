@@ -216,10 +216,15 @@ fn client_lead_places_the_song_under_the_rb_timeline() {
     .unwrap();
     // `.rb` timeline: chart time 0 sits 1500 ms into the audio, so the stream's song lead is
     // the clock lead-in minus the client offset (the song starts that much later in the stream).
-    assert!(session.lead_s > 1.5, "READY frames give more lead than the client offset");
+    assert!((session.lead_s > 1.5), "READY frames give more lead than the client offset");
     assert!((seen.get() - (session.lead_s - 1.5)).abs() < 1.0e-9);
     // The clock lead is untouched: Ready still reports chart time -lead_in behind the offset.
     assert!((session.chart_time() + session.lead_s).abs() < 1.0e-9);
+    let state: serde_json::Value = serde_json::from_str(&session.state_json().unwrap()).unwrap();
+    let lead_ms = state["lead_ms"].as_i64().unwrap();
+    assert_eq!(lead_ms, (session.lead_s * 1000.0).round() as i64);
+    // Start-voice cues land on song_start_ms = lead-in minus the `.rb` 1500 ms client lead.
+    assert_eq!(state["song_start_ms"].as_i64().unwrap(), lead_ms - 1500);
 
     let seen_community = Rc::new(Cell::new(f64::NAN));
     let captured = Rc::clone(&seen_community);
@@ -233,6 +238,12 @@ fn client_lead_places_the_song_under_the_rb_timeline() {
     )
     .unwrap();
     assert!((seen_community.get() - community.lead_s).abs() < 1.0e-9);
+    let community_state: serde_json::Value =
+        serde_json::from_str(&community.state_json().unwrap()).unwrap();
+    assert_eq!(
+        community_state["song_start_ms"].as_i64().unwrap(),
+        community_state["lead_ms"].as_i64().unwrap()
+    );
 }
 
 #[test]

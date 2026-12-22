@@ -142,9 +142,21 @@ python player/scripts/restore-sfx-from-apk.py <recollectbeat-release.apk>
   `switch_body_on/off` ← `swich_long_body_on/off`（48×312 居中贴进 92×312 槽位））。
   其余角色（tap/top/long/slide 圆钮、判定字环、HUD 等）在 APK 里由 C++ 引擎按
   `gm_parts1/2`、`gm_red/blue_*` 帧表硬编码绘制，没有矩形表可循，仍保留原自绘。
-- **官方打击音 33 套**：`assets/sfx/rbnext/<SET>/{just,great,good,rival}.m4a`
-  （来自 `shots/Sounds/00_Share/SHOT`），由 `PlayerSettings.seedBundledHitSounds` 展开到
+- **官方打击音 33 套**：`assets/sfx/rbnext/<SET>/{just,great,good,rival}.ogg`
+  （来自 `shots/Sounds/00_Share/SHOT` 的官方 m4a，经 ffmpeg 转 ogg——SoundPool 在设备上解码
+  m4a/AAC 不可靠、失败会静默回落合成音），由 `PlayerSettings.seedBundledHitSounds` 展开到
   `files/sfx/hit/RBplus <SET>/`，默认 `RBplus DEFAULT1`（见 `docs/assets.md` §2.3）。
+
+### v1.5.3–v1.5.6 已追加接入
+
+- **圆钮与比例**（`gm_parts1.png` 是 2x 素材，对应 768×1024 场地）：普通 1P/2P 粉/蓝 Ro
+  192→96（刚好占满一条 96 px 车道）；金球对方侧用金环蓝芯 (200,184)；**TOP（绿球）**用绿色
+  环+粉/蓝三角 (789,185)/(789,381)；slide 用粉/蓝三角钮 (5,1505)/(593,1505)；长条头同色。
+  判定字环 294×321→147×160、同时押环 308→154、MISS 109×37→55×19（`rbrender judgement.rs`）。
+- **判定字**：`gm_parts1` 的 JUST×4 / GREAT / GOOD 与 `gm_parts2` 的 MISS 已切图。
+- **官方语音**：`assets/sfx/ui/{countdown,decide,result_in}.ogg`（Classic 主题
+  `SD_CV_BATTLESTART` / `SD_CV_DECIDE` / `SD_CV_RESULT`）；开始语音在音乐起播前 2.04 s 播，
+  时机由 native `song_start_ms`（lead − `client_lead_ms`）决定。
 
 未接入（需要重写代码，非换图）：
 

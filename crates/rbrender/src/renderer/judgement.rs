@@ -5,19 +5,20 @@ use super::skin::HotRole;
 use super::{Instance, Skin};
 use rbviewer_core::scene::Grade;
 
-// Display size follows the official ReflecBeatNext judge rings (gm_parts1, 294x321 native):
-// JUST cycles yellow/blue/red/white word rings, GREAT is the yellow ring and GOOD the red one.
-// MISS is the caption word from gm_parts2.
+// Official ReflecBeatNext judge rings (gm_parts1, 294x321 on a 2x sheet) display at 147x160
+// on the 768x1024 field, i.e. one and a half 96 px objects wide. JUST cycles yellow/blue/red/
+// white word rings, GREAT is the yellow ring and GOOD the red one. MISS is the caption word
+// from gm_parts2 (109x37 at 2x -> 55x19).
 const JUST: [Glyph; 4] = [
-    glyph(HotRole::GlyphJudgeJust0, 531, 166, 294, 321),
-    glyph(HotRole::GlyphJudgeJust1, 626, 166, 294, 321),
-    glyph(HotRole::GlyphJudgeJust2, 721, 166, 294, 321),
-    glyph(HotRole::GlyphJudgeJust3, 816, 166, 294, 321),
+    glyph(HotRole::GlyphJudgeJust0, 531, 166, 147, 160),
+    glyph(HotRole::GlyphJudgeJust1, 626, 166, 147, 160),
+    glyph(HotRole::GlyphJudgeJust2, 721, 166, 147, 160),
+    glyph(HotRole::GlyphJudgeJust3, 816, 166, 147, 160),
 ];
-const GREAT: Glyph = glyph(HotRole::GlyphJudgeGreat, 531, 213, 294, 319);
-const GOOD: Glyph = glyph(HotRole::GlyphJudgeGood, 658, 213, 294, 316);
-const KEEP: Glyph = glyph(HotRole::GlyphJudgeKeep, 777, 213, 96, 32);
-const MISS: Glyph = glyph(HotRole::GlyphJudgeMiss, 876, 213, 109, 37);
+const GREAT: Glyph = glyph(HotRole::GlyphJudgeGreat, 531, 213, 147, 160);
+const GOOD: Glyph = glyph(HotRole::GlyphJudgeGood, 658, 213, 147, 158);
+const KEEP: Glyph = glyph(HotRole::GlyphJudgeKeep, 777, 213, 48, 16);
+const MISS: Glyph = glyph(HotRole::GlyphJudgeMiss, 876, 213, 55, 19);
 
 pub(super) fn draw(
     out: &mut Vec<Instance>,

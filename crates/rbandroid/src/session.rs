@@ -245,6 +245,9 @@ pub struct Session {
     /// Chart time from the clock model, including the lead-in that lies before the playable
     /// span (`Playback::advance_to` clamps its own cursor, so it cannot report this).
     chart_t: Option<f64>,
+    /// `.rb` client lead-in (ms) that shifts the song later inside the stream; 0 for community
+    /// packages. Kept so the HUD snapshot can report where the audible song starts.
+    client_lead_ms: i32,
     render_scene: Option<Scene>,
     telemetry: TouchTelemetry,
     sfx_telemetry: SfxTelemetry,
@@ -448,7 +451,8 @@ impl Session {
         // packages use 0. The stream therefore carries `lead_s - client_lead_s` of silence in
         // front of the song (negative: the stream starts part-way into the audio).
         let lead_s = -playback.first_time();
-        let audio_lead_s = lead_s - f64::from(client_lead_ms.clamp(0, 10_000)) / 1000.0;
+        let client_lead_ms = client_lead_ms.clamp(0, 10_000);
+        let audio_lead_s = lead_s - f64::from(client_lead_ms) / 1000.0;
         let local_sound_frames = if options.mode != Mode::Auto {
             Some(LocalSoundFrames::collect(&playback)?)
         } else {
@@ -476,6 +480,7 @@ impl Session {
             result: None,
             surface: (1, 1),
             chart_t: None,
+            client_lead_ms,
             render_scene: None,
             telemetry: TouchTelemetry::default(),
             sfx_telemetry: SfxTelemetry::default(),
