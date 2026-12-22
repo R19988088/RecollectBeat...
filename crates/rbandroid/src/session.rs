@@ -148,6 +148,9 @@ pub struct SessionSetup {
     pub judge_area_percent: u16,
     pub audio_offset_ms: i32,
     pub ready_frames: i32,
+    /// Audio position (ms) that chart time 0 maps to (`song.json` `client_lead_ms`): 1500 for
+    /// ReflecBeat `.rb` charts, whose timeline begins 1.5 s into the audio.
+    pub client_lead_ms: i32,
 }
 
 impl SilentSink {
@@ -383,6 +386,7 @@ impl Session {
                 judge_area_percent,
                 audio_offset_ms: 0,
                 ready_frames,
+                client_lead_ms: 0,
             },
             make_audio,
         )
@@ -405,6 +409,7 @@ impl Session {
             judge_area_percent,
             audio_offset_ms,
             ready_frames,
+            client_lead_ms,
         } = setup;
         let audio_offset_ms = audio_offset_ms.clamp(AUDIO_OFFSET_MIN_MS, AUDIO_OFFSET_MAX_MS);
         // Normal play keeps the arcade's two-sided presentation. creates both
@@ -435,7 +440,15 @@ impl Session {
             playback.set_difficulty(difficulty);
         }
         playback.advance_to(playback.first_time())?;
+        // The clock maps the stream position to chart time: chart = stream - lead_s, where
+        // lead_s reaches back to `first_time` (READY frames, the stage-entry frames and the
+        // chart's own pre-roll). The song itself is placed in the stream so that chart time 0
+        // lands `client_lead_ms` into the audio: ReflecBeat `.rb` charts start 1.5 s into the
+        // song (the original client begins the audio 1.5 s before chart time 0), community
+        // packages use 0. The stream therefore carries `lead_s - client_lead_s` of silence in
+        // front of the song (negative: the stream starts part-way into the audio).
         let lead_s = -playback.first_time();
+        let audio_lead_s = lead_s - f64::from(client_lead_ms.clamp(0, 10_000)) / 1000.0;
         let local_sound_frames = if options.mode != Mode::Auto {
             Some(LocalSoundFrames::collect(&playback)?)
         } else {
@@ -448,7 +461,7 @@ impl Session {
             .iter()
             .filter(|note| note.is_local())
             .count();
-        let audio = make_audio(lead_s);
+        let audio = make_audio(audio_lead_s);
         let audio_driven = audio.drives_clock();
         let mut clock = ClockModel::new(audio.sample_rate(), lead_s);
         clock.set_user_offset_s(f64::from(audio_offset_ms) / 1000.0);

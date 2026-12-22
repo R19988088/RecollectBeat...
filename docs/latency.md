@@ -15,6 +15,11 @@ Web 预览器中的事实契约。两端共用 `crates/rbviewer-core/src/timing.
 - 时钟层统一由 `rbtime::ClockModel::chart_time` 应用偏移：
   `chart_time = audio_s - lead_s - user_offset_s`。等价地，谱面时间 `t` 对应音频流时间
   `audio_s = t + lead_s + user_offset_s`；前导静音与预排程音效按同一关系换算。
+- `.rb` 谱面的 1500 ms 客户端提前量：RBFF 时间轴约定谱面时间 0 落在音频 1500 ms 处
+  （与 RB 编辑器 `CLIENT_LEAD_MS = 1500` 一致）。`RbPackage` 导入时把时间原样写入谱面 JSON，
+  并在 `song.json` 写 `client_lead_ms: 1500`；`Session::with_setup` 将其从混音器的歌曲前导里
+  扣除（`song_lead_s = lead_s - client_lead_ms / 1000`），混音器以负前导跳过音频开头 1.5 s，
+  时钟的 `lead_s` 语义不变。社区曲包无该字段（按 0 处理）。
 - Android `SharedPreferences`（文件 `player_settings`）：
   - `audio_offset_ms`（Int，默认 0，读取时钳制到 ±300）；旧版本 ±100 ms 范围内的 5 ms
     倍数原值原样兼容。

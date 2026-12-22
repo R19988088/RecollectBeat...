@@ -13,6 +13,7 @@ fn loaded(chart: rbchart::Chart) -> LoadedSong {
         },
         chart,
         audio_path: None,
+        client_lead_ms: 0,
     }
 }
 
@@ -26,6 +27,7 @@ fn setup(offset_ms: i32, autoplay: AutoPlay) -> SessionSetup {
         judge_area_percent: 100,
         audio_offset_ms: offset_ms,
         ready_frames: 30,
+        client_lead_ms: 0,
     }
 }
 
@@ -192,6 +194,45 @@ fn setup_clamps_the_initial_offset_and_applies_it_before_the_first_play() {
         assert!(json.get(key).is_some(), "state lacks {key}");
     }
     assert!(!state.contains("dev_ms"));
+}
+
+#[test]
+fn client_lead_places_the_song_under_the_rb_timeline() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    let seen = Rc::new(Cell::new(f64::NAN));
+    let captured = Rc::clone(&seen);
+    let mut with_lead = setup(0, AutoPlay::Off);
+    with_lead.client_lead_ms = 1500;
+    let session = Session::with_setup(
+        loaded(chart_with(120.0, note_json(0, 3))),
+        with_lead,
+        move |lead| {
+            captured.set(lead);
+            Box::new(SilentSink::new(48_000))
+        },
+    )
+    .unwrap();
+    // `.rb` timeline: chart time 0 sits 1500 ms into the audio, so the stream's song lead is
+    // the clock lead-in minus the client offset (the song starts that much later in the stream).
+    assert!(session.lead_s > 1.5, "READY frames give more lead than the client offset");
+    assert!((seen.get() - (session.lead_s - 1.5)).abs() < 1.0e-9);
+    // The clock lead is untouched: Ready still reports chart time -lead_in behind the offset.
+    assert!((session.chart_time() + session.lead_s).abs() < 1.0e-9);
+
+    let seen_community = Rc::new(Cell::new(f64::NAN));
+    let captured = Rc::clone(&seen_community);
+    let community = Session::with_setup(
+        loaded(chart_with(120.0, note_json(0, 3))),
+        setup(0, AutoPlay::Off),
+        move |lead| {
+            captured.set(lead);
+            Box::new(SilentSink::new(48_000))
+        },
+    )
+    .unwrap();
+    assert!((seen_community.get() - community.lead_s).abs() < 1.0e-9);
 }
 
 #[test]

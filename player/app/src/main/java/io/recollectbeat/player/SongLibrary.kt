@@ -268,10 +268,29 @@ fun inferManifest(dir: File): JSONObject? {
  */
 private fun readOrCreateManifest(dir: File): JSONObject? {
     val manifestFile = File(dir, "song.json")
-    if (manifestFile.isFile) return runCatching { JSONObject(manifestFile.readText()) }.getOrNull()
+    if (manifestFile.isFile) {
+        val json = runCatching { JSONObject(manifestFile.readText()) }.getOrNull() ?: return null
+        if (migrateLegacyRbLead(json)) {
+            runCatching { manifestFile.writeText(json.toString(2) + "\n") }
+        }
+        return json
+    }
     val inferred = inferManifest(dir) ?: return null
     runCatching { manifestFile.writeText(inferred.toString(2) + "\n") }
     return inferred
+}
+
+/**
+ * Packages converted from `.rb` before `client_lead_ms` existed still carry raw RBFF chart
+ * times without the lead field, so their music starts 1.5 s early against the notes. The
+ * `.rb` converter's output is recognizable by having no `version`/`tags`/`type4` key (every
+ * community manifest carries at least `version`); stamp the lead once and persist it.
+ */
+private fun migrateLegacyRbLead(json: JSONObject): Boolean {
+    if (json.has("client_lead_ms") || !json.has("charts")) return false
+    if (json.has("version") || json.has("tags") || json.has("type4")) return false
+    json.put("client_lead_ms", RbPackage.CLIENT_LEAD_MS)
+    return true
 }
 
 private fun parseEntry(dir: File): SongEntry? {

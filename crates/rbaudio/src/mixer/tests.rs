@@ -88,6 +88,28 @@ fn song_starts_after_lead_and_position_advances() {
 }
 
 #[test]
+fn negative_lead_skips_the_head_of_the_song() {
+    // ReflecBeat `.rb` charts: chart time 0 sits 1.5 s into the audio, so the stream has to
+    // start part-way through the song when the lead-in is shorter than that offset.
+    let mixer = Mixer::new(1000, 1);
+    let mut samples = vec![0.1f32; 100];
+    samples[50..].fill(0.9);
+    mixer.set_song(pcm(1000, 1, samples), -0.05);
+    mixer.play();
+
+    let mut out = vec![0.0f32; 10];
+    mixer.render(&mut out);
+    // Stream position 0 plays song frame 50 (the skipped head is never heard).
+    assert!(out.iter().all(|sample| (*sample - 0.9f32.tanh()).abs() < 1.0e-6));
+    let mut tail = vec![0.0f32; 60];
+    mixer.render(&mut tail);
+    // 50 frames of the 100-frame song remain: 40 sounded, 20 silent.
+    assert!(tail[..40].iter().all(|sample| *sample > 0.5));
+    assert!(tail[40..].iter().all(|sample| *sample == 0.0));
+    assert_eq!(mixer.position_frames(), 70);
+}
+
+#[test]
 fn resamples_44100_to_48000_with_correct_length() {
     let mixer = Mixer::new(48_000, 1);
     mixer.set_song(pcm(44_100, 1, vec![1.0; 44_100]), 0.0);

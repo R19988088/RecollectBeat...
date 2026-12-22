@@ -628,10 +628,11 @@ class SfxPlayer(context: Context, private val enabled: () -> Boolean) {
             "error" to "sfx/ui/error_error_001.ogg",
             "open" to "sfx/ui/open_open_001.ogg",
             "close" to "sfx/ui/close_close_001.ogg",
-            // Synthesized game-time cues (assets/sfx/game/, synth.py); WAVs unpack fine.
-            "decide" to "sfx/game/decide.wav",
-            "countdown" to "sfx/game/countdown.wav",
-            "result_in" to "sfx/game/result_in.wav",
+            // ReflecBeat Next official Classic-theme voice cues (skin-source/rbnext/shots/
+            // Sounds/01_Classic/VOICE → ogg): SD_CV_DECIDE / SD_CV_BATTLESTART / SD_CV_RESULT.
+            "decide" to "sfx/ui/decide.ogg",
+            "countdown" to "sfx/ui/countdown.ogg",
+            "result_in" to "sfx/ui/result_in.ogg",
         )
     }
 }

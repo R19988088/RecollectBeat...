@@ -133,6 +133,9 @@ class RbPackageTest {
         assertEquals("kors k feat.吉河順央", pkg.artist)
         val manifest = JSONObject(String(pkg.files.getValue("song.json"), Charsets.UTF_8))
         assertEquals(1, manifest.getInt("format"))
+        // RBFF chart times start 1500 ms into the audio (the original client's lead-in).
+        assertEquals(RbPackage.CLIENT_LEAD_MS, manifest.getInt("client_lead_ms"))
+        assertEquals(1500, manifest.getInt("client_lead_ms"))
         assertEquals(setOf("b", "m", "h"), manifest.getJSONObject("charts").keySet())
         assertEquals("notes_basic.json", manifest.getJSONObject("charts").getString("b"))
         assertEquals("notes_medium.json", manifest.getJSONObject("charts").getString("m"))

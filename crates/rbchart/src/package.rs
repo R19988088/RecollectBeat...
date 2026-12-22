@@ -127,6 +127,12 @@ pub struct SongManifest {
     /// actually contains — there is no fixed vocabulary.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Audio alignment: the audio position (ms into `audio`) that chart time 0 corresponds to.
+    /// ReflecBeat `.rb` charts are authored on a timeline that starts 1500 ms into the audio
+    /// (the original client starts the audio 1.5 s before chart time 0), so `.rb`-converted
+    /// packages carry `1500` here. Absent or 0 means chart time 0 is the first audio sample.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_lead_ms: Option<i32>,
 }
 
 impl SongManifest {

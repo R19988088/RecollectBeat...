@@ -226,6 +226,7 @@ pub(super) fn run(rx: Receiver<Command>, state: StateCell, looper: ThreadLooper)
                         "notes": loaded.summary.notes,
                         "duration_s": loaded.summary.duration_s,
                     });
+                    let client_lead_ms = loaded.client_lead_ms;
                     match Session::with_setup(
                         loaded,
                         session::SessionSetup {
@@ -237,6 +238,7 @@ pub(super) fn run(rx: Receiver<Command>, state: StateCell, looper: ThreadLooper)
                             judge_area_percent,
                             audio_offset_ms,
                             ready_frames,
+                            client_lead_ms,
                         },
                         |lead| audio::sink_for(pcm, lead, sfx_bank()),
                     ) {

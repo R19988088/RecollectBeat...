@@ -12,6 +12,9 @@ pub struct LoadedSong {
     pub summary: SongSummary,
     pub chart: Chart,
     pub audio_path: Option<PathBuf>,
+    /// Milliseconds into the audio that chart time 0 maps to (`song.json` `client_lead_ms`);
+    /// 1500 for ReflecBeat `.rb`-converted packages, 0 for community packages.
+    pub client_lead_ms: i32,
 }
 
 /// What the UI shows before play; serialized to the Kotlin side as JSON.
@@ -65,5 +68,6 @@ pub fn load_dir(dir: &Path, difficulty_key: &str) -> Result<LoadedSong, String> 
         summary,
         chart,
         audio_path,
+        client_lead_ms: manifest.client_lead_ms.unwrap_or(0).clamp(0, 10_000),
     })
 }

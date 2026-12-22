@@ -48,6 +48,15 @@ internal object RbPackage {
     private const val RBFF_MAGIC = 0x46464252 // "RBFF" little-endian
     private const val FORMAT_TYPE_OLD = 14 // community chart format version for the pre-v20 data
 
+    /**
+     * ReflecBeat client lead: `.rb` charts are authored on a timeline that starts 1500 ms into
+     * the `bgm` audio (the original client starts the audio 1.5 s before chart time 0, which is
+     * also the RB editor's fixed `CLIENT_LEAD_MS`). The converter keeps RBFF times untouched and
+     * records the offset as `song.json` `client_lead_ms`, which the native session applies when
+     * it places the song under the chart clock.
+     */
+    const val CLIENT_LEAD_MS = 1500
+
     fun isRbFileName(name: String): Boolean = name.endsWith(".rb", ignoreCase = true)
 
     /** Whether a ZIP listing (entry names) is itself a single `.rb` archive. */
@@ -113,6 +122,7 @@ internal object RbPackage {
         if (levels.length() > 0) manifest.put("levels", levels)
         firstBpm?.let { manifest.put("bpm", it) }
         manifest.put("audio", if (files.containsKey("audio.m4a")) "audio.m4a" else JSONObject.NULL)
+        manifest.put("client_lead_ms", CLIENT_LEAD_MS)
         val coverName = when {
             files.containsKey("cover.png") -> "cover.png"
             files.containsKey("cover.jpg") -> "cover.jpg"

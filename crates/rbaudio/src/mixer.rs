@@ -97,7 +97,9 @@ struct Song {
     samples: SongSamples,
     frames: usize,
     channels: u16,
-    lead_frames: u64,
+    /// Stream frame at which the song's frame 0 is heard. Negative when the song starts
+    /// part-way (the stream skips `-lead_frames` frames of the song).
+    lead_frames: i64,
 }
 
 enum SongSamples {
@@ -253,11 +255,13 @@ impl Mixer {
         }
     }
 
-    /// Install a song that starts after `lead_s` seconds of silence.
+    /// Install a song that starts after `lead_s` seconds of silence; a negative lead starts the
+    /// song part-way instead, skipping `-lead_s` seconds from its head (the stream position 0
+    /// then already plays into the song).
     ///
     /// The song is converted to the mixer's rate and channel count now, not in the audio callback.
     /// Installing a song stops playback, resets the position to zero and drops pending effects.
-    /// Negative, NaN or infinite lead values are treated as zero.
+    /// NaN or infinite lead values are treated as zero.
     pub fn set_song(&self, pcm: Arc<Pcm>, lead_s: f64) {
         let song = Song::new(pcm, self.rate, self.channels, lead_s).map(Arc::new);
         self.reset_transport();
@@ -527,11 +531,8 @@ impl Mixer {
             let output_start = frame * channels;
             for channel in 0..channels {
                 out[output_start + channel] = song.as_ref().map_or(0.0, |song| {
-                    if position < song.lead_frames {
-                        return 0.0;
-                    }
-                    let song_frame = position - song.lead_frames;
-                    if song_frame < song.frames as u64 {
+                    let song_frame = position as i64 - song.lead_frames;
+                    if song_frame >= 0 && (song_frame as u64) < song.frames as u64 {
                         song.sample(song_frame as usize, channel)
                     } else {
                         0.0
@@ -668,11 +669,11 @@ impl Mixer {
     }
 }
 
-fn seconds_to_frames(seconds: f64, rate: u32) -> u64 {
-    if !seconds.is_finite() || seconds <= 0.0 {
+fn seconds_to_frames(seconds: f64, rate: u32) -> i64 {
+    if !seconds.is_finite() {
         0
     } else {
-        (seconds * f64::from(rate)).round() as u64
+        (seconds * f64::from(rate)).round() as i64
     }
 }
 
